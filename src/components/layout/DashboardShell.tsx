@@ -1,0 +1,312 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  LayoutDashboard,
+  KeyRound,
+  Gift,
+  Trophy,
+  MessageSquareHeart,
+  Sparkles,
+  UserCircle,
+  CalendarCog,
+  Users,
+  Ticket,
+  Shuffle,
+  SlidersHorizontal,
+  PackageCheck,
+  LogOut,
+  Menu,
+  X,
+  Shield,
+  ArrowLeftRight,
+  ChevronRight,
+} from "lucide-react";
+import { cn, getInitials } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { SantaCrestLogo } from "@/components/christmas/ChristmasIllustrations";
+import { Snowfall } from "@/components/christmas/Snowfall";
+import { logoutAction } from "@/lib/actions/auth";
+import type { Profile } from "@/lib/types/database";
+
+const PARTICIPANT_NAV = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/join-event", label: "Join Event", icon: KeyRound },
+  { href: "/my-secret-santa", label: "My Secret Receiver", icon: Gift },
+  { href: "/challenges", label: "Daily Challenges", icon: Trophy },
+  { href: "/messages", label: "Anonymous Messages", icon: MessageSquareHeart },
+  { href: "/gifts", label: "Gift Tracker", icon: PackageCheck },
+  { href: "/reveal", label: "Santa Reveal", icon: Sparkles },
+  { href: "/profile", label: "My Profile", icon: UserCircle },
+];
+
+const ADMIN_NAV = [
+  { href: "/admin/dashboard", label: "Admin Overview", icon: LayoutDashboard },
+  { href: "/admin/events", label: "Event Management", icon: CalendarCog },
+  { href: "/admin/participants", label: "Participants", icon: Users },
+  { href: "/admin/invitations", label: "Invitation Codes", icon: Ticket },
+  { href: "/admin/allocation", label: "Santa Allocation", icon: Shuffle },
+  { href: "/admin/challenges", label: "Daily Challenges", icon: Trophy },
+  { href: "/admin/gifts", label: "Gift Progress", icon: PackageCheck },
+  { href: "/admin/settings", label: "Reveal & Settings", icon: SlidersHorizontal },
+];
+
+interface DashboardShellProps {
+  profile: Profile;
+  mode: "participant" | "admin";
+  eventTitle?: string | null;
+  children: React.ReactNode;
+}
+
+export function DashboardShell({
+  profile,
+  mode,
+  eventTitle,
+  children,
+}: DashboardShellProps) {
+  const pathname = usePathname();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const navItems = mode === "admin" ? ADMIN_NAV : PARTICIPANT_NAV;
+
+  const activeNavItem =
+    navItems.find(
+      (item) =>
+        pathname === item.href ||
+        (item.href !== "/dashboard" &&
+          item.href !== "/admin/dashboard" &&
+          pathname.startsWith(item.href))
+    ) ?? navItems[0];
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col bg-gradient-to-b from-[#101827] via-[#111b2d] to-[#1a1322] text-white border-r border-white/10">
+      {/* Brand Header */}
+      <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
+        <Link href="/" className="flex items-center gap-3 group">
+          <SantaCrestLogo className="h-9 w-9 transition-transform duration-200 group-hover:scale-105" />
+          <div>
+            <p className="text-sm font-bold tracking-tight leading-tight text-white">
+              Secret Santa
+            </p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D6A84B]">
+              {mode === "admin" ? "Admin Console" : "2026 Portal"}
+            </p>
+          </div>
+        </Link>
+        <button
+          type="button"
+          className="lg:hidden rounded-lg p-1.5 text-gray-400 hover:bg-white/10 hover:text-white transition-colors"
+          onClick={() => setMobileOpen(false)}
+          aria-label="Close navigation menu"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      {/* Active Event Card */}
+      {eventTitle ? (
+        <div className="mx-4 mt-4 rounded-2xl border border-[#D6A84B]/30 bg-white/[0.06] px-3.5 py-3 shadow-inner">
+          <div className="flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-[#D6A84B]">
+              Active Event
+            </p>
+          </div>
+          <p className="mt-1 truncate text-xs font-semibold text-white">
+            {eventTitle}
+          </p>
+        </div>
+      ) : null}
+
+      {/* Navigation Links */}
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Primary navigation">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active =
+            pathname === item.href ||
+            (item.href !== "/dashboard" &&
+              item.href !== "/admin/dashboard" &&
+              pathname.startsWith(item.href));
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setMobileOpen(false)}
+              className={cn(
+                "group relative flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150",
+                active
+                  ? "bg-gradient-to-r from-[#B91C31] to-[#9e1628] text-white shadow-[0_4px_14px_-4px_rgba(185,28,49,0.65)]"
+                  : "text-gray-300 hover:bg-white/[0.08] hover:text-white"
+              )}
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <Icon
+                  className={cn(
+                    "h-4 w-4 shrink-0 transition-transform duration-150",
+                    active
+                      ? "text-[#FDE68A]"
+                      : "text-gray-400 group-hover:text-white group-hover:scale-105"
+                  )}
+                />
+                <span className="truncate">{item.label}</span>
+              </span>
+              {active ? (
+                <span className="h-1.5 w-1.5 rounded-full bg-[#D6A84B]" />
+              ) : null}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* Bottom User & Switcher */}
+      <div className="border-t border-white/10 p-4 space-y-3 bg-black/15">
+        {profile.role === "admin" ? (
+          <Button
+            asChild
+            variant="gold"
+            size="sm"
+            className="w-full justify-between font-semibold shadow-sm"
+          >
+            <Link
+              href={mode === "admin" ? "/dashboard" : "/admin/dashboard"}
+              onClick={() => setMobileOpen(false)}
+            >
+              <span className="flex items-center gap-2">
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+                {mode === "admin" ? "Participant Portal" : "Admin Console"}
+              </span>
+              <Shield className="h-3.5 w-3.5" />
+            </Link>
+          </Button>
+        ) : null}
+
+        <Link
+          href="/profile"
+          onClick={() => setMobileOpen(false)}
+          className="flex items-center gap-3 rounded-xl bg-white/[0.06] p-2.5 hover:bg-white/[0.1] transition-colors"
+        >
+          <Avatar className="h-9 w-9">
+            {profile.avatar_url ? (
+              <AvatarImage src={profile.avatar_url} alt={profile.full_name} />
+            ) : null}
+            <AvatarFallback>{getInitials(profile.full_name)}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-semibold text-white">
+              {profile.full_name}
+            </p>
+            <p className="truncate text-[11px] text-gray-400">
+              {profile.email}
+            </p>
+          </div>
+        </Link>
+
+        <form action={logoutAction}>
+          <Button
+            type="submit"
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start text-gray-300 hover:bg-white/10 hover:text-white"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>Sign Out</span>
+          </Button>
+        </form>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen flex bg-[#F3F4F6] text-[#101827]">
+      <Snowfall count={12} />
+
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:block lg:w-[272px] lg:shrink-0">
+        <div className="sticky top-0 h-screen">{sidebarContent}</div>
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileOpen ? (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-[#101827]/65 backdrop-blur-xs transition-opacity"
+            onClick={() => setMobileOpen(false)}
+          />
+          <div className="relative z-10 w-72 max-w-[85vw] shadow-2xl">
+            {sidebarContent}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Main Content Area */}
+      <div className="relative z-20 flex flex-1 flex-col min-w-0">
+        <header className="sticky top-0 z-30 border-b border-[#101827]/10 bg-white/92 backdrop-blur-md">
+          <div className="h-0.5 w-full bg-gradient-to-r from-[#B91C31] via-[#D6A84B] to-[#101827]" />
+          <div className="flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                className="rounded-xl border border-[#101827]/15 p-2 text-[#101827] hover:bg-[#F3F4F6] transition-colors lg:hidden"
+                aria-label="Open navigation menu"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="hidden sm:inline text-xs font-semibold uppercase tracking-wider text-[#4B5563]">
+                  {mode === "admin" ? "Admin" : "Portal"}
+                </span>
+                <ChevronRight className="hidden sm:inline h-3.5 w-3.5 text-gray-400" />
+                <span className="truncate text-sm font-bold text-[#101827] sm:text-base">
+                  {activeNavItem?.label ?? "Secret Santa 2026"}
+                </span>
+                <Badge
+                  variant={mode === "admin" ? "navy" : "gold"}
+                  className="hidden md:inline-flex"
+                >
+                  {mode === "admin" ? "Organizer" : "Budget ₹200–₹500"}
+                </Badge>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <span className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-[#101827]/5 px-3 py-1 text-xs font-medium text-[#4B5563]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#D6A84B]" />
+                Asia/Kolkata (IST)
+              </span>
+              <Link
+                href="/profile"
+                className="flex items-center gap-2.5 rounded-full p-1 pr-2 hover:bg-[#F3F4F6] transition-colors"
+                title="Open profile & wishlist"
+              >
+                <Avatar className="h-8 w-8">
+                  {profile.avatar_url ? (
+                    <AvatarImage
+                      src={profile.avatar_url}
+                      alt={profile.full_name}
+                    />
+                  ) : null}
+                  <AvatarFallback>
+                    {getInitials(profile.full_name)}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="hidden sm:inline text-xs font-semibold text-[#101827] max-w-[120px] truncate">
+                  {profile.full_name}
+                </span>
+              </Link>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          <div className="mx-auto max-w-6xl animate-fade-up">{children}</div>
+        </main>
+      </div>
+    </div>
+  );
+}

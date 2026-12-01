@@ -1,0 +1,139 @@
+"use client";
+
+import { useActionState, useEffect } from "react";
+import Link from "next/link";
+import { Loader2, LogIn, AlertCircle } from "lucide-react";
+import { toast } from "sonner";
+import { loginAction, type ActionState } from "@/lib/actions/auth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+const initialState: ActionState = { ok: false };
+
+export function LoginForm({
+  nextPath,
+  supabaseConfigured,
+  initialError,
+}: {
+  nextPath?: string;
+  supabaseConfigured: boolean;
+  initialError?: string;
+}) {
+  const [state, formAction, isPending] = useActionState(
+    loginAction,
+    initialState
+  );
+
+  useEffect(() => {
+    if (state.error) {
+      toast.error(state.error);
+    }
+  }, [state.error]);
+
+  return (
+    <div className="space-y-5">
+      {!supabaseConfigured && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 flex gap-2.5">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
+          <div>
+            <p className="font-semibold">Supabase Not Configured Yet</p>
+            <p className="mt-0.5">
+              Set a valid API URL in{" "}
+              <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> (e.g.{" "}
+              <code className="font-mono">https://&lt;ref&gt;.supabase.co</code>)
+              and{" "}
+              <code className="font-mono">
+                NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+              </code>{" "}
+              in <code className="font-mono">.env.local</code>.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {initialError && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+          {initialError === "auth_callback_failed"
+            ? "Authentication link expired or invalid. Please sign in again."
+            : initialError === "profile_unavailable"
+            ? "Your account authenticated, but your profile record could not be loaded from public.profiles. Ensure the Supabase SQL migrations and table GRANT permissions have been applied."
+            : initialError === "supabase_unconfigured"
+            ? "Supabase API URL or public key is missing/invalid in environment configuration."
+            : initialError}
+        </div>
+      )}
+
+      {state.error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800">
+          {state.error}
+        </div>
+      )}
+
+      <form action={formAction} className="space-y-4">
+        {nextPath ? <input type="hidden" name="next" value={nextPath} /> : null}
+
+        <div className="space-y-1.5">
+          <Label htmlFor="email">Work Email</Label>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            placeholder="dev@company.com"
+            autoComplete="email"
+            required
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="password">Password</Label>
+            <Link
+              href="/forgot-password"
+              className="text-xs font-semibold text-[#B91C31] hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <Input
+            id="password"
+            name="password"
+            type="password"
+            placeholder="••••••••"
+            autoComplete="current-password"
+            required
+          />
+        </div>
+
+        <Button
+          type="submit"
+          className="w-full"
+          size="lg"
+          disabled={isPending || !supabaseConfigured}
+        >
+          {isPending ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Signing in...
+            </>
+          ) : (
+            <>
+              <LogIn className="h-4 w-4" />
+              Sign In
+            </>
+          )}
+        </Button>
+      </form>
+
+      <p className="text-center text-sm text-[#4B5563]">
+        New to the Secret Santa game?{" "}
+        <Link
+          href="/register"
+          className="font-semibold text-[#B91C31] hover:underline"
+        >
+          Create an account
+        </Link>
+      </p>
+    </div>
+  );
+}

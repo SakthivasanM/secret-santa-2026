@@ -1,0 +1,37 @@
+-- ============================================================================
+-- Secret Santa 2026 - Optional Initial Admin & Sample Event Setup Script
+-- ============================================================================
+-- Run this ONLY in the Supabase SQL Editor after your first admin user has
+-- signed up via /register and verified their email.
+-- Replace 'admin@yourcompany.com' with your admin user's email address.
+
+-- 1. Promote a trusted user to ADMIN (cannot be done from frontend)
+-- UPDATE public.profiles
+-- SET role = 'admin'
+-- WHERE email = 'admin@yourcompany.com';
+
+-- 2. Create the default 5-day Secret Santa 2026 event (December 21–25, 2026 IST)
+-- Note: Inserting an event automatically seeds the 5 daily challenges via trigger!
+-- INSERT INTO public.events (
+--   title,
+--   description,
+--   min_budget_inr,
+--   max_budget_inr,
+--   start_date,
+--   end_date,
+--   reveal_at,
+--   timezone,
+--   status,
+--   is_active
+-- ) VALUES (
+--   'Dev Team Secret Santa 2026',
+--   'Five days of festive surprises, anonymous clues, daily dev challenges, and a ₹200–₹500 gift exchange!',
+--   200,
+--   500,
+--   '2026-12-21',
+--   '2026-12-25',
+--   '2026-12-25 18:00:00+05:30',
+--   'Asia/Kolkata',
+--   'registration_open',
+--   TRUE
+-- );
