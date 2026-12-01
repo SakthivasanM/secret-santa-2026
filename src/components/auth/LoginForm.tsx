@@ -74,7 +74,7 @@ export function LoginForm({
         {nextPath ? <input type="hidden" name="next" value={nextPath} /> : null}
 
         <div className="space-y-1.5">
-          <Label htmlFor="email">Work Email</Label>
+          <Label htmlFor="email">Email</Label>
           <Input
             id="email"
             name="email"

@@ -82,7 +82,7 @@ export function RegisterForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="email">Work Email</Label>
+          <Label htmlFor="email">Email</Label>
           <Input
             id="email"
             name="email"

@@ -5,6 +5,7 @@ import {
   JetBrains_Mono,
 } from "next/font/google";
 import { Toaster } from "sonner";
+import { getAppUrl } from "@/lib/env";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -25,13 +26,29 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const APP_TITLE = "Secret Santa 2026 | Dev Team Christmas Portal";
+const APP_DESCRIPTION =
+  "A secure, festive 5-day Secret Santa game portal for our Development Team — private assignments, daily challenges, anonymous clues, gift tracking, and live automatic reveal.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(getAppUrl()),
   title: {
-    default: "Secret Santa 2026 | Dev Team Christmas Portal",
+    default: APP_TITLE,
     template: "%s | Secret Santa 2026",
   },
-  description:
-    "A secure, festive 5-day Secret Santa game portal for our Development Team — private assignments, daily challenges, anonymous clues, gift tracking, and live automatic reveal.",
+  description: APP_DESCRIPTION,
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "Secret Santa 2026",
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
