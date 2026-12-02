@@ -19,7 +19,11 @@ import {
   getDefaultAvatarUrl,
   sanitizeRedirectPath,
 } from "@/lib/utils";
-import { isValidSupabaseApiUrl } from "@/lib/env";
+import {
+  isLocalhostUrl,
+  isValidSupabaseApiUrl,
+  resolveAppUrlFromEnvAndHost,
+} from "@/lib/env";
 import { registerSchema } from "@/lib/validations/auth";
 import { createEventSchema } from "@/lib/validations/event";
 import { redeemInvitationSchema } from "@/lib/validations/invitation";
@@ -291,6 +295,55 @@ describe("Static Security & Privacy Boundary Audit", () => {
     } finally {
       if (prevSecret === undefined) delete process.env.CRON_SECRET;
       else process.env.CRON_SECRET = prevSecret;
+    }
+  });
+
+  it("prefers non-localhost request or Vercel URL over accidental localhost NEXT_PUBLIC_APP_URL", () => {
+    const prevAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+    const prevVercelEnv = process.env.VERCEL_ENV;
+    const prevVercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    const prevVercelUrl = process.env.VERCEL_URL;
+
+    try {
+      expect(isLocalhostUrl("http://localhost:3000")).toBe(true);
+      expect(
+        isLocalhostUrl("https://secret-santa-2026-gray-theta.vercel.app")
+      ).toBe(false);
+
+      process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
+      expect(
+        resolveAppUrlFromEnvAndHost({
+          forwardedHost: "secret-santa-2026-gray-theta.vercel.app",
+          forwardedProto: "https",
+        })
+      ).toBe("https://secret-santa-2026-gray-theta.vercel.app");
+
+      process.env.VERCEL_ENV = "production";
+      process.env.VERCEL_PROJECT_PRODUCTION_URL =
+        "secret-santa-2026-gray-theta.vercel.app";
+      expect(resolveAppUrlFromEnvAndHost()).toBe(
+        "https://secret-santa-2026-gray-theta.vercel.app"
+      );
+
+      process.env.NEXT_PUBLIC_APP_URL =
+        "https://secret-santa-2026-gray-theta.vercel.app/";
+      expect(
+        resolveAppUrlFromEnvAndHost({
+          host: "localhost:3000",
+        })
+      ).toBe("https://secret-santa-2026-gray-theta.vercel.app");
+    } finally {
+      if (prevAppUrl === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
+      else process.env.NEXT_PUBLIC_APP_URL = prevAppUrl;
+      if (prevVercelEnv === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = prevVercelEnv;
+      if (prevVercelProd === undefined) {
+        delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+      } else {
+        process.env.VERCEL_PROJECT_PRODUCTION_URL = prevVercelProd;
+      }
+      if (prevVercelUrl === undefined) delete process.env.VERCEL_URL;
+      else process.env.VERCEL_URL = prevVercelUrl;
     }
   });
 });

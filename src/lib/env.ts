@@ -132,10 +132,46 @@ export function getServerEnv() {
   return parsed.data;
 }
 
-export function getAppUrl(): string {
-  if (process.env.NEXT_PUBLIC_APP_URL) {
-    return process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
+export function isLocalhostUrl(url: string | undefined): boolean {
+  if (!url) return false;
+  try {
+    const { hostname } = new URL(url);
+    return (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "0.0.0.0" ||
+      hostname === "::1"
+    );
+  } catch {
+    return false;
   }
+}
+
+export function resolveAppUrlFromEnvAndHost(options?: {
+  forwardedHost?: string | null;
+  host?: string | null;
+  forwardedProto?: string | null;
+}): string {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
+  if (configured && !isLocalhostUrl(configured)) {
+    return configured;
+  }
+
+  const rawHost = (options?.forwardedHost || options?.host || "")
+    .split(",")[0]
+    ?.trim();
+  if (rawHost) {
+    const proto =
+      options?.forwardedProto?.split(",")[0]?.trim() ||
+      (rawHost.startsWith("localhost") || rawHost.startsWith("127.0.0.1")
+        ? "http"
+        : "https");
+    const requestUrl = `${proto}://${rawHost}`;
+    if (!isLocalhostUrl(requestUrl)) {
+      return requestUrl;
+    }
+  }
+
   if (
     process.env.VERCEL_ENV === "production" &&
     process.env.VERCEL_PROJECT_PRODUCTION_URL
@@ -145,5 +181,13 @@ export function getAppUrl(): string {
   if (process.env.VERCEL_URL) {
     return `https://${process.env.VERCEL_URL}`;
   }
+
+  if (configured) {
+    return configured;
+  }
   return "http://localhost:3000";
+}
+
+export function getAppUrl(): string {
+  return resolveAppUrlFromEnvAndHost();
 }

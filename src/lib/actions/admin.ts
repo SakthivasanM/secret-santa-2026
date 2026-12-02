@@ -6,7 +6,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdminUser } from "@/lib/auth";
 import { parseTimestampInIST } from "@/lib/cron-reveal";
-import { getAppUrl, getSupabaseSecretKey } from "@/lib/env";
+import { getSupabaseSecretKey } from "@/lib/env";
+import { getServerAppUrl } from "@/lib/server-url";
 import { ADMIN_EVENT_COOKIE } from "@/lib/events";
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import {
@@ -947,7 +948,7 @@ export async function adminCreateParticipantsAction(input: {
   }
 
   const adminClient = createServiceRoleClient();
-  const loginUrl = `${getAppUrl()}/login`;
+  const loginUrl = `${await getServerAppUrl()}/login`;
   const results: CreatedParticipantEntry[] = [];
   const smtpConfig = getSmtpConfig();
   const smtpTransporter = smtpConfig ? createSmtpTransporter(smtpConfig) : null;

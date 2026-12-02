@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getParticipantEventContext } from "@/lib/auth";
-import { getAppUrl, getSupabaseConfigIssue, isSupabaseConfigured } from "@/lib/env";
+import { getSupabaseConfigIssue, isSupabaseConfigured } from "@/lib/env";
+import { getServerAppUrl } from "@/lib/server-url";
 import {
   forgotPasswordSchema,
   loginSchema,
@@ -125,7 +126,7 @@ export async function registerAction(
   }
 
   const supabase = await createClient();
-  const appUrl = getAppUrl();
+  const appUrl = await getServerAppUrl();
 
   const { error, data } = await supabase.auth.signUp({
     email: parsed.data.email,
@@ -184,7 +185,7 @@ export async function forgotPasswordAction(
   }
 
   const supabase = await createClient();
-  const appUrl = getAppUrl();
+  const appUrl = await getServerAppUrl();
 
   const { error } = await supabase.auth.resetPasswordForEmail(
     parsed.data.email,

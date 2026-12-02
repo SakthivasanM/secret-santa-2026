@@ -206,8 +206,8 @@ export function buildParticipantInviteEmailHtml(
               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td align="center" bgcolor="#B91C31" style="background-color: #B91C31; border-radius: 10px;">
-                    <a href="${safeLoginUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 14px 28px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 15px; font-weight: 700; color: #FFFFFF; text-decoration: none; border-radius: 10px;">
-                      Sign In &amp; Join Event &rarr;
+                    <a href="${safeLoginUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 14px 28px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 15px; font-weight: 700; color: #FFFFFF; text-decoration: none; border: 1px solid #B91C31; border-radius: 10px;">
+                      <span style="color: #FFFFFF; text-decoration: none;">Sign In &amp; Join Event &rarr;</span>
                     </a>
                   </td>
                 </tr>
