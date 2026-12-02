@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { updateGiftStatusAction } from "@/lib/actions/participant";
 import type { SimpleActionResult } from "@/lib/actions/admin";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -17,14 +16,19 @@ const initialState: SimpleActionResult = { ok: false };
 
 const GIFT_STEPS: { value: GiftStatus; label: string; desc: string }[] = [
   {
-    value: "preparing",
-    label: "Preparing",
-    desc: "Shopping or brainstorming gift ideas",
+    value: "planning",
+    label: "Planning",
+    desc: "Brainstorming gift ideas from wishlist",
   },
   {
-    value: "ready",
-    label: "Ready",
-    desc: "Gift purchased, wrapped, and tagged",
+    value: "purchased",
+    label: "Purchased",
+    desc: "Gift bought within budget",
+  },
+  {
+    value: "wrapped",
+    label: "Wrapped",
+    desc: "Festively wrapped & tagged",
   },
   {
     value: "delivered",
@@ -46,10 +50,10 @@ export function GiftTrackerForm({
   recipientName: string;
   gift: Gift | null;
 }) {
-  const [status, setStatus] = useState<GiftStatus>(gift?.status ?? "preparing");
-  const [budgetConfirmed, setBudgetConfirmed] = useState<boolean>(
-    gift?.budget_confirmed ?? true
+  const [giftStatus, setGiftStatus] = useState<GiftStatus>(
+    gift?.gift_status ?? "planning"
   );
+  const [budgetConfirmed, setBudgetConfirmed] = useState<boolean>(true);
   const [state, formAction, isPending] = useActionState(
     updateGiftStatusAction,
     initialState
@@ -79,21 +83,21 @@ export function GiftTrackerForm({
       <CardContent>
         <form action={formAction} className="space-y-5">
           <input type="hidden" name="eventId" value={eventId} />
-          <input type="hidden" name="status" value={status} />
+          <input type="hidden" name="giftStatus" value={giftStatus} />
           <input
             type="hidden"
             name="budgetConfirmed"
             value={String(budgetConfirmed)}
           />
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {GIFT_STEPS.map((step) => {
-              const selected = status === step.value;
+              const selected = giftStatus === step.value;
               return (
                 <button
                   key={step.value}
                   type="button"
-                  onClick={() => setStatus(step.value)}
+                  onClick={() => setGiftStatus(step.value)}
                   className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
                     selected
                       ? "border-[#B91C31] bg-[#B91C31]/5 ring-2 ring-[#B91C31]/20"
@@ -115,22 +119,14 @@ export function GiftTrackerForm({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="giftTitle">Gift Idea / Label (Private to You)</Label>
-            <Input
-              id="giftTitle"
-              name="giftTitle"
-              defaultValue={gift?.gift_title ?? ""}
-              placeholder="Pour-over coffee set / mechanical keycap pack"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="notes">Wrapping &amp; Delivery Notes (Private)</Label>
+            <Label htmlFor="giftDescription">
+              Gift Description &amp; Notes (Private to You)
+            </Label>
             <Textarea
-              id="notes"
-              name="notes"
-              defaultValue={gift?.notes ?? ""}
-              placeholder="Desk drop-off on Friday morning, wrapped in gold ribbon..."
+              id="giftDescription"
+              name="giftDescription"
+              defaultValue={gift?.gift_description ?? ""}
+              placeholder="Pour-over coffee set / mechanical keycap pack wrapped in gold ribbon..."
             />
           </div>
 

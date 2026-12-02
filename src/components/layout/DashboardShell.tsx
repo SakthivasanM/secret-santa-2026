@@ -57,6 +57,7 @@ const ADMIN_NAV = [
 
 interface DashboardShellProps {
   profile: Profile;
+  email?: string | null;
   mode: "participant" | "admin";
   eventTitle?: string | null;
   children: React.ReactNode;
@@ -64,6 +65,7 @@ interface DashboardShellProps {
 
 export function DashboardShell({
   profile,
+  email,
   mode,
   eventTitle,
   children,
@@ -191,16 +193,16 @@ export function DashboardShell({
         >
           <Avatar className="h-9 w-9">
             {profile.avatar_url ? (
-              <AvatarImage src={profile.avatar_url} alt={profile.full_name} />
+              <AvatarImage src={profile.avatar_url} alt={profile.display_name} />
             ) : null}
-            <AvatarFallback>{getInitials(profile.full_name)}</AvatarFallback>
+            <AvatarFallback>{getInitials(profile.display_name)}</AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold text-white">
-              {profile.full_name}
+              {profile.display_name}
             </p>
             <p className="truncate text-[11px] text-gray-400">
-              {profile.email}
+              {email || profile.department || "Engineering"}
             </p>
           </div>
         </Link>
@@ -269,7 +271,7 @@ export function DashboardShell({
                   variant={mode === "admin" ? "navy" : "gold"}
                   className="hidden md:inline-flex"
                 >
-                  {mode === "admin" ? "Organizer" : "Budget ₹200–₹500"}
+                  {mode === "admin" ? "Organizer" : "Budget ₹300–₹500"}
                 </Badge>
               </div>
             </div>
@@ -288,15 +290,15 @@ export function DashboardShell({
                   {profile.avatar_url ? (
                     <AvatarImage
                       src={profile.avatar_url}
-                      alt={profile.full_name}
+                      alt={profile.display_name}
                     />
                   ) : null}
                   <AvatarFallback>
-                    {getInitials(profile.full_name)}
+                    {getInitials(profile.display_name)}
                   </AvatarFallback>
                 </Avatar>
                 <span className="hidden sm:inline text-xs font-semibold text-[#101827] max-w-[120px] truncate">
-                  {profile.full_name}
+                  {profile.display_name}
                 </span>
               </Link>
             </div>

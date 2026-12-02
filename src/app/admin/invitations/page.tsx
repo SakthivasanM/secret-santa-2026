@@ -7,7 +7,7 @@ import { InvitationsManager } from "@/components/admin/InvitationsManager";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
-import type { InvitationCode } from "@/lib/types/database";
+import type { InvitationCodeSummary } from "@/lib/types/database";
 
 export const metadata: Metadata = {
   title: "Invitation Codes",
@@ -30,14 +30,11 @@ async function AdminInvitationsContent() {
   }
 
   const supabase = await createClient();
-  const { data: codes, error } = await supabase
-    .from("invitation_codes")
-    .select(
-      "id, event_id, label, code_prefix, max_uses, current_uses, expires_at, is_enabled, created_by, created_at, updated_at"
-    )
-    .eq("event_id", activeEvent.id)
-    .order("created_at", { ascending: false })
-    .returns<InvitationCode[]>();
+  const { data, error } = await supabase.rpc("admin_get_invitation_codes", {
+    p_event_id: activeEvent.id,
+  });
+
+  const codes = (Array.isArray(data) ? data : []) as InvitationCodeSummary[];
 
   return (
     <div className="space-y-6">
@@ -49,9 +46,9 @@ async function AdminInvitationsContent() {
           Invitation Code Management
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
-          Generate and manage invite codes for{" "}
+          Generate and manage single-use invite codes for{" "}
           <span className="font-semibold text-[#101827]">
-            {activeEvent.title}
+            {activeEvent.name}
           </span>
           .
         </p>
@@ -64,7 +61,15 @@ async function AdminInvitationsContent() {
         />
       ) : null}
 
-      <InvitationsManager eventId={activeEvent.id} codes={codes ?? []} />
+      <InvitationsManager
+        eventId={activeEvent.id}
+        startAtIso={activeEvent.start_at}
+        registrationOpen={
+          activeEvent.registration_open &&
+          activeEvent.event_status === "registration"
+        }
+        codes={codes}
+      />
     </div>
   );
 }

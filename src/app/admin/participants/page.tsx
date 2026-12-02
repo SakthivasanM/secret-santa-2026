@@ -3,13 +3,14 @@ import type { Metadata } from "next";
 import { Users } from "lucide-react";
 import { getActiveEvent, requireAdminUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import {
-  ParticipantsManager,
-  type ParticipantWithProfile,
-} from "@/components/admin/ParticipantsManager";
+import { ParticipantsManager } from "@/components/admin/ParticipantsManager";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
+import {
+  hasEventAssignments,
+  type AdminParticipantRow,
+} from "@/lib/types/database";
 
 export const metadata: Metadata = {
   title: "Participant Management",
@@ -32,13 +33,11 @@ async function AdminParticipantsContent() {
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("event_participants")
-    .select("*, profiles!event_participants_user_id_fkey(*)")
-    .eq("event_id", activeEvent.id)
-    .order("created_at", { ascending: false });
+  const { data, error } = await supabase.rpc("admin_get_participants", {
+    p_event_id: activeEvent.id,
+  });
 
-  const participants = (data ?? []) as unknown as ParticipantWithProfile[];
+  const participants = (Array.isArray(data) ? data : []) as AdminParticipantRow[];
 
   return (
     <div className="space-y-6">
@@ -52,7 +51,7 @@ async function AdminParticipantsContent() {
         <p className="mt-1 text-sm text-[#4B5563]">
           Review, approve, or reject registration requests for{" "}
           <span className="font-semibold text-[#101827]">
-            {activeEvent.title}
+            {activeEvent.name}
           </span>
           .
         </p>
@@ -67,9 +66,7 @@ async function AdminParticipantsContent() {
 
       <ParticipantsManager
         participants={participants}
-        isLocked={
-          activeEvent.participants_locked || activeEvent.assignments_generated
-        }
+        isLocked={hasEventAssignments(activeEvent)}
       />
     </div>
   );

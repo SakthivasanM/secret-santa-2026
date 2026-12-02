@@ -30,7 +30,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       <CardHeader>
         <CardTitle>Your Christmas Profile &amp; Wishlist</CardTitle>
         <CardDescription>
-          Help your Secret Santa choose a thoughtful ₹200–₹500 gift by sharing
+          Help your Secret Santa choose a thoughtful ₹300–₹500 gift by sharing
           your interests and wishlist!
         </CardDescription>
       </CardHeader>
@@ -38,11 +38,12 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         <form action={formAction} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="fullName">Full Name</Label>
+              <Label htmlFor="displayName">Full Name</Label>
               <Input
-                id="fullName"
-                name="fullName"
-                defaultValue={profile.full_name}
+                id="displayName"
+                name="displayName"
+                defaultValue={profile.display_name ?? ""}
+                placeholder="Enter your full name"
                 required
               />
             </div>
@@ -59,7 +60,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="wishlist">Wishlist Ideas (₹200–₹500)</Label>
+            <Label htmlFor="wishlist">Wishlist Ideas (₹300–₹500)</Label>
             <Textarea
               id="wishlist"
               name="wishlist"

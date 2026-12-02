@@ -25,8 +25,8 @@
 --   is_active
 -- ) VALUES (
 --   'Dev Team Secret Santa 2026',
---   'Five days of festive surprises, anonymous clues, daily dev challenges, and a ₹200–₹500 gift exchange!',
---   200,
+--   'Five days of festive surprises, anonymous clues, daily dev challenges, and a ₹300–₹500 gift exchange!',
+--   300,
 --   500,
 --   '2026-12-21',
 --   '2026-12-25',

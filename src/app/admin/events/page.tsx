@@ -10,11 +10,14 @@ import { Badge } from "@/components/ui/badge";
 import {
   formatEventStatus,
   formatINR,
-  formatISTDate,
   formatISTDateTime,
 } from "@/lib/utils";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
-import type { SecretSantaEvent } from "@/lib/types/database";
+import {
+  hasEventAssignments,
+  isEventRevealed,
+  type SecretSantaEvent,
+} from "@/lib/types/database";
 
 export const metadata: Metadata = {
   title: "Event Management",
@@ -66,56 +69,60 @@ async function AdminEventsContent() {
           </Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {events.map((ev) => (
-              <Card key={ev.id}>
-                <CardHeader>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <CardTitle>{ev.title}</CardTitle>
-                    <div className="flex items-center gap-1.5">
-                      <Badge variant={ev.is_active ? "success" : "outline"}>
-                        {ev.is_active ? "Active" : "Inactive"}
-                      </Badge>
-                      <Badge variant={ev.is_revealed ? "success" : "gold"}>
-                        {formatEventStatus(ev.status)}
-                      </Badge>
+            {events.map((ev) => {
+              const revealed = isEventRevealed(ev);
+              const allocated = hasEventAssignments(ev);
+              return (
+                <Card key={ev.id}>
+                  <CardHeader>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <CardTitle>{ev.name}</CardTitle>
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant={ev.registration_open ? "success" : "outline"}>
+                          {ev.registration_open ? "Reg Open" : "Reg Closed"}
+                        </Badge>
+                        <Badge variant={revealed ? "success" : "gold"}>
+                          {formatEventStatus(ev.event_status)}
+                        </Badge>
+                      </div>
                     </div>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-3 text-sm text-[#4B5563]">
-                  {ev.description ? <p>{ev.description}</p> : null}
-                  <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
-                    <div className="rounded-xl bg-[#F3F4F6] p-2.5">
-                      <span className="block text-gray-500">Budget</span>
-                      <span className="font-bold text-[#101827]">
-                        {formatINR(ev.min_budget_inr ?? 200)} –{" "}
-                        {formatINR(ev.max_budget_inr ?? 500)}
-                      </span>
+                  </CardHeader>
+                  <CardContent className="space-y-3 text-sm text-[#4B5563]">
+                    {ev.description ? <p>{ev.description}</p> : null}
+                    <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+                      <div className="rounded-xl bg-[#F3F4F6] p-2.5">
+                        <span className="block text-gray-500">Budget</span>
+                        <span className="font-bold text-[#101827]">
+                          {formatINR(ev.gift_budget_min ?? 300)} –{" "}
+                          {formatINR(ev.gift_budget_max ?? 500)}
+                        </span>
+                      </div>
+                      <div className="rounded-xl bg-[#F3F4F6] p-2.5">
+                        <span className="block text-gray-500">Starts (IST)</span>
+                        <span className="font-bold text-[#101827]">
+                          {formatISTDateTime(ev.start_at)}
+                        </span>
+                      </div>
+                      <div className="col-span-2 rounded-xl bg-[#F3F4F6] p-2.5">
+                        <span className="block text-gray-500">
+                          Reveal Scheduled ({ev.timezone ?? "Asia/Kolkata"})
+                        </span>
+                        <span className="font-bold text-[#B91C31]">
+                          {formatISTDateTime(ev.reveal_at)}
+                        </span>
+                      </div>
                     </div>
-                    <div className="rounded-xl bg-[#F3F4F6] p-2.5">
-                      <span className="block text-gray-500">Window</span>
-                      <span className="font-bold text-[#101827]">
-                        {formatISTDate(ev.start_date)} →{" "}
-                        {formatISTDate(ev.end_date)}
-                      </span>
+                    <div className="pt-1 flex justify-end">
+                      <EventStatusControls
+                        eventId={ev.id}
+                        registrationOpen={ev.registration_open}
+                        disabled={allocated || ev.event_status === "cancelled"}
+                      />
                     </div>
-                    <div className="col-span-2 rounded-xl bg-[#F3F4F6] p-2.5">
-                      <span className="block text-gray-500">
-                        Reveal Scheduled ({ev.timezone ?? "Asia/Kolkata"})
-                      </span>
-                      <span className="font-bold text-[#B91C31]">
-                        {formatISTDateTime(ev.reveal_at)}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="pt-1 flex justify-end">
-                    <EventStatusControls
-                      eventId={ev.id}
-                      isActive={ev.is_active}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         )}
       </div>

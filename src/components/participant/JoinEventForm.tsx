@@ -55,10 +55,9 @@ export function JoinEventForm({
         badge: <Badge variant="danger">Registration Declined</Badge>,
         title: "Registration Was Not Approved",
         description:
-          participant.rejected_reason ||
           "Please reach out to your team's Secret Santa organizer if you believe this was a mistake.",
       },
-    }[participant.status];
+    }[participant.approval_status];
 
     const StatusIcon = statusMap.icon;
 
@@ -90,11 +89,14 @@ export function JoinEventForm({
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
           <CardTitle>Redeem Team Invitation Code</CardTitle>
-          <Badge variant="gold">₹200–₹500</Badge>
+          <Badge variant="gold">
+            ₹{activeEvent?.gift_budget_min ?? 300}–₹
+            {activeEvent?.gift_budget_max ?? 500}
+          </Badge>
         </div>
         <CardDescription>
           {activeEvent
-            ? `Join "${activeEvent.title}" using the invite code shared by your admin.`
+            ? `Join "${activeEvent.name}" using the invite code shared by your admin.`
             : "Enter the Secret Santa invitation code shared by your organizer."}
         </CardDescription>
       </CardHeader>
@@ -118,7 +120,7 @@ export function JoinEventForm({
               id="code"
               name="code"
               type="text"
-              placeholder="SANTA26-XXXX-XXXX"
+              placeholder="SS26-XXXXXXXXXXXX"
               className="font-mono uppercase tracking-wider"
               required
             />

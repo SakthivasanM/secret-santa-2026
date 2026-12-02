@@ -51,7 +51,7 @@ const FIVE_DAY_JOURNEY = [
     title: "Prepare Your Gift",
     points: "30 pts",
     description:
-      "Pick a thoughtful gift in the ₹200–₹500 range and mark it Ready in your portal.",
+      "Pick a thoughtful gift in the ₹300–₹500 range and mark it Ready in your portal.",
   },
   {
     day: "Day 5",
@@ -125,7 +125,7 @@ export default function LandingPage() {
               <p className="max-w-2xl text-base text-gray-300 sm:text-lg leading-relaxed">
                 Our private 5-day Secret Santa portal built exclusively for the
                 Engineering team. Join with your invite code, complete daily
-                challenges, drop anonymous clues, exchange ₹200–₹500 gifts, and
+                challenges, drop anonymous clues, exchange ₹300–₹500 gifts, and
                 celebrate the live automated Santa reveal.
               </p>
 
@@ -152,7 +152,7 @@ export default function LandingPage() {
                     <IndianRupee className="h-3.5 w-3.5" />
                     Budget
                   </div>
-                  <p className="mt-1 text-lg font-bold">₹200–₹500</p>
+                  <p className="mt-1 text-lg font-bold">₹300–₹500</p>
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
                   <div className="flex items-center gap-1.5 text-[#D6A84B] text-xs font-semibold">
@@ -180,8 +180,8 @@ export default function LandingPage() {
                   </Badge>
                   <div className="mt-4 w-full">
                     <CountdownTimer
-                      targetIso="2026-12-25T18:00:00+05:30"
-                      label="Countdown to Santa Reveal — 25 Dec, 6:00 PM IST"
+                      targetIso="2026-12-25T05:30:00+05:30"
+                      label="Countdown to Santa Reveal — 25 Dec, 5:30 AM IST"
                       completedText="Santa Reveal is Live!"
                       variant="dark"
                     />
@@ -250,10 +250,10 @@ export default function LandingPage() {
                     className="text-2xl font-bold"
                     style={{ fontFamily: "var(--font-display)" }}
                   >
-                    Thoughtful Gifting: ₹200–₹500
+                    Thoughtful Gifting: ₹300–₹500
                   </h3>
                   <p className="text-sm text-gray-300 leading-relaxed">
-                    Keep gifts creative, personal, and within the ₹200–₹500
+                    Keep gifts creative, personal, and within the ₹300–₹500
                     range. Check your Secret Receiver&apos;s wishlist in your
                     dashboard after admin approval and allocation.
                   </p>
@@ -334,7 +334,7 @@ export default function LandingPage() {
             Supabase
           </p>
           <p className="text-[#B91C31] font-medium">
-            Gift Budget: ₹200–₹500 • Timezone: Asia/Kolkata (IST)
+            Gift Budget: ₹300–₹500 • Timezone: Asia/Kolkata (IST)
           </p>
         </div>
       </footer>

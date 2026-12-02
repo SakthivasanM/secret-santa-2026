@@ -74,12 +74,12 @@ export function LoginForm({
         {nextPath ? <input type="hidden" name="next" value={nextPath} /> : null}
 
         <div className="space-y-1.5">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">Work Email</Label>
           <Input
             id="email"
             name="email"
             type="email"
-            placeholder="dev@company.com"
+            placeholder="Enter your work email"
             autoComplete="email"
             required
           />

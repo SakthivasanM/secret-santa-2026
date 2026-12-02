@@ -14,22 +14,27 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { formatISTDateTime } from "@/lib/utils";
-import type { SecretSantaEvent } from "@/lib/types/database";
+import {
+  hasEventAssignments,
+  isEventRevealed,
+  type SecretSantaEvent,
+} from "@/lib/types/database";
 
 const initialState: SimpleActionResult = { ok: false };
 
-function toISTDatetimeLocal(iso: string): string {
+function toISTDatetimeLocal(iso: string | null, fallback: string): string {
+  if (!iso) return fallback;
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "2026-12-25T05:30";
-  // Convert UTC timestamp to +05:30 local representation
+  if (Number.isNaN(date.getTime())) return fallback;
   const istMs = date.getTime() + 5.5 * 60 * 60 * 1000;
   return new Date(istMs).toISOString().slice(0, 16);
 }
 
-function isAfterDailyCronWindowIST(iso: string): boolean {
+function isAfterDailyCronWindowIST(iso: string | null): boolean {
+  if (!iso) return false;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return false;
-  const istTime = toISTDatetimeLocal(iso).slice(11, 16);
+  const istTime = toISTDatetimeLocal(iso, "2026-12-25T05:30").slice(11, 16);
   return istTime > "05:30";
 }
 
@@ -53,6 +58,9 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
     });
   }
 
+  const revealed = isEventRevealed(event);
+  const allocated = hasEventAssignments(event);
+
   return (
     <div className="space-y-6">
       <Card>
@@ -61,12 +69,12 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
             <div>
               <CardTitle>Schedule &amp; Reveal Configuration (IST)</CardTitle>
               <CardDescription>
-                Vercel Cron automatically checks this schedule and executes the
-                reveal at the configured Asia/Kolkata time.
+                Vercel Cron checks this schedule daily and you can trigger the
+                secure admin reveal backup at any exact time.
               </CardDescription>
             </div>
-            <Badge variant={event.is_revealed ? "success" : "gold"}>
-              {event.is_revealed ? "Revealed" : "Scheduled"}
+            <Badge variant={revealed ? "success" : "gold"}>
+              {revealed ? "Revealed" : "Scheduled"}
             </Badge>
           </div>
         </CardHeader>
@@ -75,23 +83,12 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
             <input type="hidden" name="eventId" value={event.id} />
 
             <div className="space-y-1.5">
-              <Label htmlFor="startDate">Event Start Date</Label>
+              <Label htmlFor="startAt">Event Start Date &amp; Time (IST)</Label>
               <Input
-                id="startDate"
-                name="startDate"
-                type="date"
-                defaultValue={event.start_date ?? ""}
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="endDate">Event End Date</Label>
-              <Input
-                id="endDate"
-                name="endDate"
-                type="date"
-                defaultValue={event.end_date ?? ""}
+                id="startAt"
+                name="startAt"
+                type="datetime-local"
+                defaultValue={toISTDatetimeLocal(event.start_at, "2026-12-21T09:00")}
                 required
               />
             </div>
@@ -102,24 +99,38 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
                 id="revealAt"
                 name="revealAt"
                 type="datetime-local"
-                defaultValue={toISTDatetimeLocal(event.reveal_at)}
+                defaultValue={toISTDatetimeLocal(event.reveal_at, "2026-12-25T05:30")}
                 required
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="status">Event Status</Label>
+              <Label htmlFor="registrationOpen">Registration</Label>
               <select
-                id="status"
-                name="status"
-                defaultValue={event.status ?? "registration_open"}
+                id="registrationOpen"
+                name="registrationOpen"
+                defaultValue={event.registration_open ? "true" : "false"}
                 className="flex h-10 w-full rounded-xl border border-[#101827]/15 bg-white px-3.5 py-2 text-sm text-[#101827] focus:outline-none focus:ring-2 focus:ring-[#D6A84B]"
               >
-                <option value="draft">Draft</option>
-                <option value="registration_open">Registration Open</option>
-                <option value="locked">Locked</option>
+                <option value="true">Open</option>
+                <option value="false">Closed</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="eventStatus">Event Status</Label>
+              <select
+                id="eventStatus"
+                name="eventStatus"
+                defaultValue={event.event_status}
+                className="flex h-10 w-full rounded-xl border border-[#101827]/15 bg-white px-3.5 py-2 text-sm text-[#101827] focus:outline-none focus:ring-2 focus:ring-[#D6A84B]"
+              >
+                <option value="registration">Registration</option>
+                <option value="allocation">Allocation</option>
                 <option value="active">Active</option>
+                <option value="revealed">Revealed</option>
                 <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
               </select>
             </div>
 
@@ -146,7 +157,7 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-[#B91C31]" />
-            Automatic &amp; Manual Reveal Status
+            Automatic Cron &amp; Admin Reveal Backup
           </CardTitle>
           <CardDescription>
             Current target reveal time:{" "}
@@ -154,7 +165,7 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {event.is_revealed ? (
+          {revealed ? (
             <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
               <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
               <div>
@@ -181,9 +192,9 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
                   {isAfterDailyCronWindowIST(event.reveal_at) ? (
                     <p className="text-amber-800">
                       Heads up: your reveal time is after 05:30 AM IST, so the
-                      daily cron will auto-reveal on the following day&apos;s
+                      daily Hobby cron will auto-reveal on the following day&apos;s
                       05:30 AM IST run unless set to 05:30 AM IST or earlier (or
-                      triggered manually below).
+                      triggered with the backup button below).
                     </p>
                   ) : null}
                 </div>
@@ -193,7 +204,7 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
                 <Button
                   type="button"
                   variant="navy"
-                  disabled={isRevealing || !event.assignments_generated}
+                  disabled={isRevealing || !allocated}
                   onClick={() => handleReveal(false)}
                 >
                   {isRevealing ? (
@@ -207,7 +218,7 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
                 <Button
                   type="button"
                   variant="default"
-                  disabled={isRevealing || !event.assignments_generated}
+                  disabled={isRevealing || !allocated}
                   onClick={() => handleReveal(true)}
                 >
                   {isRevealing ? (
@@ -215,7 +226,7 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
                   ) : (
                     <Sparkles className="h-4 w-4" />
                   )}
-                  Trigger Immediate Reveal
+                  Trigger Immediate Reveal (Admin Backup)
                 </Button>
               </div>
             </div>

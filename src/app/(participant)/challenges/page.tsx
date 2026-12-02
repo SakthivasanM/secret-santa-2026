@@ -33,7 +33,7 @@ async function ChallengesContent() {
   }
 
   const participant = await getParticipantRecord(activeEvent.id, auth.userId);
-  if (!participant || participant.status !== "approved") {
+  if (!participant || participant.approval_status !== "approved") {
     return (
       <EmptyState
         icon={Lock}
@@ -46,26 +46,31 @@ async function ChallengesContent() {
   }
 
   const supabase = await createClient();
-  const [
-    { data: challenges, error: chErr },
-    { data: submissions, error: subErr },
-  ] = await Promise.all([
-    supabase
-      .from("challenges")
-      .select("*")
-      .eq("event_id", activeEvent.id)
-      .eq("is_active", true)
-      .order("day_number", { ascending: true })
-      .returns<Challenge[]>(),
-    supabase
-      .from("challenge_submissions")
-      .select("*")
-      .eq("event_id", activeEvent.id)
-      .eq("user_id", auth.userId)
-      .returns<ChallengeSubmission[]>(),
-  ]);
+  const [{ data: challenges, error: chErr }, { data: totalPointsData }] =
+    await Promise.all([
+      supabase
+        .from("challenges")
+        .select("*")
+        .eq("event_id", activeEvent.id)
+        .eq("is_active", true)
+        .order("day_number", { ascending: true })
+        .returns<Challenge[]>(),
+      supabase.rpc("get_my_participant_points", { p_event_id: activeEvent.id }),
+    ]);
+
+  const challengeIds = (challenges ?? []).map((c) => c.id);
+  const { data: submissions, error: subErr } =
+    challengeIds.length > 0
+      ? await supabase
+          .from("challenge_submissions")
+          .select("*")
+          .in("challenge_id", challengeIds)
+          .eq("user_id", auth.userId)
+          .returns<ChallengeSubmission[]>()
+      : { data: [] as ChallengeSubmission[], error: null };
 
   const queryError = chErr?.message || subErr?.message;
+  const totalPoints = typeof totalPointsData === "number" ? totalPointsData : 0;
 
   return (
     <div className="space-y-6">
@@ -83,7 +88,7 @@ async function ChallengesContent() {
           </p>
         </div>
         <Badge variant="gold" className="self-start text-sm px-3.5 py-1.5">
-          Total Points: {participant.total_points}
+          Total Points: {totalPoints}
         </Badge>
       </div>
 

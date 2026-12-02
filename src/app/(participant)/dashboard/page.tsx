@@ -29,7 +29,11 @@ import { CountdownTimer } from "@/components/christmas/CountdownTimer";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { formatINR, formatISTDateTime, getInitials } from "@/lib/utils";
-import type { Gift as GiftRecord, Profile } from "@/lib/types/database";
+import {
+  isEventRevealed,
+  type Gift as GiftRecord,
+  type MyAssignmentProfile,
+} from "@/lib/types/database";
 
 export const metadata: Metadata = {
   title: "Participant Dashboard",
@@ -80,12 +84,12 @@ async function ParticipantDashboardContent({
             className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-[#B91C31]/25 blur-3xl"
           />
           <div className="relative z-10 max-w-xl space-y-4">
-            <Badge variant="gold">Welcome, {auth.profile.full_name}</Badge>
+            <Badge variant="gold">Welcome, {auth.profile.display_name}</Badge>
             <h1
               className="text-3xl font-bold sm:text-4xl"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              {activeEvent.title}
+              {activeEvent.name}
             </h1>
             <p className="text-sm text-gray-300 leading-relaxed">
               Redeem your team invitation code to join the 5-day Christmas
@@ -103,7 +107,7 @@ async function ParticipantDashboardContent({
     );
   }
 
-  if (participant.status === "pending") {
+  if (participant.approval_status === "pending") {
     return (
       <div className="space-y-6">
         {forbiddenBanner}
@@ -117,10 +121,10 @@ async function ParticipantDashboardContent({
               className="text-2xl font-bold text-[#101827] sm:text-3xl"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              Hold Tight, {auth.profile.full_name}!
+              Hold Tight, {auth.profile.display_name}!
             </h1>
             <p className="mx-auto max-w-md text-sm text-[#4B5563] leading-relaxed">
-              Your invitation code for <strong>{activeEvent.title}</strong> has
+              Your invitation code for <strong>{activeEvent.name}</strong> has
               been redeemed. Once the organizer approves your registration and
               runs the Secret Santa draw, your dashboard will unlock!
             </p>
@@ -133,7 +137,7 @@ async function ParticipantDashboardContent({
     );
   }
 
-  if (participant.status === "rejected") {
+  if (participant.approval_status === "rejected") {
     return (
       <div className="space-y-6">
         {forbiddenBanner}
@@ -145,8 +149,7 @@ async function ParticipantDashboardContent({
               Unable to Join This Event
             </h1>
             <p className="text-sm text-[#4B5563]">
-              {participant.rejected_reason ||
-                "Please contact your team Secret Santa organizer for help."}
+              Please contact your team Secret Santa organizer for help.
             </p>
           </CardContent>
         </Card>
@@ -155,47 +158,44 @@ async function ParticipantDashboardContent({
   }
 
   const supabase = await createClient();
+  const revealed = isEventRevealed(activeEvent);
 
   const [
-    { data: assignment },
+    { data: assignmentRows },
     { data: challenges },
-    { data: submissions },
     { data: gift },
+    { data: totalPointsData },
   ] = await Promise.all([
-    supabase
-      .from("santa_assignments")
-      .select("recipient_id")
-      .eq("event_id", activeEvent.id)
-      .eq("santa_id", auth.userId)
-      .maybeSingle<{ recipient_id: string }>(),
+    supabase.rpc("get_my_assignment", { p_event_id: activeEvent.id }),
     supabase
       .from("challenges")
       .select("id")
       .eq("event_id", activeEvent.id)
       .eq("is_active", true),
     supabase
-      .from("challenge_submissions")
-      .select("id, status")
-      .eq("event_id", activeEvent.id)
-      .eq("user_id", auth.userId),
-    supabase
       .from("gifts")
       .select("*")
       .eq("event_id", activeEvent.id)
       .eq("santa_id", auth.userId)
       .maybeSingle<GiftRecord>(),
+    supabase.rpc("get_my_participant_points", { p_event_id: activeEvent.id }),
   ]);
 
-  let recipientProfile: Profile | null = null;
-  if (assignment?.recipient_id) {
-    const { data: rec } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", assignment.recipient_id)
-      .maybeSingle<Profile>();
-    recipientProfile = rec ?? null;
-  }
+  const challengeIds = (challenges ?? []).map((c: { id: string }) => c.id);
+  const { data: submissions } =
+    challengeIds.length > 0
+      ? await supabase
+          .from("challenge_submissions")
+          .select("id, status")
+          .in("challenge_id", challengeIds)
+          .eq("user_id", auth.userId)
+      : { data: [] as Array<{ id: string; status: string }> };
 
+  const recipientProfile = (
+    Array.isArray(assignmentRows) ? assignmentRows[0] : null
+  ) as MyAssignmentProfile | null;
+
+  const totalPoints = typeof totalPointsData === "number" ? totalPointsData : 0;
   const totalChallenges = challenges?.length ?? 5;
   const completedCount =
     submissions?.filter((s) => s.status === "approved").length ?? 0;
@@ -230,28 +230,26 @@ async function ParticipantDashboardContent({
                 variant="outline"
                 className="border-white/20 bg-white/10 text-white"
               >
-                Budget: {formatINR(activeEvent.min_budget_inr)}–
-                {formatINR(activeEvent.max_budget_inr)}
+                Budget: {formatINR(activeEvent.gift_budget_min ?? 300)}–
+                {formatINR(activeEvent.gift_budget_max ?? 500)}
               </Badge>
             </div>
             <h1
               className="text-2xl font-bold tracking-tight sm:text-3xl lg:text-4xl"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              Merry Christmas, {auth.profile.full_name}! 🎄
+              Merry Christmas, {auth.profile.display_name}! 🎄
             </h1>
             <p className="text-sm text-gray-300 leading-relaxed">
-              {activeEvent.is_revealed
+              {revealed
                 ? "The big Secret Santa reveal is LIVE! Visit the Reveal page to see who your Santa was."
-                : `Welcome to ${activeEvent.title}. Complete your 5-day challenges, drop clues, and prepare your gift before ${formatISTDateTime(activeEvent.reveal_at)}.`}
+                : `Welcome to ${activeEvent.name}. Complete your 5-day challenges, drop clues, and prepare your gift before ${formatISTDateTime(activeEvent.reveal_at)}.`}
             </p>
           </div>
 
           <div className="lg:col-span-5 rounded-2xl border border-[#D6A84B]/30 bg-white/[0.08] p-4 backdrop-blur-xs">
             <CountdownTimer
-              targetIso={
-                activeEvent.is_revealed ? null : activeEvent.reveal_at
-              }
+              targetIso={revealed ? null : activeEvent.reveal_at}
               label="Reveal Countdown (IST)"
               completedText="Santa Reveal is Live!"
               variant="dark"
@@ -270,7 +268,7 @@ async function ParticipantDashboardContent({
                 Total Points
               </p>
               <p className="mt-1.5 text-3xl font-bold tabular-nums text-[#B91C31]">
-                {participant.total_points}
+                {totalPoints}
               </p>
             </div>
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#D6A84B]/20 text-[#926B1B]">
@@ -284,7 +282,7 @@ async function ParticipantDashboardContent({
           <CardContent className="p-5 flex items-center justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-[#4B5563]">
-                Challenges Done
+                Challenges Approved
               </p>
               <p className="mt-1.5 text-3xl font-bold tabular-nums text-[#101827]">
                 {completedCount}/{totalChallenges}
@@ -304,7 +302,7 @@ async function ParticipantDashboardContent({
                 Gift Status
               </p>
               <p className="mt-1.5 text-xl font-bold capitalize text-[#101827]">
-                {gift?.status ?? "Preparing"}
+                {gift?.gift_status ?? "Planning"}
               </p>
             </div>
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#B91C31]/10 text-[#B91C31]">
@@ -321,7 +319,7 @@ async function ParticipantDashboardContent({
                 Reveal Status
               </p>
               <p className="mt-1.5 text-xl font-bold text-[#101827]">
-                {activeEvent.is_revealed ? "Revealed!" : "Locked"}
+                {revealed ? "Revealed!" : "Locked"}
               </p>
             </div>
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#101827]/[0.06] text-[#101827]">
@@ -355,16 +353,16 @@ async function ParticipantDashboardContent({
                     {recipientProfile.avatar_url ? (
                       <AvatarImage
                         src={recipientProfile.avatar_url}
-                        alt={recipientProfile.full_name}
+                        alt={recipientProfile.display_name}
                       />
                     ) : null}
                     <AvatarFallback className="text-base">
-                      {getInitials(recipientProfile.full_name)}
+                      {getInitials(recipientProfile.display_name)}
                     </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
                     <p className="truncate text-lg font-bold text-[#101827]">
-                      {recipientProfile.full_name}
+                      {recipientProfile.display_name}
                     </p>
                     <p className="truncate text-xs text-[#4B5563]">
                       {recipientProfile.department || "Engineering Team"}
@@ -414,7 +412,7 @@ async function ParticipantDashboardContent({
             <div className="space-y-2">
               <div className="flex items-center justify-between text-sm font-semibold">
                 <span>
-                  {completedCount} of {totalChallenges} Completed
+                  {completedCount} of {totalChallenges} Approved
                 </span>
                 <span className="text-[#B91C31] tabular-nums">
                   {challengePct}%

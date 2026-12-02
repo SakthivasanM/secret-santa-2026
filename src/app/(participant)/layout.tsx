@@ -14,8 +14,9 @@ async function ParticipantLayoutInner({
   return (
     <DashboardShell
       profile={auth.profile}
+      email={auth.email}
       mode="participant"
-      eventTitle={activeEvent?.title ?? null}
+      eventTitle={activeEvent?.name ?? null}
     >
       {children}
     </DashboardShell>

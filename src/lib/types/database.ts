@@ -1,24 +1,18 @@
 export type UserRole = "admin" | "participant";
-export type ParticipantStatus = "pending" | "approved" | "rejected";
+export type ParticipantApprovalStatus = "pending" | "approved" | "rejected";
 export type EventStatus =
-  | "draft"
-  | "registration_open"
-  | "locked"
+  | "registration"
+  | "allocation"
   | "active"
-  | "completed";
-export type GiftStatus = "preparing" | "ready" | "delivered";
-export type MessageType =
-  | "welcome"
-  | "compliment"
-  | "clue"
-  | "general"
-  | "thank_you";
-export type ChallengeSubmissionStatus = "submitted" | "approved" | "flagged";
+  | "revealed"
+  | "completed"
+  | "cancelled";
+export type GiftStatus = "planning" | "purchased" | "wrapped" | "delivered";
+export type ChallengeSubmissionStatus = "submitted" | "approved" | "rejected";
 
 export interface Profile {
   id: string;
-  email: string;
-  full_name: string;
+  display_name: string;
   avatar_url: string | null;
   department: string | null;
   wishlist: string | null;
@@ -30,60 +24,57 @@ export interface Profile {
 
 export interface SecretSantaEvent {
   id: string;
-  title: string;
+  name: string;
   description: string | null;
-  min_budget_inr: number;
-  max_budget_inr: number;
-  start_date: string;
-  end_date: string;
-  reveal_at: string;
-  timezone: string;
-  status: EventStatus;
-  participants_locked: boolean;
-  assignments_generated: boolean;
-  is_revealed: boolean;
+  gift_budget_min: number;
+  gift_budget_max: number;
+  registration_open: boolean;
+  event_status: EventStatus;
+  start_at: string | null;
+  reveal_at: string | null;
   revealed_at: string | null;
-  is_active: boolean;
-  created_by: string | null;
+  timezone: string;
   created_at: string;
-  updated_at: string;
 }
 
-export interface InvitationCode {
+export interface InvitationCodeSummary {
   id: string;
   event_id: string;
-  label: string;
-  code_prefix: string;
   max_uses: number;
-  current_uses: number;
+  used_count: number;
   expires_at: string | null;
-  is_enabled: boolean;
-  created_by: string | null;
+  is_active: boolean;
   created_at: string;
-  updated_at: string;
+}
+
+export interface GeneratedInvitationCode {
+  invitation_code: string;
+  expires_at: string;
 }
 
 export interface EventParticipant {
   id: string;
   event_id: string;
   user_id: string;
-  status: ParticipantStatus;
-  invitation_code_id: string | null;
-  approved_by: string | null;
+  approval_status: ParticipantApprovalStatus;
+  joined_at: string;
   approved_at: string | null;
-  rejected_reason: string | null;
-  total_points: number;
-  created_at: string;
-  updated_at: string;
-  profile?: Profile;
 }
 
-export interface SantaAssignment {
-  id: string;
-  event_id: string;
-  santa_id: string;
-  recipient_id: string;
-  created_at: string;
+export interface AdminParticipantRow extends EventParticipant {
+  display_name: string;
+  avatar_url: string | null;
+  department: string | null;
+  total_points: number;
+}
+
+export interface MyAssignmentProfile {
+  receiver_id: string;
+  display_name: string;
+  avatar_url: string | null;
+  department: string | null;
+  wishlist: string | null;
+  gift_preferences: string | null;
 }
 
 export interface Challenge {
@@ -91,64 +82,63 @@ export interface Challenge {
   event_id: string;
   day_number: number;
   title: string;
-  description: string;
+  description: string | null;
   points: number;
-  due_date: string | null;
   is_active: boolean;
   created_at: string;
-  updated_at: string;
 }
 
 export interface ChallengeSubmission {
   id: string;
   challenge_id: string;
-  event_id: string;
   user_id: string;
-  submission_text: string;
-  clue_text: string | null;
+  submission_text: string | null;
+  submission_url: string | null;
   status: ChallengeSubmissionStatus;
   points_awarded: number;
-  reviewed_by: string | null;
+  submitted_at: string;
   reviewed_at: string | null;
-  created_at: string;
-  updated_at: string;
+}
+
+export interface AdminChallengeSubmissionRow extends ChallengeSubmission {
+  display_name: string;
+  day_number: number;
+  challenge_title: string;
+  challenge_points: number;
 }
 
 export interface Gift {
   id: string;
   event_id: string;
   santa_id: string;
-  status: GiftStatus;
-  gift_title: string | null;
-  notes: string | null;
-  budget_confirmed: boolean;
+  receiver_id: string;
+  gift_description: string | null;
+  gift_status: GiftStatus;
+  purchased_at: string | null;
   delivered_at: string | null;
   created_at: string;
-  updated_at: string;
 }
 
-export interface ReceivedAnonymousMessage {
+export interface ReceivedSantaMessage {
   id: string;
   event_id: string;
-  message_type: MessageType;
   message: string;
   created_at: string;
 }
 
-export interface SentAnonymousMessage {
+export interface SentSantaMessage {
   id: string;
   event_id: string;
   receiver_id: string;
-  message_type: MessageType;
   message: string;
   created_at: string;
 }
 
 export interface RevealedSantaIdentity {
   santa_id: string;
-  santa_name: string;
-  santa_avatar_url: string | null;
-  santa_department: string | null;
+  display_name: string;
+  avatar_url: string | null;
+  department: string | null;
   revealed_at: string;
 }
 
@@ -157,9 +147,38 @@ export interface AdminEventStats {
   pending_participants: number;
   approved_participants: number;
   rejected_participants: number;
-  gifts_preparing: number;
-  gifts_ready: number;
+  assignments_count: number;
+  gifts_planning: number;
+  gifts_purchased: number;
+  gifts_wrapped: number;
   gifts_delivered: number;
   total_challenges: number;
   total_submissions: number;
+}
+
+export interface AdminGiftProgressRow {
+  id: string;
+  event_id: string;
+  santa_name: string;
+  santa_department: string | null;
+  gift_status: GiftStatus;
+  purchased_at: string | null;
+  delivered_at: string | null;
+  created_at: string;
+}
+
+export function isEventRevealed(event: Pick<SecretSantaEvent, "event_status" | "revealed_at">): boolean {
+  return (
+    Boolean(event.revealed_at) ||
+    event.event_status === "revealed" ||
+    event.event_status === "completed"
+  );
+}
+
+export function hasEventAssignments(event: Pick<SecretSantaEvent, "event_status">): boolean {
+  return (
+    event.event_status === "active" ||
+    event.event_status === "revealed" ||
+    event.event_status === "completed"
+  );
 }

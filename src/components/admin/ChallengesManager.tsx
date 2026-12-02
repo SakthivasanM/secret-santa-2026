@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { Loader2, PlusCircle, Trophy, CheckCircle2, Flag } from "lucide-react";
+import { Loader2, PlusCircle, Trophy, CheckCircle2, XCircle, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import {
   reviewSubmissionAction,
@@ -16,13 +16,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { formatISTDate } from "@/lib/utils";
-import type { Challenge, ChallengeSubmission, Profile } from "@/lib/types/database";
-
-export interface SubmissionWithUser extends ChallengeSubmission {
-  profiles?: Pick<Profile, "full_name" | "email">;
-  challenges?: Pick<Challenge, "day_number" | "title" | "points">;
-}
+import { formatISTDateTime } from "@/lib/utils";
+import type {
+  AdminChallengeSubmissionRow,
+  Challenge,
+} from "@/lib/types/database";
 
 const initialState: SimpleActionResult = { ok: false };
 
@@ -33,7 +31,7 @@ export function ChallengesManager({
 }: {
   eventId: string;
   challenges: Challenge[];
-  submissions: SubmissionWithUser[];
+  submissions: AdminChallengeSubmissionRow[];
 }) {
   const [editing, setEditing] = useState<Challenge | null>(null);
   const [state, formAction, isPending] = useActionState(
@@ -65,7 +63,7 @@ export function ChallengesManager({
 
   function handleReview(
     submissionId: string,
-    status: "approved" | "flagged",
+    status: "approved" | "rejected",
     points: number
   ) {
     startTransition(async () => {
@@ -80,17 +78,19 @@ export function ChallengesManager({
       <Card>
         <CardHeader>
           <CardTitle>
-            {editing ? `Edit Day ${editing.day_number} Challenge` : "Create / Update Daily Challenge"}
+            {editing
+              ? `Edit Day ${editing.day_number} Challenge`
+              : "Create / Update Daily Challenge"}
           </CardTitle>
           <CardDescription>
-            Customize daily challenge descriptions, points, and due dates.
+            Customize daily challenge descriptions and points (Days 1–5).
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form
             key={editing?.id ?? "new"}
             action={formAction}
-            className="grid gap-4 sm:grid-cols-3"
+            className="grid gap-4 sm:grid-cols-2"
           >
             <input type="hidden" name="eventId" value={eventId} />
             {editing ? (
@@ -99,14 +99,14 @@ export function ChallengesManager({
             <input type="hidden" name="isActive" value="true" />
 
             <div className="space-y-1.5">
-              <Label htmlFor="dayNumber">Day Number</Label>
+              <Label htmlFor="dayNumber">Day Number (1–5)</Label>
               <Input
                 id="dayNumber"
                 name="dayNumber"
                 type="number"
                 min={1}
-                max={30}
-                defaultValue={editing?.day_number ?? challenges.length + 1}
+                max={5}
+                defaultValue={editing?.day_number ?? Math.min(5, challenges.length + 1)}
                 required
               />
             </div>
@@ -124,28 +124,18 @@ export function ChallengesManager({
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="dueDate">Due Date</Label>
-              <Input
-                id="dueDate"
-                name="dueDate"
-                type="date"
-                defaultValue={editing?.due_date ?? ""}
-              />
-            </div>
-
-            <div className="sm:col-span-3 space-y-1.5">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="title">Challenge Title</Label>
               <Input
                 id="title"
                 name="title"
                 defaultValue={editing?.title ?? ""}
-                placeholder="Day 6: Holiday Desk Photo"
+                placeholder="Day 3: Mystery Identity Clue"
                 required
               />
             </div>
 
-            <div className="sm:col-span-3 space-y-1.5">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="description">Description</Label>
               <Textarea
                 id="description"
@@ -156,14 +146,14 @@ export function ChallengesManager({
               />
             </div>
 
-            <div className="sm:col-span-3 flex flex-wrap gap-2">
+            <div className="sm:col-span-2 flex flex-wrap gap-2">
               <Button type="submit" disabled={isPending}>
                 {isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <PlusCircle className="h-4 w-4" />
                 )}
-                <span>{editing ? "Save Changes" : "Add Challenge"}</span>
+                <span>{editing ? "Save Changes" : "Save Challenge"}</span>
               </Button>
               {editing ? (
                 <Button
@@ -197,9 +187,6 @@ export function ChallengesManager({
                     <span className="font-bold text-[#101827]">{ch.title}</span>
                   </div>
                   <p className="text-xs text-[#4B5563]">{ch.description}</p>
-                  <p className="text-[11px] text-gray-500">
-                    Due: {formatISTDate(ch.due_date)}
-                  </p>
                 </div>
 
                 <div className="flex items-center gap-3 shrink-0">
@@ -225,7 +212,7 @@ export function ChallengesManager({
 
       <div className="space-y-3">
         <h2 className="text-lg font-bold text-[#101827]">
-          Recent Challenge Submissions ({submissions.length})
+          Participant Submissions ({submissions.length})
         </h2>
         {submissions.length === 0 ? (
           <Card>
@@ -242,16 +229,14 @@ export function ChallengesManager({
                     <div className="flex flex-wrap items-center gap-2">
                       <Trophy className="h-4 w-4 text-[#D6A84B]" />
                       <span className="font-bold text-sm text-[#101827]">
-                        {sub.profiles?.full_name ?? "Participant"}
+                        {sub.display_name}
                       </span>
-                      <Badge variant="outline">
-                        Day {sub.challenges?.day_number ?? "?"}
-                      </Badge>
+                      <Badge variant="outline">Day {sub.day_number}</Badge>
                       <Badge
                         variant={
                           sub.status === "approved"
                             ? "success"
-                            : sub.status === "flagged"
+                            : sub.status === "rejected"
                             ? "danger"
                             : "warning"
                         }
@@ -262,14 +247,23 @@ export function ChallengesManager({
                     <p className="text-sm text-[#101827]">
                       {sub.submission_text}
                     </p>
-                    {sub.clue_text ? (
-                      <p className="text-xs text-[#4B5563]">
-                        Clue note: {sub.clue_text}
-                      </p>
+                    {sub.submission_url ? (
+                      <a
+                        href={sub.submission_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#B91C31] hover:underline"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        View attachment link
+                      </a>
                     ) : null}
+                    <p className="text-[11px] text-gray-500">
+                      Submitted: {formatISTDateTime(sub.submitted_at)}
+                    </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <Button
                       size="sm"
                       variant="outline"
@@ -278,7 +272,7 @@ export function ChallengesManager({
                         handleReview(
                           sub.id,
                           "approved",
-                          sub.challenges?.points ?? 20
+                          sub.challenge_points ?? 20
                         )
                       }
                     >
@@ -289,10 +283,10 @@ export function ChallengesManager({
                       size="sm"
                       variant="outline"
                       disabled={isMutating}
-                      onClick={() => handleReview(sub.id, "flagged", 0)}
+                      onClick={() => handleReview(sub.id, "rejected", 0)}
                     >
-                      <Flag className="h-3.5 w-3.5 text-red-600" />
-                      Flag
+                      <XCircle className="h-3.5 w-3.5 text-red-600" />
+                      Reject
                     </Button>
                   </div>
                 </CardContent>

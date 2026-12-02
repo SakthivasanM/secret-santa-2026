@@ -7,7 +7,10 @@ import { AllocationControls } from "@/components/admin/AllocationControls";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
-import type { AdminEventStats } from "@/lib/types/database";
+import {
+  hasEventAssignments,
+  type AdminEventStats,
+} from "@/lib/types/database";
 
 export const metadata: Metadata = {
   title: "Secret Santa Allocation",
@@ -40,7 +43,11 @@ async function AdminAllocationContent() {
   const stats = (statsRaw as AdminEventStats) ?? {
     approved_participants: 0,
     pending_participants: 0,
+    assignments_count: 0,
   };
+
+  const assignmentsGenerated =
+    (stats.assignments_count ?? 0) > 0 || hasEventAssignments(activeEvent);
 
   return (
     <div className="space-y-6">
@@ -52,9 +59,9 @@ async function AdminAllocationContent() {
           Secret Santa Allocation
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
-          Lock registrations and execute the atomic server-side pairing for{" "}
+          Close registrations and execute the atomic server-side pairing for{" "}
           <span className="font-semibold text-[#101827]">
-            {activeEvent.title}
+            {activeEvent.name}
           </span>
           .
         </p>
@@ -71,8 +78,8 @@ async function AdminAllocationContent() {
         eventId={activeEvent.id}
         approvedCount={stats.approved_participants ?? 0}
         pendingCount={stats.pending_participants ?? 0}
-        participantsLocked={activeEvent.participants_locked}
-        assignmentsGenerated={activeEvent.assignments_generated}
+        participantsLocked={!activeEvent.registration_open}
+        assignmentsGenerated={assignmentsGenerated}
       />
     </div>
   );

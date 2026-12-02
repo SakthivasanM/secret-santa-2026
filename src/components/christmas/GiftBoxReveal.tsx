@@ -29,7 +29,7 @@ export function GiftBoxReveal({
   eventId: string;
   eventTitle: string;
   isRevealed: boolean;
-  revealAtIso: string;
+  revealAtIso: string | null;
   receiverName: string;
   santa: RevealedSantaIdentity | null;
 }) {
@@ -172,14 +172,14 @@ export function GiftBoxReveal({
 
               <div className="mx-auto max-w-sm rounded-3xl border border-[#D6A84B]/50 bg-white/10 p-6 backdrop-blur-md space-y-4">
                 <Avatar className="mx-auto h-20 w-20 border-2 border-[#D6A84B]">
-                  {santa.santa_avatar_url ? (
+                  {santa.avatar_url ? (
                     <AvatarImage
-                      src={santa.santa_avatar_url}
-                      alt={santa.santa_name}
+                      src={santa.avatar_url}
+                      alt={santa.display_name}
                     />
                   ) : null}
                   <AvatarFallback className="text-xl bg-[#B91C31]">
-                    {getInitials(santa.santa_name)}
+                    {getInitials(santa.display_name)}
                   </AvatarFallback>
                 </Avatar>
                 <div>
@@ -187,10 +187,10 @@ export function GiftBoxReveal({
                     className="text-3xl font-bold text-white"
                     style={{ fontFamily: "var(--font-display)" }}
                   >
-                    {santa.santa_name}
+                    {santa.display_name}
                   </h3>
                   <p className="mt-1 text-xs font-medium text-[#D6A84B]">
-                    {santa.santa_department || "Development Team"}
+                    {santa.department || "Development Team"}
                   </p>
                 </div>
                 <div className="rounded-xl bg-white/10 px-4 py-2 text-xs text-gray-200">
@@ -213,14 +213,14 @@ export function GiftBoxReveal({
         <Card>
           <CardContent className="p-6 space-y-4">
             <h3 className="text-lg font-bold text-[#101827]">
-              Send a Final Thank-You Message to {santa.santa_name}
+              Send a Final Thank-You Message to {santa.display_name}
             </h3>
             <form action={formAction} className="space-y-3">
               <input type="hidden" name="eventId" value={eventId} />
-              <input type="hidden" name="messageType" value="thank_you" />
+              <input type="hidden" name="recipientRole" value="santa" />
               <Textarea
                 name="message"
-                placeholder={`Thank you so much ${santa.santa_name} for the awesome gift and clues! Merry Christmas!`}
+                placeholder={`Thank you so much ${santa.display_name} for the awesome gift and clues! Merry Christmas!`}
                 required
               />
               <Button type="submit" disabled={isPending}>

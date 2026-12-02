@@ -24,7 +24,11 @@ import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
 import { ChristmasTreeIllustration } from "@/components/christmas/ChristmasIllustrations";
 import { formatEventStatus, formatINR, formatISTDateTime } from "@/lib/utils";
-import type { AdminEventStats } from "@/lib/types/database";
+import {
+  hasEventAssignments,
+  isEventRevealed,
+  type AdminEventStats,
+} from "@/lib/types/database";
 
 export const metadata: Metadata = {
   title: "Admin Overview",
@@ -59,12 +63,19 @@ async function AdminDashboardContent() {
     pending_participants: 0,
     approved_participants: 0,
     rejected_participants: 0,
-    gifts_preparing: 0,
-    gifts_ready: 0,
+    assignments_count: 0,
+    gifts_planning: 0,
+    gifts_purchased: 0,
+    gifts_wrapped: 0,
     gifts_delivered: 0,
     total_challenges: 0,
     total_submissions: 0,
   };
+
+  const assignmentsGenerated =
+    stats.assignments_count > 0 || hasEventAssignments(activeEvent);
+  const revealed = isEventRevealed(activeEvent);
+  const registrationLocked = !activeEvent.registration_open;
 
   const kpis = [
     {
@@ -100,9 +111,9 @@ async function AdminDashboardContent() {
       accent: "from-red-600 to-rose-400",
     },
     {
-      label: "Gifts Preparing",
-      value: stats.gifts_preparing,
-      hint: `${stats.gifts_ready} marked ready`,
+      label: "Gifts In Progress",
+      value: stats.gifts_planning + stats.gifts_purchased + stats.gifts_wrapped,
+      hint: `${stats.gifts_wrapped} wrapped & ready`,
       icon: Package,
       tone: "text-[#B91C31] bg-[#B91C31]/10",
       accent: "from-[#B91C31] to-[#D6A84B]",
@@ -141,21 +152,21 @@ async function AdminDashboardContent() {
                 variant="outline"
                 className="border-white/20 bg-white/10 text-white"
               >
-                Status: {formatEventStatus(activeEvent.status)}
+                Status: {formatEventStatus(activeEvent.event_status)}
               </Badge>
               <Badge
                 variant="outline"
                 className="border-white/20 bg-white/10 text-[#FDE68A]"
               >
-                Budget: {formatINR(activeEvent.min_budget_inr ?? 200)}–
-                {formatINR(activeEvent.max_budget_inr ?? 500)}
+                Budget: {formatINR(activeEvent.gift_budget_min ?? 300)}–
+                {formatINR(activeEvent.gift_budget_max ?? 500)}
               </Badge>
             </div>
             <h1
               className="text-2xl font-bold tracking-tight sm:text-3xl lg:text-4xl"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              {activeEvent.title}
+              {activeEvent.name}
             </h1>
             <p className="text-sm text-gray-300 leading-relaxed">
               Automatic reveal scheduled for{" "}
@@ -169,7 +180,7 @@ async function AdminDashboardContent() {
               <Button asChild variant="gold">
                 <Link href="/admin/invitations">
                   <Ticket className="h-4 w-4" />
-                  Create Invite Code
+                  Create Invite Codes
                 </Link>
               </Button>
               <Button asChild variant="default">
@@ -186,7 +197,6 @@ async function AdminDashboardContent() {
         </div>
       </div>
 
-      {/* Zero-knowledge notice */}
       {statsError ? (
         <QueryErrorAlert
           title="Unable to Load Event Statistics"
@@ -205,12 +215,11 @@ async function AdminDashboardContent() {
           <p className="text-xs text-[#4B5563] mt-0.5 leading-relaxed">
             Secret Santa assignments are protected by PostgreSQL Row Level
             Security. Neither this Admin Console nor database queries expose who
-            is matched with whom before the automatic reveal.
+            is matched with whom before the reveal.
           </p>
         </div>
       </div>
 
-      {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {kpis.map((item) => {
           const Icon = item.icon;
@@ -238,7 +247,6 @@ async function AdminDashboardContent() {
         })}
       </div>
 
-      {/* Workflow & Quick Actions */}
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
@@ -256,21 +264,21 @@ async function AdminDashboardContent() {
               </Badge>
             </div>
             <div className="flex items-center justify-between rounded-xl bg-[#F3F4F6] px-4 py-3">
-              <span className="font-medium">2. Lock Participant List</span>
-              <Badge variant={activeEvent.participants_locked ? "success" : "outline"}>
-                {activeEvent.participants_locked ? "Locked" : "Open"}
+              <span className="font-medium">2. Close Registration</span>
+              <Badge variant={registrationLocked ? "success" : "outline"}>
+                {registrationLocked ? "Closed" : "Open"}
               </Badge>
             </div>
             <div className="flex items-center justify-between rounded-xl bg-[#F3F4F6] px-4 py-3">
               <span className="font-medium">3. Atomic Secret Santa Draw</span>
-              <Badge variant={activeEvent.assignments_generated ? "success" : "warning"}>
-                {activeEvent.assignments_generated ? "Generated" : "Pending"}
+              <Badge variant={assignmentsGenerated ? "success" : "warning"}>
+                {assignmentsGenerated ? "Generated" : "Pending"}
               </Badge>
             </div>
             <div className="flex items-center justify-between rounded-xl bg-[#F3F4F6] px-4 py-3">
-              <span className="font-medium">4. Automatic IST Reveal</span>
-              <Badge variant={activeEvent.is_revealed ? "success" : "gold"}>
-                {activeEvent.is_revealed ? "Revealed" : "Scheduled"}
+              <span className="font-medium">4. Automatic &amp; Backup IST Reveal</span>
+              <Badge variant={revealed ? "success" : "gold"}>
+                {revealed ? "Revealed" : "Scheduled"}
               </Badge>
             </div>
           </CardContent>
@@ -288,7 +296,7 @@ async function AdminDashboardContent() {
               {
                 href: "/admin/allocation",
                 label: "Lock & Generate Assignments",
-                meta: activeEvent.assignments_generated ? "Completed" : "Draw step",
+                meta: assignmentsGenerated ? "Completed" : "Draw step",
               },
               {
                 href: "/admin/challenges",
@@ -298,12 +306,12 @@ async function AdminDashboardContent() {
               {
                 href: "/admin/gifts",
                 label: "Monitor Gift Readiness",
-                meta: `${stats.gifts_ready} ready`,
+                meta: `${stats.gifts_wrapped + stats.gifts_delivered} wrapped/delivered`,
               },
               {
                 href: "/admin/settings",
                 label: "Configure Reveal Date & Time (IST)",
-                meta: "Cron schedule",
+                meta: "Cron + backup trigger",
               },
             ].map((link) => (
               <Link

@@ -10,8 +10,9 @@ async function AdminLayoutInner({ children }: { children: React.ReactNode }) {
   return (
     <DashboardShell
       profile={admin.profile}
+      email={admin.email}
       mode="admin"
-      eventTitle={activeEvent?.title ?? null}
+      eventTitle={activeEvent?.name ?? null}
     >
       {children}
     </DashboardShell>

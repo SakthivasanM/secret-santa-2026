@@ -13,8 +13,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatISTDateTime } from "@/lib/utils";
 import type {
-  ReceivedAnonymousMessage,
-  SentAnonymousMessage,
+  ReceivedSantaMessage,
+  SentSantaMessage,
 } from "@/lib/types/database";
 
 const initialState: SimpleActionResult = { ok: false };
@@ -29,8 +29,8 @@ export function AnonymousMessagesView({
   eventId: string;
   hasAssignment: boolean;
   recipientName: string | null;
-  receivedMessages: ReceivedAnonymousMessage[];
-  sentMessages: SentAnonymousMessage[];
+  receivedMessages: ReceivedSantaMessage[];
+  sentMessages: SentSantaMessage[];
 }) {
   const [state, formAction, isPending] = useActionState(
     sendAnonymousMessageAction,
@@ -81,9 +81,7 @@ export function AnonymousMessagesView({
               <Card key={msg.id} className="border-[#D6A84B]/30">
                 <CardContent className="p-5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <Badge variant="gold" className="capitalize">
-                      {msg.message_type.replace("_", " ")}
-                    </Badge>
+                    <Badge variant="gold">From Your Secret Santa</Badge>
                     <span className="text-xs text-gray-500">
                       {formatISTDateTime(msg.created_at)}
                     </span>
@@ -122,21 +120,7 @@ export function AnonymousMessagesView({
               <CardContent>
                 <form action={formAction} className="space-y-4">
                   <input type="hidden" name="eventId" value={eventId} />
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="messageType">Message Category</Label>
-                    <select
-                      id="messageType"
-                      name="messageType"
-                      defaultValue="clue"
-                      className="flex h-10 w-full rounded-xl border border-[#101827]/15 bg-white px-3.5 py-2 text-sm text-[#101827] focus:outline-none focus:ring-2 focus:ring-[#D6A84B]"
-                    >
-                      <option value="welcome">Day 1: Welcome Note</option>
-                      <option value="compliment">Day 2: Dev Compliment</option>
-                      <option value="clue">Day 3: Mystery Clue</option>
-                      <option value="general">General Note / Gift Question</option>
-                    </select>
-                  </div>
+                  <input type="hidden" name="recipientRole" value="receiver" />
 
                   <div className="space-y-1.5">
                     <Label htmlFor="message">Anonymous Message</Label>
@@ -173,9 +157,7 @@ export function AnonymousMessagesView({
                 <Card key={msg.id}>
                   <CardContent className="p-4 space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <Badge variant="outline" className="capitalize">
-                        {msg.message_type.replace("_", " ")}
-                      </Badge>
+                      <Badge variant="outline">Sent to Receiver</Badge>
                       <span className="text-xs text-gray-500">
                         {formatISTDateTime(msg.created_at)}
                       </span>

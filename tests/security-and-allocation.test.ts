@@ -132,12 +132,11 @@ describe("Zod Validation Guards", () => {
 
   it("validates INR gift budget bounds and invitation code format", () => {
     const badBudget = createEventSchema.safeParse({
-      title: "Secret Santa",
+      name: "Secret Santa",
       minBudgetInr: 600,
       maxBudgetInr: 400,
-      startDate: "2026-12-21",
-      endDate: "2026-12-25",
-      revealAt: "2026-12-25T18:00",
+      startAt: "2026-12-21T09:00",
+      revealAt: "2026-12-25T05:30",
     });
     expect(badBudget.success).toBe(false);
 
@@ -148,7 +147,7 @@ describe("Zod Validation Guards", () => {
 
     const okMsg = sendAnonymousMessageSchema.safeParse({
       eventId: "11111111-1111-4111-8111-111111111111",
-      messageType: "clue",
+      recipientRole: "receiver",
       message: "Hint: I write TypeScript all day!",
     });
     expect(okMsg.success).toBe(true);
@@ -156,7 +155,7 @@ describe("Zod Validation Guards", () => {
 
   it("strips any attempted role escalation field from profile updates", () => {
     const parsed = updateProfileSchema.parse({
-      fullName: "Sneaky Elf",
+      displayName: "Sneaky Elf",
       role: "admin",
     });
     expect("role" in parsed).toBe(false);
@@ -200,7 +199,8 @@ describe("Static Security & Privacy Boundary Audit", () => {
       for (const file of walkFiles(dir)) {
         const content = fs.readFileSync(file, "utf8");
         expect(content).not.toContain("santa_assignments");
-        expect(content).not.toContain("gift_title");
+        expect(content).not.toContain("gift_description");
+        expect(content).not.toContain("receiver_id");
         expect(content).not.toContain(".from(\"gifts\")");
       }
     }

@@ -12,8 +12,9 @@ import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
 import type {
-  ReceivedAnonymousMessage,
-  SentAnonymousMessage,
+  MyAssignmentProfile,
+  ReceivedSantaMessage,
+  SentSantaMessage,
 } from "@/lib/types/database";
 
 export const metadata: Metadata = {
@@ -35,7 +36,7 @@ async function MessagesContent() {
   }
 
   const participant = await getParticipantRecord(activeEvent.id, auth.userId);
-  if (!participant || participant.status !== "approved") {
+  if (!participant || participant.approval_status !== "approved") {
     return (
       <EmptyState
         icon={Lock}
@@ -49,39 +50,27 @@ async function MessagesContent() {
 
   const supabase = await createClient();
   const [
-    { data: assignment, error: assignErr },
+    { data: assignRows, error: assignErr },
     { data: received, error: recErr },
     { data: sent, error: sentErr },
   ] = await Promise.all([
-    supabase
-      .from("santa_assignments")
-      .select("recipient_id")
-      .eq("event_id", activeEvent.id)
-      .eq("santa_id", auth.userId)
-      .maybeSingle<{ recipient_id: string }>(),
-    supabase.rpc("get_received_anonymous_messages", {
+    supabase.rpc("get_my_assignment", { p_event_id: activeEvent.id }),
+    supabase.rpc("get_received_santa_messages", {
       p_event_id: activeEvent.id,
     }),
     supabase
-      .from("anonymous_messages")
-      .select("id, event_id, receiver_id, message_type, message, created_at")
+      .from("santa_messages")
+      .select("id, event_id, receiver_id, message, created_at")
       .eq("event_id", activeEvent.id)
       .eq("sender_id", auth.userId)
       .order("created_at", { ascending: false })
-      .returns<SentAnonymousMessage[]>(),
+      .returns<SentSantaMessage[]>(),
   ]);
 
   const queryError = assignErr?.message || recErr?.message || sentErr?.message;
-
-  let recipientName: string | null = null;
-  if (assignment?.recipient_id) {
-    const { data: rec } = await supabase
-      .from("profiles")
-      .select("full_name")
-      .eq("id", assignment.recipient_id)
-      .maybeSingle<{ full_name: string }>();
-    recipientName = rec?.full_name ?? null;
-  }
+  const assignment = (
+    Array.isArray(assignRows) ? assignRows[0] : null
+  ) as MyAssignmentProfile | null;
 
   return (
     <div className="space-y-6">
@@ -107,9 +96,9 @@ async function MessagesContent() {
 
       <AnonymousMessagesView
         eventId={activeEvent.id}
-        hasAssignment={Boolean(assignment?.recipient_id)}
-        recipientName={recipientName}
-        receivedMessages={(received ?? []) as ReceivedAnonymousMessage[]}
+        hasAssignment={Boolean(assignment?.receiver_id)}
+        recipientName={assignment?.display_name ?? null}
+        receivedMessages={(received ?? []) as ReceivedSantaMessage[]}
         sentMessages={sent ?? []}
       />
     </div>

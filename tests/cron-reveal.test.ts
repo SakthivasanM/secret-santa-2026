@@ -8,16 +8,14 @@ import {
   toISTDateString,
 } from "@/lib/cron-reveal";
 
-const { mockRpc, mockEqSecond, mockFrom } = vi.hoisted(
-  () => {
-    const mockRpc = vi.fn();
-    const mockEqSecond = vi.fn();
-    const mockEqFirst = vi.fn(() => ({ eq: mockEqSecond }));
-    const mockSelect = vi.fn(() => ({ eq: mockEqFirst }));
-    const mockFrom = vi.fn(() => ({ select: mockSelect }));
-    return { mockRpc, mockEqSecond, mockFrom };
-  }
-);
+const { mockRpc, mockIsNull, mockFrom } = vi.hoisted(() => {
+  const mockRpc = vi.fn();
+  const mockIsNull = vi.fn();
+  const mockEq = vi.fn(() => ({ is: mockIsNull }));
+  const mockSelect = vi.fn(() => ({ eq: mockEq }));
+  const mockFrom = vi.fn(() => ({ select: mockSelect }));
+  return { mockRpc, mockIsNull, mockFrom };
+});
 
 vi.mock("@/lib/supabase/server", () => ({
   createServiceRoleClient: vi.fn(() => ({
@@ -32,11 +30,9 @@ const VALID_EVENT_ID = "11111111-1111-4111-8111-111111111111";
 
 describe("Asia/Kolkata Date & Reveal Evaluation", () => {
   it("formats UTC instants to Asia/Kolkata YYYY-MM-DD dates across midnight boundaries", () => {
-    // 2026-12-24 18:30:00 UTC == 2026-12-25 00:00:00 IST
     expect(toISTDateString(new Date("2026-12-24T18:30:00.000Z"))).toBe(
       "2026-12-25"
     );
-    // 2026-12-24 18:29:59 UTC == 2026-12-24 23:59:59 IST
     expect(toISTDateString(new Date("2026-12-24T18:29:59.000Z"))).toBe(
       "2026-12-24"
     );
@@ -54,18 +50,16 @@ describe("Asia/Kolkata Date & Reveal Evaluation", () => {
     expect(parsedInvalid).toBeNull();
   });
 
-  it("marks event due on scheduled final day at 0 0 * * * UTC (05:30 AM IST)", () => {
-    const cronInstant = new Date("2026-12-25T00:00:05.000Z"); // 05:30:05 IST
+  it("marks active event due on scheduled final day at 0 0 * * * UTC (05:30 AM IST)", () => {
+    const cronInstant = new Date("2026-12-25T00:00:05.000Z");
     const res = evaluateEventForReveal(
       {
         id: VALID_EVENT_ID,
-        title: "Dev Team Secret Santa 2026",
-        start_date: "2026-12-21",
-        end_date: "2026-12-25",
+        name: "Development Team Secret Santa 2026",
+        start_at: "2026-12-21T09:00:00+05:30",
         reveal_at: "2026-12-25T05:30:00+05:30",
-        is_active: true,
-        is_revealed: false,
-        assignments_generated: true,
+        revealed_at: null,
+        event_status: "active",
       },
       cronInstant
     );
@@ -73,55 +67,49 @@ describe("Asia/Kolkata Date & Reveal Evaluation", () => {
   });
 
   it("does not reveal an event before its reveal_at timestamp has passed", () => {
-    const earlyMorningIST = new Date("2026-12-25T00:00:00.000Z"); // 05:30 IST
+    const earlyMorningIST = new Date("2026-12-25T00:00:00.000Z");
     const res = evaluateEventForReveal(
       {
         id: VALID_EVENT_ID,
-        title: "Dev Team Secret Santa 2026",
-        start_date: "2026-12-21",
-        end_date: "2026-12-25",
+        name: "Development Team Secret Santa 2026",
+        start_at: "2026-12-21T09:00:00+05:30",
         reveal_at: "2026-12-25T18:00:00+05:30",
-        is_active: true,
-        is_revealed: false,
-        assignments_generated: true,
+        revealed_at: null,
+        event_status: "active",
       },
       earlyMorningIST
     );
     expect(res.status).toBe("skip");
   });
 
-  it("skips already-revealed events and events without assignments", () => {
+  it("skips already-revealed events and events still in registration/allocation", () => {
     const now = new Date("2026-12-26T00:00:00.000Z");
 
     const alreadyRevealed = evaluateEventForReveal(
       {
         id: VALID_EVENT_ID,
-        title: "Already Revealed",
-        start_date: "2026-12-21",
-        end_date: "2026-12-25",
+        name: "Already Revealed",
+        start_at: "2026-12-21T09:00:00+05:30",
         reveal_at: "2026-12-25T05:30:00+05:30",
-        is_active: true,
-        is_revealed: true,
-        assignments_generated: true,
+        revealed_at: "2026-12-25T00:00:05.000Z",
+        event_status: "revealed",
       },
       now
     );
     expect(alreadyRevealed.status).toBe("skip");
 
-    const noAssignments = evaluateEventForReveal(
+    const stillRegistering = evaluateEventForReveal(
       {
         id: VALID_EVENT_ID,
-        title: "No Assignments",
-        start_date: "2026-12-21",
-        end_date: "2026-12-25",
+        name: "Not Allocated Yet",
+        start_at: "2026-12-21T09:00:00+05:30",
         reveal_at: "2026-12-25T05:30:00+05:30",
-        is_active: true,
-        is_revealed: false,
-        assignments_generated: false,
+        revealed_at: null,
+        event_status: "registration",
       },
       now
     );
-    expect(noAssignments.status).toBe("skip");
+    expect(stillRegistering.status).toBe("skip");
   });
 
   it("handles missing or invalid event data safely without throwing", () => {
@@ -134,13 +122,11 @@ describe("Asia/Kolkata Date & Reveal Evaluation", () => {
       evaluateEventForReveal(
         {
           id: VALID_EVENT_ID,
-          title: "Broken Dates",
-          start_date: "2026-12-25",
-          end_date: "2026-12-21",
+          name: "Reveal Before Start",
+          start_at: "2026-12-26T09:00:00+05:30",
           reveal_at: "2026-12-25T05:30:00+05:30",
-          is_active: true,
-          is_revealed: false,
-          assignments_generated: true,
+          revealed_at: null,
+          event_status: "active",
         },
         now
       ).status
@@ -149,13 +135,11 @@ describe("Asia/Kolkata Date & Reveal Evaluation", () => {
       evaluateEventForReveal(
         {
           id: VALID_EVENT_ID,
-          title: "Missing Reveal Timestamp",
-          start_date: "2026-12-21",
-          end_date: "2026-12-25",
+          name: "Missing Reveal Timestamp",
+          start_at: "2026-12-21T09:00:00+05:30",
           reveal_at: null,
-          is_active: true,
-          is_revealed: false,
-          assignments_generated: true,
+          revealed_at: null,
+          event_status: "active",
         },
         now
       ).status
@@ -203,33 +187,27 @@ describe("/api/cron/reveal Route Handler", () => {
 
   it("reveals due events once, stays idempotent on repeat calls, and skips invalid events", async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-25T00:00:05.000Z")); // 05:30:05 IST
+    vi.setSystemTime(new Date("2026-12-25T00:00:05.000Z"));
 
-    mockEqSecond.mockResolvedValueOnce({
+    mockIsNull.mockResolvedValueOnce({
       data: [
         {
           id: VALID_EVENT_ID,
-          title: "Dev Team Secret Santa 2026",
-          start_date: "2026-12-21",
-          end_date: "2026-12-25",
+          name: "Development Team Secret Santa 2026",
+          start_at: "2026-12-21T09:00:00+05:30",
           reveal_at: "2026-12-25T05:30:00+05:30",
+          revealed_at: null,
+          event_status: "active",
           timezone: "Asia/Kolkata",
-          status: "active",
-          is_active: true,
-          is_revealed: false,
-          assignments_generated: true,
         },
         {
           id: "22222222-2222-4222-8222-222222222222",
-          title: "Corrupted Event",
-          start_date: "2026-12-21",
-          end_date: "2026-12-25",
+          name: "Corrupted Event",
+          start_at: "2026-12-21T09:00:00+05:30",
           reveal_at: "invalid-timestamp",
+          revealed_at: null,
+          event_status: "active",
           timezone: "Asia/Kolkata",
-          status: "active",
-          is_active: true,
-          is_revealed: false,
-          assignments_generated: true,
         },
       ],
       error: null,
@@ -264,11 +242,10 @@ describe("/api/cron/reveal Route Handler", () => {
       p_event_id: VALID_EVENT_ID,
       p_force: false,
     });
-    expect(JSON.stringify(firstBody)).not.toContain("santa_id");
-    expect(JSON.stringify(firstBody)).not.toContain("recipient_id");
+    expect(JSON.stringify(firstBody)).not.toContain("giver_id");
+    expect(JSON.stringify(firstBody)).not.toContain("receiver_id");
 
-    // Second invocation (after reveal, Supabase returns no unrevealed events)
-    mockEqSecond.mockResolvedValueOnce({ data: [], error: null });
+    mockIsNull.mockResolvedValueOnce({ data: [], error: null });
     const secondRes = await cronRevealGet(
       new Request("http://localhost:3000/api/cron/reveal", {
         headers: {

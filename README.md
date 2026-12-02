@@ -14,7 +14,7 @@ A production-ready, full-stack **Secret Santa 2026** web portal built for a 20�
   - Anonymous messages strip `sender_id` at the PostgreSQL RPC boundary (`get_received_anonymous_messages`).
   - Before reveal, participants cannot see who their Santa is; after reveal, `get_my_santa_identity` unlocks only their own Santa.
 - **5-Day Daily Challenges**: Auto-seeded Day 1–5 challenges with points, submission tracking, clues, and admin review/management.
-- **Gift Status Tracker (₹200–₹500)**: Participants update `Preparing` → `Ready` → `Delivered`; admins view aggregate progress without seeing assignment mappings.
+- **Gift Status Tracker (₹300–₹500)**: Participants update `Preparing` → `Ready` → `Delivered`; admins view aggregate progress without seeing assignment mappings.
 - **Automatic IST Reveal via Vercel Cron**: Protected `/api/cron/reveal` endpoint verifies `CRON_SECRET` and atomically reveals the event at the scheduled `Asia/Kolkata` date/time.
 
 ---

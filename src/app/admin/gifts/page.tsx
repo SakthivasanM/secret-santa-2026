@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { PackageCheck, Package, CheckCircle2, ShieldCheck } from "lucide-react";
+import { PackageCheck, Package, CheckCircle2, ShieldCheck, ShoppingBag } from "lucide-react";
 import { getActiveEvent, requireAdminUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,21 +10,11 @@ import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
 import { formatISTDateTime } from "@/lib/utils";
-import type { GiftStatus } from "@/lib/types/database";
+import type { AdminGiftProgressRow } from "@/lib/types/database";
 
 export const metadata: Metadata = {
   title: "Gift Tracking",
 };
-
-interface AdminGiftProgressRow {
-  id: string;
-  event_id: string;
-  santa_name: string;
-  santa_department: string | null;
-  status: GiftStatus;
-  budget_confirmed: boolean;
-  updated_at: string;
-}
 
 async function AdminGiftsContent() {
   await requireAdminUser();
@@ -48,9 +38,10 @@ async function AdminGiftsContent() {
   });
 
   const gifts = (Array.isArray(data) ? data : []) as AdminGiftProgressRow[];
-  const preparing = gifts.filter((g) => g.status === "preparing").length;
-  const ready = gifts.filter((g) => g.status === "ready").length;
-  const delivered = gifts.filter((g) => g.status === "delivered").length;
+  const planning = gifts.filter((g) => g.gift_status === "planning").length;
+  const purchased = gifts.filter((g) => g.gift_status === "purchased").length;
+  const wrapped = gifts.filter((g) => g.gift_status === "wrapped").length;
+  const delivered = gifts.filter((g) => g.gift_status === "delivered").length;
   const total = gifts.length;
   const deliveredPct = total > 0 ? Math.round((delivered / total) * 100) : 0;
 
@@ -64,9 +55,9 @@ async function AdminGiftsContent() {
           Gift Readiness &amp; Progress
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
-          Monitor overall ₹{activeEvent.min_budget_inr}–₹
-          {activeEvent.max_budget_inr} gift completion without exposing Santa
-          pairings or private gift notes.
+          Monitor overall ₹{activeEvent.gift_budget_min ?? 300}–₹
+          {activeEvent.gift_budget_max ?? 500} gift completion without exposing
+          receiver mappings or private gift descriptions.
         </p>
       </div>
 
@@ -77,15 +68,15 @@ async function AdminGiftsContent() {
         />
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="p-5 flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-[#4B5563]">
-                Preparing
+                Planning
               </p>
               <p className="mt-1 text-3xl font-bold tabular-nums text-[#B91C31]">
-                {preparing}
+                {planning}
               </p>
             </div>
             <Package className="h-8 w-8 text-[#B91C31]/70" />
@@ -96,10 +87,24 @@ async function AdminGiftsContent() {
           <CardContent className="p-5 flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-[#4B5563]">
-                Ready to Exchange
+                Purchased
+              </p>
+              <p className="mt-1 text-3xl font-bold tabular-nums text-amber-700">
+                {purchased}
+              </p>
+            </div>
+            <ShoppingBag className="h-8 w-8 text-amber-600" />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-5 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#4B5563]">
+                Wrapped
               </p>
               <p className="mt-1 text-3xl font-bold tabular-nums text-[#D6A84B]">
-                {ready}
+                {wrapped}
               </p>
             </div>
             <PackageCheck className="h-8 w-8 text-[#D6A84B]" />
@@ -132,8 +137,8 @@ async function AdminGiftsContent() {
           <Progress value={deliveredPct} />
           <p className="text-xs text-[#4B5563] flex items-center gap-1.5">
             <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            Recipient identities and private gift notes are strictly hidden from
-            this admin tracker.
+            Recipient identities and private gift descriptions are strictly
+            hidden from this admin tracker.
           </p>
         </CardContent>
       </Card>
@@ -153,27 +158,26 @@ async function AdminGiftsContent() {
                 <div>
                   <p className="font-bold text-[#101827]">{gift.santa_name}</p>
                   <p className="text-xs text-[#4B5563]">
-                    {gift.santa_department ?? "Engineering"} • Last updated:{" "}
-                    {formatISTDateTime(gift.updated_at)}
+                    {gift.santa_department ?? "Engineering"} •{" "}
+                    {gift.delivered_at
+                      ? `Delivered: ${formatISTDateTime(gift.delivered_at)}`
+                      : gift.purchased_at
+                      ? `Purchased: ${formatISTDateTime(gift.purchased_at)}`
+                      : `Created: ${formatISTDateTime(gift.created_at)}`}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  {gift.budget_confirmed ? (
-                    <Badge variant="outline">Budget Verified</Badge>
-                  ) : null}
-                  <Badge
-                    variant={
-                      gift.status === "delivered"
-                        ? "success"
-                        : gift.status === "ready"
-                        ? "gold"
-                        : "warning"
-                    }
-                    className="uppercase"
-                  >
-                    {gift.status}
-                  </Badge>
-                </div>
+                <Badge
+                  variant={
+                    gift.gift_status === "delivered"
+                      ? "success"
+                      : gift.gift_status === "wrapped"
+                      ? "gold"
+                      : "warning"
+                  }
+                  className="uppercase"
+                >
+                  {gift.gift_status}
+                </Badge>
               </CardContent>
             </Card>
           ))}

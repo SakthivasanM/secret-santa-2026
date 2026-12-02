@@ -112,13 +112,13 @@ export type EventRevealEvaluation =
   | {
       status: "invalid";
       eventId: string | null;
-      title: string;
+      name: string;
       reason: string;
     }
   | {
       status: "skip";
       eventId: string;
-      title: string;
+      name: string;
       reason: string;
       todayIST: string;
       revealDateIST?: string;
@@ -126,15 +126,15 @@ export type EventRevealEvaluation =
   | {
       status: "due";
       eventId: string;
-      title: string;
+      name: string;
       revealAtIso: string;
       todayIST: string;
       revealDateIST: string;
     };
 
 /**
- * Evaluates an event row for automatic cron reveal using Asia/Kolkata dates
- * and strict reveal_at timestamp comparison, while guarding against missing/invalid data.
+ * Evaluates a live `public.events` row for automatic cron reveal using Asia/Kolkata
+ * date comparisons and strict reveal_at validation, guarding against missing/invalid data.
  */
 export function evaluateEventForReveal(
   rawEvent: unknown,
@@ -150,102 +150,83 @@ export function evaluateEventForReveal(
     return {
       status: "invalid",
       eventId: null,
-      title: "Unknown Event",
+      name: "Unknown Event",
       reason: "Malformed event record.",
     };
   }
 
   const row = rawEvent as Record<string, unknown>;
-  const title =
-    typeof row.title === "string" && row.title.trim().length > 0
-      ? row.title.trim()
+  const name =
+    typeof row.name === "string" && row.name.trim().length > 0
+      ? row.name.trim()
       : "Untitled Event";
 
   if (!isValidUuid(row.id)) {
     return {
       status: "invalid",
       eventId: null,
-      title,
+      name,
       reason: "Missing or invalid event ID.",
     };
   }
   const eventId = row.id.trim();
 
-  if (typeof row.is_active !== "boolean") {
+  if (typeof row.event_status !== "string" || !row.event_status.trim()) {
     return {
       status: "invalid",
       eventId,
-      title,
-      reason: "Missing or invalid is_active flag.",
+      name,
+      reason: "Missing or invalid event_status.",
     };
   }
 
-  if (!row.is_active) {
+  const eventStatus = row.event_status.trim();
+
+  if (
+    eventStatus === "revealed" ||
+    eventStatus === "completed" ||
+    (row.revealed_at !== null && row.revealed_at !== undefined)
+  ) {
     return {
       status: "skip",
       eventId,
-      title,
-      reason: "Event is not active.",
-      todayIST,
-    };
-  }
-
-  if (typeof row.is_revealed !== "boolean") {
-    return {
-      status: "invalid",
-      eventId,
-      title,
-      reason: "Missing or invalid is_revealed flag.",
-    };
-  }
-
-  if (row.is_revealed) {
-    return {
-      status: "skip",
-      eventId,
-      title,
+      name,
       reason: "Event has already been revealed.",
       todayIST,
     };
   }
 
-  if (typeof row.assignments_generated !== "boolean") {
-    return {
-      status: "invalid",
-      eventId,
-      title,
-      reason: "Missing or invalid assignments_generated flag.",
-    };
-  }
-
-  if (!row.assignments_generated) {
+  if (eventStatus === "cancelled") {
     return {
       status: "skip",
       eventId,
-      title,
-      reason: "Assignments have not been generated yet.",
+      name,
+      reason: "Event is cancelled.",
       todayIST,
     };
   }
 
-  if (!isValidCalendarDate(row.start_date) || !isValidCalendarDate(row.end_date)) {
+  if (eventStatus !== "active") {
     return {
-      status: "invalid",
+      status: "skip",
       eventId,
-      title,
-      reason: "Missing or invalid event start_date or end_date.",
+      name,
+      reason: "Assignments have not been finalized yet.",
+      todayIST,
     };
   }
 
-  const startDate = row.start_date.trim();
-  const endDate = row.end_date.trim();
-  if (endDate < startDate) {
-    return {
-      status: "invalid",
-      eventId,
-      title,
-      reason: "Event end_date precedes start_date.",
-    };
+  let startAtDate: Date | null = null;
+  if (row.start_at !== null && row.start_at !== undefined) {
+    startAtDate = parseTimestampInIST(row.start_at);
+    if (!startAtDate) {
+      return {
+        status: "invalid",
+        eventId,
+        name,
+        reason: "Invalid event start_at timestamp.",
+      };
+    }
   }
 
   const revealAtDate = parseTimestampInIST(row.reveal_at);
@@ -253,19 +234,27 @@ export function evaluateEventForReveal(
     return {
       status: "invalid",
       eventId,
-      title,
+      name,
       reason: "Missing or invalid reveal_at timestamp.",
+    };
+  }
+
+  if (startAtDate && revealAtDate.getTime() < startAtDate.getTime()) {
+    return {
+      status: "invalid",
+      eventId,
+      name,
+      reason: "Event reveal_at precedes start_at.",
     };
   }
 
   const revealDateIST = toISTDateString(revealAtDate);
 
-  // Enforce both Asia/Kolkata date comparison and exact reveal_at instant check.
   if (todayIST < revealDateIST || now.getTime() < revealAtDate.getTime()) {
     return {
       status: "skip",
       eventId,
-      title,
+      name,
       reason: "Event reveal_at timestamp has not passed yet.",
       todayIST,
       revealDateIST,
@@ -275,7 +264,7 @@ export function evaluateEventForReveal(
   return {
     status: "due",
     eventId,
-    title,
+    name,
     revealAtIso: revealAtDate.toISOString(),
     todayIST,
     revealDateIST,

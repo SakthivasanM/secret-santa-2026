@@ -2,14 +2,15 @@ import { z } from "zod";
 
 export const updateGiftSchema = z.object({
   eventId: z.string().uuid(),
-  status: z.enum(["preparing", "ready", "delivered"]),
-  giftTitle: z.string().trim().max(120).optional().default(""),
-  notes: z.string().trim().max(500).optional().default(""),
-  budgetConfirmed: z.boolean().default(true),
+  giftStatus: z.enum(["planning", "purchased", "wrapped", "delivered"]),
+  giftDescription: z.string().trim().max(500).optional().default(""),
+  budgetConfirmed: z.boolean().refine((val) => val === true, {
+    message: "Please confirm your gift stays within the team budget range.",
+  }),
 });
 
 export const updateProfileSchema = z.object({
-  fullName: z.string().trim().min(2).max(80),
+  displayName: z.string().trim().min(2, "Display name must be at least 2 characters.").max(80),
   department: z.string().trim().max(80).optional().default(""),
   wishlist: z.string().trim().max(600).optional().default(""),
   giftPreferences: z.string().trim().max(600).optional().default(""),

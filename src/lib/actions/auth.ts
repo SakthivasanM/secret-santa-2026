@@ -128,6 +128,7 @@ export async function registerAction(
       emailRedirectTo: `${appUrl}/auth/callback?next=/join-event`,
       data: {
         // Role is strictly enforced as 'participant' inside PostgreSQL handle_new_user() trigger
+        display_name: parsed.data.fullName,
         full_name: parsed.data.fullName,
       },
     },

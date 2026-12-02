@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS public.events (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   title TEXT NOT NULL CHECK (char_length(trim(title)) >= 3),
   description TEXT,
-  min_budget_inr INTEGER NOT NULL DEFAULT 200 CHECK (min_budget_inr >= 0),
+  min_budget_inr INTEGER NOT NULL DEFAULT 300 CHECK (min_budget_inr >= 0),
   max_budget_inr INTEGER NOT NULL DEFAULT 500 CHECK (max_budget_inr >= min_budget_inr),
   start_date DATE NOT NULL,
   end_date DATE NOT NULL CHECK (end_date >= start_date),
@@ -333,7 +333,7 @@ BEGIN
       NEW.id,
       4,
       'Day 4: Prepare Your Christmas Gift',
-      'Pick and wrap a thoughtful gift within ₹200–₹500 and update your gift status to Ready.',
+      'Pick and wrap a thoughtful gift within ₹300–₹500 and update your gift status to Ready.',
       30,
       (NEW.start_date + INTERVAL '3 days')::DATE,
       TRUE

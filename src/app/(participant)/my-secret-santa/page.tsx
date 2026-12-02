@@ -22,7 +22,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { formatINR, getInitials } from "@/lib/utils";
-import type { Profile } from "@/lib/types/database";
+import type { MyAssignmentProfile } from "@/lib/types/database";
 
 export const metadata: Metadata = {
   title: "My Secret Receiver",
@@ -43,7 +43,7 @@ async function MySecretSantaContent() {
   }
 
   const participant = await getParticipantRecord(activeEvent.id, auth.userId);
-  if (!participant || participant.status !== "approved") {
+  if (!participant || participant.approval_status !== "approved") {
     return (
       <EmptyState
         icon={Lock}
@@ -56,37 +56,20 @@ async function MySecretSantaContent() {
   }
 
   const supabase = await createClient();
-  const { data: assignment } = await supabase
-    .from("santa_assignments")
-    .select("recipient_id")
-    .eq("event_id", activeEvent.id)
-    .eq("santa_id", auth.userId)
-    .maybeSingle<{ recipient_id: string }>();
+  const { data: assignRows } = await supabase.rpc("get_my_assignment", {
+    p_event_id: activeEvent.id,
+  });
 
-  if (!assignment?.recipient_id) {
-    return (
-      <EmptyState
-        icon={Sparkles}
-        title="Allocation Pending"
-        description="The organizer has not generated Secret Santa pairings yet. Check back once the participant list is locked and drawn!"
-        actionLabel="Back to Dashboard"
-        actionHref="/dashboard"
-      />
-    );
-  }
-
-  const { data: recipient } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", assignment.recipient_id)
-    .maybeSingle<Profile>();
+  const recipient = (
+    Array.isArray(assignRows) ? assignRows[0] : null
+  ) as MyAssignmentProfile | null;
 
   if (!recipient) {
     return (
       <EmptyState
         icon={Sparkles}
-        title="Recipient Profile Unavailable"
-        description="Unable to load your assigned Secret Receiver right now. Please try refreshing."
+        title="Allocation Pending"
+        description="The organizer has not generated Secret Santa pairings yet. Check back once registration closes and pairings are drawn!"
         actionLabel="Back to Dashboard"
         actionHref="/dashboard"
       />
@@ -117,11 +100,11 @@ async function MySecretSantaContent() {
                 {recipient.avatar_url ? (
                   <AvatarImage
                     src={recipient.avatar_url}
-                    alt={recipient.full_name}
+                    alt={recipient.display_name}
                   />
                 ) : null}
                 <AvatarFallback className="text-lg">
-                  {getInitials(recipient.full_name)}
+                  {getInitials(recipient.display_name)}
                 </AvatarFallback>
               </Avatar>
               <div>
@@ -129,11 +112,10 @@ async function MySecretSantaContent() {
                   Assigned Receiver
                 </Badge>
                 <CardTitle className="text-2xl">
-                  {recipient.full_name}
+                  {recipient.display_name}
                 </CardTitle>
                 <CardDescription>
-                  {recipient.department || "Development Team"} •{" "}
-                  {recipient.email}
+                  {recipient.department || "Development Team"}
                 </CardDescription>
               </div>
             </div>
@@ -144,8 +126,8 @@ async function MySecretSantaContent() {
                 Gift Budget
               </div>
               <p className="text-lg font-bold">
-                {formatINR(activeEvent.min_budget_inr)}–
-                {formatINR(activeEvent.max_budget_inr)}
+                {formatINR(activeEvent.gift_budget_min ?? 300)}–
+                {formatINR(activeEvent.gift_budget_max ?? 500)}
               </p>
             </div>
           </div>

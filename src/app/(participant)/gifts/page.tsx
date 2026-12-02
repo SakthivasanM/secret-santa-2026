@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { GiftTrackerForm } from "@/components/participant/GiftTrackerForm";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
-import type { Gift } from "@/lib/types/database";
+import type { Gift, MyAssignmentProfile } from "@/lib/types/database";
 
 export const metadata: Metadata = {
   title: "Gift Tracker",
@@ -31,7 +31,7 @@ async function GiftsContent() {
   }
 
   const participant = await getParticipantRecord(activeEvent.id, auth.userId);
-  if (!participant || participant.status !== "approved") {
+  if (!participant || participant.approval_status !== "approved") {
     return (
       <EmptyState
         icon={Lock}
@@ -44,13 +44,8 @@ async function GiftsContent() {
   }
 
   const supabase = await createClient();
-  const [{ data: assignment }, { data: gift }] = await Promise.all([
-    supabase
-      .from("santa_assignments")
-      .select("recipient_id")
-      .eq("event_id", activeEvent.id)
-      .eq("santa_id", auth.userId)
-      .maybeSingle<{ recipient_id: string }>(),
+  const [{ data: assignRows }, { data: gift }] = await Promise.all([
+    supabase.rpc("get_my_assignment", { p_event_id: activeEvent.id }),
     supabase
       .from("gifts")
       .select("*")
@@ -59,21 +54,19 @@ async function GiftsContent() {
       .maybeSingle<Gift>(),
   ]);
 
-  if (!assignment?.recipient_id) {
+  const assignment = (
+    Array.isArray(assignRows) ? assignRows[0] : null
+  ) as MyAssignmentProfile | null;
+
+  if (!assignment?.receiver_id) {
     return (
       <EmptyState
         icon={Sparkles}
         title="Waiting for Secret Santa Draw"
-        description="Once the admin locks participants and generates pairings, your gift tracker will unlock."
+        description="Once the admin closes registration and generates pairings, your gift tracker will unlock."
       />
     );
   }
-
-  const { data: rec } = await supabase
-    .from("profiles")
-    .select("full_name")
-    .eq("id", assignment.recipient_id)
-    .maybeSingle<{ full_name: string }>();
 
   return (
     <div className="space-y-6">
@@ -86,15 +79,15 @@ async function GiftsContent() {
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
           Update your gift preparation status privately—only aggregate counts
-          are visible to admins.
+          and readiness stages are visible to admins.
         </p>
       </div>
 
       <GiftTrackerForm
         eventId={activeEvent.id}
-        minBudget={activeEvent.min_budget_inr}
-        maxBudget={activeEvent.max_budget_inr}
-        recipientName={rec?.full_name ?? "Your Secret Receiver"}
+        minBudget={activeEvent.gift_budget_min ?? 300}
+        maxBudget={activeEvent.gift_budget_max ?? 500}
+        recipientName={assignment.display_name || "Your Secret Receiver"}
         gift={gift ?? null}
       />
     </div>

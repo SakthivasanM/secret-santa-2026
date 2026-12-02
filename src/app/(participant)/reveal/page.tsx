@@ -11,7 +11,10 @@ import { GiftBoxReveal } from "@/components/christmas/GiftBoxReveal";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
-import type { RevealedSantaIdentity } from "@/lib/types/database";
+import {
+  isEventRevealed,
+  type RevealedSantaIdentity,
+} from "@/lib/types/database";
 
 export const metadata: Metadata = {
   title: "Santa Reveal",
@@ -32,7 +35,7 @@ async function RevealContent() {
   }
 
   const participant = await getParticipantRecord(activeEvent.id, auth.userId);
-  if (!participant || participant.status !== "approved") {
+  if (!participant || participant.approval_status !== "approved") {
     return (
       <EmptyState
         icon={Lock}
@@ -44,9 +47,10 @@ async function RevealContent() {
     );
   }
 
+  const revealed = isEventRevealed(activeEvent);
   let santa: RevealedSantaIdentity | null = null;
   let revealQueryError: string | null = null;
-  if (activeEvent.is_revealed) {
+  if (revealed) {
     const supabase = await createClient();
     const { data, error } = await supabase.rpc("get_my_santa_identity", {
       p_event_id: activeEvent.id,
@@ -82,10 +86,10 @@ async function RevealContent() {
 
       <GiftBoxReveal
         eventId={activeEvent.id}
-        eventTitle={activeEvent.title}
-        isRevealed={activeEvent.is_revealed}
+        eventTitle={activeEvent.name}
+        isRevealed={revealed}
         revealAtIso={activeEvent.reveal_at}
-        receiverName={auth.profile.full_name}
+        receiverName={auth.profile.display_name}
         santa={santa}
       />
     </div>

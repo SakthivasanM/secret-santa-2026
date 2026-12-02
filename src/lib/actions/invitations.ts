@@ -3,12 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdminUser, requireAuthenticatedUser } from "@/lib/auth";
-import {
-  generateInvitationCode,
-  hashInvitationCode,
-} from "@/lib/crypto";
+import { parseTimestampInIST } from "@/lib/cron-reveal";
 import { checkMemoryRateLimit } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
+import type { GeneratedInvitationCode } from "@/lib/types/database";
 import {
   createInvitationSchema,
   redeemInvitationSchema,
@@ -17,14 +15,14 @@ import {
 export interface InviteCreateResult {
   ok: boolean;
   error?: string;
-  plainCode?: string;
+  codes?: GeneratedInvitationCode[];
   message?: string;
 }
 
 export interface RedeemResult {
   ok: boolean;
   error?: string;
-  eventTitle?: string;
+  eventId?: string;
   message?: string;
 }
 
@@ -32,13 +30,12 @@ export async function createInvitationCodeAction(
   _prevState: InviteCreateResult,
   formData: FormData
 ): Promise<InviteCreateResult> {
-  const admin = await requireAdminUser();
+  await requireAdminUser();
 
   const parsed = createInvitationSchema.safeParse({
     eventId: formData.get("eventId"),
-    label: formData.get("label"),
-    maxUses: formData.get("maxUses"),
-    expiresAt: formData.get("expiresAt") || null,
+    count: formData.get("count"),
+    expiresAt: formData.get("expiresAt"),
   });
 
   if (!parsed.success) {
@@ -48,44 +45,37 @@ export async function createInvitationCodeAction(
     };
   }
 
-  const { plainCode, prefix } = generateInvitationCode();
-  const codeHash = hashInvitationCode(plainCode);
-
-  const expiresIso = parsed.data.expiresAt
-    ? new Date(`${parsed.data.expiresAt}:00+05:30`).toISOString()
-    : null;
+  const parsedExpiry = parseTimestampInIST(parsed.data.expiresAt);
+  if (!parsedExpiry) {
+    return { ok: false, error: "Invalid expiration date/time." };
+  }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("invitation_codes").insert({
-    event_id: parsed.data.eventId,
-    label: parsed.data.label,
-    code_prefix: prefix,
-    code_hash: codeHash,
-    max_uses: parsed.data.maxUses,
-    expires_at: expiresIso,
-    is_enabled: true,
-    created_by: admin.userId,
+  const { data, error } = await supabase.rpc("generate_invitation_codes", {
+    p_event_id: parsed.data.eventId,
+    p_count: parsed.data.count,
+    p_expires_at: parsedExpiry.toISOString(),
   });
 
   if (error) {
     return {
       ok: false,
-      error: error.message || "Failed to generate invitation code.",
+      error: error.message || "Failed to generate invitation codes.",
     };
   }
 
+  const codes = (Array.isArray(data) ? data : []) as GeneratedInvitationCode[];
   revalidatePath("/admin/invitations");
   return {
     ok: true,
-    plainCode,
-    message:
-      "Invitation code created! Copy it now — only its cryptographic hash is stored in the database.",
+    codes,
+    message: `Generated ${codes.length} single-use invitation code${codes.length === 1 ? "" : "s"}! Copy them now — only their SHA-256 hashes are stored.`,
   };
 }
 
 export async function toggleInvitationCodeAction(
   codeId: string,
-  nextEnabled: boolean
+  nextActive: boolean
 ): Promise<{ ok: boolean; error?: string }> {
   await requireAdminUser();
   const parsedId = z.string().uuid("Invalid invitation code ID.").safeParse(codeId);
@@ -94,14 +84,18 @@ export async function toggleInvitationCodeAction(
   }
 
   const supabase = await createClient();
-
-  const { error } = await supabase
-    .from("invitation_codes")
-    .update({ is_enabled: nextEnabled })
-    .eq("id", parsedId.data);
+  const { data, error } = await supabase.rpc("admin_toggle_invitation_code", {
+    p_code_id: parsedId.data,
+    p_is_active: nextActive,
+  });
 
   if (error) {
     return { ok: false, error: error.message };
+  }
+
+  const res = data as { ok?: boolean; error?: string } | null;
+  if (!res?.ok) {
+    return { ok: false, error: res?.error || "Unable to update invitation code." };
   }
 
   revalidatePath("/admin/invitations");
@@ -137,11 +131,11 @@ export async function redeemInvitationCodeAction(
     };
   }
 
-  const codeHash = hashInvitationCode(parsed.data.code);
+  const normalizedCode = parsed.data.code.trim().toUpperCase();
   const supabase = await createClient();
 
-  const { data, error } = await supabase.rpc("redeem_invitation_code", {
-    p_code_hash: codeHash,
+  const { data, error } = await supabase.rpc("redeem_invitation", {
+    p_code: normalizedCode,
   });
 
   if (error) {
@@ -151,16 +145,15 @@ export async function redeemInvitationCodeAction(
     };
   }
 
-  const res = data as {
-    ok: boolean;
-    error?: string;
-    event_title?: string;
-  };
+  const rows = Array.isArray(data) ? data : [];
+  const row = rows[0] as
+    | { participant_id: string; event_id: string; approval_status: string }
+    | undefined;
 
-  if (!res?.ok) {
+  if (!row?.participant_id) {
     return {
       ok: false,
-      error: res?.error || "Invitation code could not be redeemed.",
+      error: "Invitation code could not be redeemed.",
     };
   }
 
@@ -169,7 +162,8 @@ export async function redeemInvitationCodeAction(
   revalidatePath("/admin/participants");
   return {
     ok: true,
-    eventTitle: res.event_title,
-    message: `Successfully requested to join ${res.event_title ?? "Secret Santa 2026"}! Awaiting admin approval.`,
+    eventId: row.event_id,
+    message:
+      "Invitation redeemed! Your registration is pending admin approval.",
   };
 }

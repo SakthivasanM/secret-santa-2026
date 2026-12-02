@@ -10,16 +10,16 @@ import {
   updateRevealSettingsSchema,
 } from "@/lib/validations/event";
 import { challengeFormSchema } from "@/lib/validations/challenge";
+import type { EventStatus } from "@/lib/types/database";
 
 const uuidSchema = z.string().uuid("Invalid identifier format.");
 const participantDecisionSchema = z.object({
   participantId: uuidSchema,
   status: z.enum(["approved", "rejected"]),
-  rejectedReason: z.string().trim().max(300).optional(),
 });
 const reviewSubmissionSchema = z.object({
   submissionId: uuidSchema,
-  status: z.enum(["approved", "flagged"]),
+  status: z.enum(["approved", "rejected"]),
   pointsAwarded: z.number().int().min(0).max(500),
 });
 
@@ -33,15 +33,14 @@ export async function createEventAction(
   _prevState: SimpleActionResult,
   formData: FormData
 ): Promise<SimpleActionResult> {
-  const admin = await requireAdminUser();
+  await requireAdminUser();
 
   const parsed = createEventSchema.safeParse({
-    title: formData.get("title"),
+    name: formData.get("name"),
     description: formData.get("description") ?? "",
     minBudgetInr: formData.get("minBudgetInr"),
     maxBudgetInr: formData.get("maxBudgetInr"),
-    startDate: formData.get("startDate"),
-    endDate: formData.get("endDate"),
+    startAt: formData.get("startAt"),
     revealAt: formData.get("revealAt"),
   });
 
@@ -52,29 +51,33 @@ export async function createEventAction(
     };
   }
 
-  // Interpret revealAt datetime-local in Asia/Kolkata (+05:30)
+  const startDate = parseTimestampInIST(parsed.data.startAt);
   const revealDate = parseTimestampInIST(parsed.data.revealAt);
-  if (!revealDate) {
+  if (!startDate || !revealDate) {
     return {
       ok: false,
-      error: "Invalid reveal date and time.",
+      error: "Invalid start or reveal date and time.",
     };
   }
-  const revealIso = revealDate.toISOString();
+
+  if (revealDate.getTime() <= startDate.getTime()) {
+    return {
+      ok: false,
+      error: "Reveal time must be after the event start time.",
+    };
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.from("events").insert({
-    title: parsed.data.title,
+    name: parsed.data.name,
     description: parsed.data.description || null,
-    min_budget_inr: parsed.data.minBudgetInr,
-    max_budget_inr: parsed.data.maxBudgetInr,
-    start_date: parsed.data.startDate,
-    end_date: parsed.data.endDate,
-    reveal_at: revealIso,
+    gift_budget_min: parsed.data.minBudgetInr,
+    gift_budget_max: parsed.data.maxBudgetInr,
+    registration_open: true,
+    event_status: "registration",
+    start_at: startDate.toISOString(),
+    reveal_at: revealDate.toISOString(),
     timezone: "Asia/Kolkata",
-    status: "registration_open",
-    is_active: true,
-    created_by: admin.userId,
   });
 
   if (error) {
@@ -90,9 +93,10 @@ export async function createEventAction(
   };
 }
 
-export async function setEventActiveAction(
+export async function updateEventRegistrationAction(
   eventId: string,
-  isActive: boolean
+  registrationOpen: boolean,
+  nextStatus?: EventStatus
 ): Promise<SimpleActionResult> {
   await requireAdminUser();
   const parsedId = uuidSchema.safeParse(eventId);
@@ -101,17 +105,19 @@ export async function setEventActiveAction(
   }
 
   const supabase = await createClient();
-  if (isActive) {
-    // Ensure one active event at a time when switching active event
-    await supabase
-      .from("events")
-      .update({ is_active: false })
-      .neq("id", parsedId.data);
+  const updatePayload: {
+    registration_open: boolean;
+    event_status?: EventStatus;
+  } = {
+    registration_open: registrationOpen,
+  };
+  if (nextStatus) {
+    updatePayload.event_status = nextStatus;
   }
 
   const { error } = await supabase
     .from("events")
-    .update({ is_active: isActive })
+    .update(updatePayload)
     .eq("id", parsedId.data);
 
   if (error) {
@@ -120,24 +126,25 @@ export async function setEventActiveAction(
 
   revalidatePath("/admin/events");
   revalidatePath("/admin/dashboard");
+  revalidatePath("/admin/allocation");
   revalidatePath("/dashboard");
   return {
     ok: true,
-    message: isActive ? "Event set as active." : "Event deactivated.",
+    message: registrationOpen
+      ? "Event registration opened."
+      : "Event registration closed.",
   };
 }
 
 export async function updateParticipantStatusAction(
   participantId: string,
-  status: "approved" | "rejected",
-  rejectedReason?: string
+  status: "approved" | "rejected"
 ): Promise<SimpleActionResult> {
-  const admin = await requireAdminUser();
+  await requireAdminUser();
 
   const parsed = participantDecisionSchema.safeParse({
     participantId,
     status,
-    rejectedReason,
   });
   if (!parsed.success) {
     return {
@@ -147,23 +154,21 @@ export async function updateParticipantStatusAction(
   }
 
   const supabase = await createClient();
-
-  const { error } = await supabase
-    .from("event_participants")
-    .update({
-      status: parsed.data.status,
-      approved_by: admin.userId,
-      approved_at:
-        parsed.data.status === "approved" ? new Date().toISOString() : null,
-      rejected_reason:
-        parsed.data.status === "rejected"
-          ? parsed.data.rejectedReason ?? null
-          : null,
-    })
-    .eq("id", parsed.data.participantId);
+  const { data, error } = await supabase.rpc("admin_update_participant_status", {
+    p_participant_id: parsed.data.participantId,
+    p_status: parsed.data.status,
+  });
 
   if (error) {
     return { ok: false, error: error.message };
+  }
+
+  const result = data as { ok?: boolean; error?: string } | null;
+  if (!result?.ok) {
+    return {
+      ok: false,
+      error: result?.error || "Failed to update participant status.",
+    };
   }
 
   revalidatePath("/admin/participants");
@@ -172,7 +177,7 @@ export async function updateParticipantStatusAction(
   revalidatePath("/dashboard");
   return {
     ok: true,
-    message: `Participant ${parsed.data.status === "approved" ? "approved" : "rejected"}.`,
+    message: `Participant ${parsed.data.status}.`,
   };
 }
 
@@ -187,29 +192,32 @@ export async function toggleParticipantsLockAction(
   }
 
   const supabase = await createClient();
-
   const { data: eventRow, error: fetchErr } = await supabase
     .from("events")
-    .select("assignments_generated")
+    .select("event_status")
     .eq("id", parsedId.data)
-    .single<{ assignments_generated: boolean }>();
+    .single<{ event_status: EventStatus }>();
 
   if (fetchErr) {
     return { ok: false, error: fetchErr.message };
   }
 
-  if (eventRow?.assignments_generated) {
+  if (
+    eventRow?.event_status === "active" ||
+    eventRow?.event_status === "revealed" ||
+    eventRow?.event_status === "completed"
+  ) {
     return {
       ok: false,
-      error: "Cannot unlock participants after assignments are generated.",
+      error: "Cannot unlock registration after Secret Santa assignments are generated.",
     };
   }
 
   const { error } = await supabase
     .from("events")
     .update({
-      participants_locked: locked,
-      status: locked ? "locked" : "registration_open",
+      registration_open: !locked,
+      event_status: locked ? "allocation" : "registration",
     })
     .eq("id", parsedId.data);
 
@@ -224,8 +232,8 @@ export async function toggleParticipantsLockAction(
   return {
     ok: true,
     message: locked
-      ? "Participant list locked. Ready for Secret Santa allocation."
-      : "Participant list unlocked for registrations.",
+      ? "Registration locked. Ready for Secret Santa allocation."
+      : "Registration reopened for team members.",
   };
 }
 
@@ -239,7 +247,6 @@ export async function generateAssignmentsAction(
   }
 
   const supabase = await createClient();
-
   const { data, error } = await supabase.rpc(
     "generate_secret_santa_assignments",
     { p_event_id: parsedId.data }
@@ -288,7 +295,6 @@ export async function upsertChallengeAction(
     title: formData.get("title"),
     description: formData.get("description"),
     points: formData.get("points"),
-    dueDate: formData.get("dueDate") || null,
     isActive: formData.get("isActive") === "true",
   });
 
@@ -306,7 +312,6 @@ export async function upsertChallengeAction(
     title: parsed.data.title,
     description: parsed.data.description,
     points: parsed.data.points,
-    due_date: parsed.data.dueDate || null,
     is_active: parsed.data.isActive,
   };
 
@@ -337,7 +342,6 @@ export async function toggleChallengeActiveAction(
   }
 
   const supabase = await createClient();
-
   const { error } = await supabase
     .from("challenges")
     .update({ is_active: isActive })
@@ -357,10 +361,10 @@ export async function toggleChallengeActiveAction(
 
 export async function reviewSubmissionAction(
   submissionId: string,
-  status: "approved" | "flagged",
+  status: "approved" | "rejected",
   pointsAwarded: number
 ): Promise<SimpleActionResult> {
-  const admin = await requireAdminUser();
+  await requireAdminUser();
   const parsed = reviewSubmissionSchema.safeParse({
     submissionId,
     status,
@@ -374,14 +378,12 @@ export async function reviewSubmissionAction(
   }
 
   const supabase = await createClient();
-
   const { error } = await supabase
     .from("challenge_submissions")
     .update({
       status: parsed.data.status,
       points_awarded:
         parsed.data.status === "approved" ? parsed.data.pointsAwarded : 0,
-      reviewed_by: admin.userId,
       reviewed_at: new Date().toISOString(),
     })
     .eq("id", parsed.data.submissionId);
@@ -404,10 +406,10 @@ export async function updateRevealSettingsAction(
 
   const parsed = updateRevealSettingsSchema.safeParse({
     eventId: formData.get("eventId"),
-    startDate: formData.get("startDate"),
-    endDate: formData.get("endDate"),
+    startAt: formData.get("startAt"),
     revealAt: formData.get("revealAt"),
-    status: formData.get("status"),
+    registrationOpen: formData.get("registrationOpen") === "true",
+    eventStatus: formData.get("eventStatus"),
   });
 
   if (!parsed.success) {
@@ -417,23 +419,23 @@ export async function updateRevealSettingsAction(
     };
   }
 
+  const startDate = parseTimestampInIST(parsed.data.startAt);
   const revealDate = parseTimestampInIST(parsed.data.revealAt);
-  if (!revealDate) {
+  if (!startDate || !revealDate) {
     return {
       ok: false,
-      error: "Invalid reveal date and time.",
+      error: "Invalid start or reveal date and time.",
     };
   }
-  const revealIso = revealDate.toISOString();
-  const supabase = await createClient();
 
+  const supabase = await createClient();
   const { error } = await supabase
     .from("events")
     .update({
-      start_date: parsed.data.startDate,
-      end_date: parsed.data.endDate,
-      reveal_at: revealIso,
-      status: parsed.data.status,
+      start_at: startDate.toISOString(),
+      reveal_at: revealDate.toISOString(),
+      registration_open: parsed.data.registrationOpen,
+      event_status: parsed.data.eventStatus,
     })
     .eq("id", parsed.data.eventId);
 
@@ -459,7 +461,6 @@ export async function triggerManualRevealAction(
   }
 
   const supabase = await createClient();
-
   const { data, error } = await supabase.rpc("reveal_event_santa", {
     p_event_id: parsedId.data,
     p_force: Boolean(force),

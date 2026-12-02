@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useTransition } from "react";
-import { Copy, Loader2, PlusCircle, Ticket, ShieldCheck } from "lucide-react";
+import { Copy, Loader2, PlusCircle, Ticket, ShieldCheck, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import {
   createInvitationCodeAction,
@@ -15,16 +15,32 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { formatISTDateTime } from "@/lib/utils";
-import type { InvitationCode } from "@/lib/types/database";
+import type { InvitationCodeSummary } from "@/lib/types/database";
 
 const initialState: InviteCreateResult = { ok: false };
 
+function toDefaultExpiryIST(startAtIso: string | null): string {
+  if (startAtIso) {
+    const startMs = new Date(startAtIso).getTime();
+    if (!Number.isNaN(startMs)) {
+      const oneHourBefore = startMs - 60 * 60 * 1000;
+      const istMs = oneHourBefore + 5.5 * 60 * 60 * 1000;
+      return new Date(istMs).toISOString().slice(0, 16);
+    }
+  }
+  return "2026-12-21T08:00";
+}
+
 export function InvitationsManager({
   eventId,
+  startAtIso,
+  registrationOpen,
   codes,
 }: {
   eventId: string;
-  codes: InvitationCode[];
+  startAtIso: string | null;
+  registrationOpen: boolean;
+  codes: InvitationCodeSummary[];
 }) {
   const [state, formAction, isPending] = useActionState(
     createInvitationCodeAction,
@@ -37,9 +53,9 @@ export function InvitationsManager({
     if (state.ok && state.message) toast.success(state.message);
   }, [state]);
 
-  function copyCode(code: string) {
-    navigator.clipboard.writeText(code);
-    toast.success("Invitation code copied to clipboard!");
+  function copyText(text: string, msg: string) {
+    navigator.clipboard.writeText(text);
+    toast.success(msg);
   }
 
   function handleToggle(id: string, nextVal: boolean) {
@@ -57,68 +73,101 @@ export function InvitationsManager({
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Generate Cryptographic Invitation Code</CardTitle>
+          <CardTitle>Generate Single-Use Invitation Codes</CardTitle>
           <CardDescription>
-            Plaintext codes are generated using Node CSPRNG and shown only once.
-            Only the HMAC-SHA256 hash is persisted in PostgreSQL.
+            Codes are generated atomically inside PostgreSQL via{" "}
+            <code className="font-mono">generate_invitation_codes</code> and
+            stored strictly as SHA-256 hashes. Expiration must be before event
+            start.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          {state.ok && state.plainCode ? (
-            <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-800">
-                <ShieldCheck className="h-4 w-4" />
-                Copy Now — Shown Only Once
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 border border-emerald-200">
-                <code className="text-lg font-bold font-mono tracking-wider text-[#101827]">
-                  {state.plainCode}
-                </code>
+          {!registrationOpen ? (
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>
+                Event registration must be open and in &ldquo;registration&rdquo;
+                status to generate new invitation codes.
+              </span>
+            </div>
+          ) : null}
+
+          {state.ok && state.codes && state.codes.length > 0 ? (
+            <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-800">
+                  <ShieldCheck className="h-4 w-4" />
+                  Copy Now — Shown Only Once ({state.codes.length})
+                </div>
                 <Button
                   type="button"
                   size="sm"
                   variant="navy"
-                  onClick={() => copyCode(state.plainCode!)}
+                  onClick={() =>
+                    copyText(
+                      state.codes!.map((c) => c.invitation_code).join("\n"),
+                      "All generated codes copied!"
+                    )
+                  }
                 >
                   <Copy className="h-3.5 w-3.5" />
-                  Copy Code
+                  Copy All
                 </Button>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {state.codes.map((c) => (
+                  <div
+                    key={c.invitation_code}
+                    className="flex items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 border border-emerald-200"
+                  >
+                    <code className="text-sm font-bold font-mono tracking-wider text-[#101827]">
+                      {c.invitation_code}
+                    </code>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        copyText(c.invitation_code, `Copied ${c.invitation_code}`)
+                      }
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ))}
               </div>
             </div>
           ) : null}
 
-          <form action={formAction} className="grid gap-4 sm:grid-cols-3">
+          <form action={formAction} className="grid gap-4 sm:grid-cols-2">
             <input type="hidden" name="eventId" value={eventId} />
-            <div className="space-y-1.5">
-              <Label htmlFor="label">Batch Label</Label>
-              <Input
-                id="label"
-                name="label"
-                placeholder="Engineering Team Batch 1"
-                required
-              />
-            </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="maxUses">Usage Limit</Label>
+              <Label htmlFor="count">Number of Single-Use Codes (1–30)</Label>
               <Input
-                id="maxUses"
-                name="maxUses"
+                id="count"
+                name="count"
                 type="number"
-                defaultValue={30}
+                defaultValue={10}
                 min={1}
-                max={500}
+                max={30}
                 required
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="expiresAt">Expiration (IST, Optional)</Label>
-              <Input id="expiresAt" name="expiresAt" type="datetime-local" />
+              <Label htmlFor="expiresAt">Expiration Date &amp; Time (IST)</Label>
+              <Input
+                id="expiresAt"
+                name="expiresAt"
+                type="datetime-local"
+                defaultValue={toDefaultExpiryIST(startAtIso)}
+                required
+              />
             </div>
 
-            <div className="sm:col-span-3">
-              <Button type="submit" disabled={isPending}>
+            <div className="sm:col-span-2">
+              <Button type="submit" disabled={isPending || !registrationOpen}>
                 {isPending ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -127,7 +176,7 @@ export function InvitationsManager({
                 ) : (
                   <>
                     <PlusCircle className="h-4 w-4" />
-                    Generate New Code
+                    Generate Invitation Codes
                   </>
                 )}
               </Button>
@@ -149,24 +198,24 @@ export function InvitationsManager({
           </Card>
         ) : (
           <div className="grid gap-3">
-            {codes.map((code) => (
+            {codes.map((code, idx) => (
               <Card key={code.id}>
                 <CardContent className="p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Ticket className="h-4 w-4 text-[#B91C31]" />
-                      <span className="font-bold text-[#101827]">
-                        {code.label}
+                      <span className="font-bold text-[#101827] font-mono text-xs">
+                        Invite #{codes.length - idx} ({code.id.slice(0, 8)})
                       </span>
-                      <Badge variant="outline" className="font-mono">
-                        {code.code_prefix}••••
+                      <Badge variant={code.is_active ? "success" : "danger"}>
+                        {code.is_active ? "Active" : "Disabled"}
                       </Badge>
-                      <Badge variant={code.is_enabled ? "success" : "danger"}>
-                        {code.is_enabled ? "Active" : "Disabled"}
+                      <Badge variant={code.used_count >= code.max_uses ? "outline" : "gold"}>
+                        {code.used_count >= code.max_uses ? "Redeemed" : "Available"}
                       </Badge>
                     </div>
                     <p className="text-xs text-[#4B5563]">
-                      Uses: <strong>{code.current_uses}</strong> /{" "}
+                      Uses: <strong>{code.used_count}</strong> /{" "}
                       {code.max_uses} • Expires:{" "}
                       {code.expires_at
                         ? formatISTDateTime(code.expires_at)
@@ -176,10 +225,10 @@ export function InvitationsManager({
 
                   <div className="flex items-center gap-3">
                     <span className="text-xs font-medium text-[#4B5563]">
-                      {code.is_enabled ? "Enabled" : "Disabled"}
+                      {code.is_active ? "Enabled" : "Disabled"}
                     </span>
                     <Switch
-                      checked={code.is_enabled}
+                      checked={code.is_active}
                       disabled={isToggling}
                       onCheckedChange={(val) => handleToggle(code.id, val)}
                     />

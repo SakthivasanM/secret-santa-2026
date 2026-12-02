@@ -75,19 +75,19 @@ export function RegisterForm({
             id="fullName"
             name="fullName"
             type="text"
-            placeholder="Alex Sharma"
+            placeholder="Enter your full name"
             autoComplete="name"
             required
           />
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">Work Email</Label>
           <Input
             id="email"
             name="email"
             type="email"
-            placeholder="alex@company.com"
+            placeholder="Enter your work email"
             autoComplete="email"
             required
           />

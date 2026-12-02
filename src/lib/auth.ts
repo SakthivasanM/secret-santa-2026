@@ -76,7 +76,7 @@ export async function requireAuthenticatedUser(): Promise<{
   }
   return {
     userId: ctx.userId,
-    email: ctx.email ?? ctx.profile.email,
+    email: ctx.email ?? "",
     profile: ctx.profile,
   };
 }
@@ -97,13 +97,18 @@ export async function getActiveEvent(): Promise<SecretSantaEvent | null> {
   await connection();
   if (!isSupabaseConfigured()) return null;
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("events")
     .select("*")
-    .eq("is_active", true)
+    .neq("event_status", "cancelled")
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle<SecretSantaEvent>();
+
+  if (error) {
+    console.error("getActiveEvent failed:", error.message);
+    return null;
+  }
 
   return data ?? null;
 }
@@ -115,12 +120,17 @@ export async function getParticipantRecord(
   await connection();
   if (!isSupabaseConfigured()) return null;
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("event_participants")
     .select("*")
     .eq("event_id", eventId)
     .eq("user_id", userId)
     .maybeSingle<EventParticipant>();
+
+  if (error) {
+    console.error("getParticipantRecord failed:", error.message);
+    return null;
+  }
 
   return data ?? null;
 }

@@ -114,12 +114,12 @@ export function ForgotPasswordForm({
 
       <form action={forgotAction} className="space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="email">Registered Email</Label>
+          <Label htmlFor="email">Registered Work Email</Label>
           <Input
             id="email"
             name="email"
             type="email"
-            placeholder="dev@company.com"
+            placeholder="Enter your work email"
             required
           />
         </div>

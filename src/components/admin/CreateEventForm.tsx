@@ -38,11 +38,11 @@ export function CreateEventForm() {
       <CardContent>
         <form action={formAction} className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2 space-y-1.5">
-            <Label htmlFor="title">Event Title</Label>
+            <Label htmlFor="name">Event Name</Label>
             <Input
-              id="title"
-              name="title"
-              defaultValue="Dev Team Secret Santa 2026"
+              id="name"
+              name="name"
+              defaultValue="Development Team Secret Santa 2026"
               required
             />
           </div>
@@ -52,7 +52,7 @@ export function CreateEventForm() {
             <Textarea
               id="description"
               name="description"
-              defaultValue="Five days of anonymous clues, daily challenges, and a ₹200–₹500 gift exchange for our Engineering Team."
+              defaultValue="Five days of anonymous clues, daily challenges, and a ₹300–₹500 gift exchange for our Engineering Team."
             />
           </div>
 
@@ -62,7 +62,7 @@ export function CreateEventForm() {
               id="minBudgetInr"
               name="minBudgetInr"
               type="number"
-              defaultValue={200}
+              defaultValue={300}
               min={50}
               required
             />
@@ -81,28 +81,17 @@ export function CreateEventForm() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="startDate">Start Date (Day 1)</Label>
+            <Label htmlFor="startAt">Event Start Date &amp; Time (IST)</Label>
             <Input
-              id="startDate"
-              name="startDate"
-              type="date"
-              defaultValue="2026-12-21"
+              id="startAt"
+              name="startAt"
+              type="datetime-local"
+              defaultValue="2026-12-21T09:00"
               required
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="endDate">End Date (Day 5)</Label>
-            <Input
-              id="endDate"
-              name="endDate"
-              type="date"
-              defaultValue="2026-12-25"
-              required
-            />
-          </div>
-
-          <div className="sm:col-span-2 space-y-1.5">
             <Label htmlFor="revealAt">Automatic Reveal Date &amp; Time (IST)</Label>
             <Input
               id="revealAt"

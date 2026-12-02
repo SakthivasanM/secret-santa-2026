@@ -36,8 +36,8 @@ async function AdminSettingsContent() {
           Reveal Management &amp; Settings
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
-          Configure Asia/Kolkata reveal timing and verify automatic Vercel Cron
-          reveal status.
+          Configure Asia/Kolkata reveal timing and run the secure admin reveal
+          backup for <strong className="text-[#101827]">{activeEvent.name}</strong>.
         </p>
       </div>
 

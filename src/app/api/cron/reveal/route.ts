@@ -75,14 +75,11 @@ async function handleRevealCron(request: Request) {
     const nowIso = now.toISOString();
     const todayIST = toISTDateString(now);
 
-    // Fetch active, unrevealed events and validate dates/timestamps in Asia/Kolkata
     const { data: activeEvents, error: fetchError } = await supabase
       .from("events")
-      .select(
-        "id, title, start_date, end_date, reveal_at, timezone, status, is_active, is_revealed, assignments_generated"
-      )
-      .eq("is_active", true)
-      .eq("is_revealed", false);
+      .select("id, name, start_at, reveal_at, revealed_at, event_status, timezone")
+      .eq("event_status", "active")
+      .is("revealed_at", null);
 
     if (fetchError) {
       return NextResponse.json(
@@ -94,12 +91,12 @@ async function handleRevealCron(request: Request) {
     const eventsList = Array.isArray(activeEvents) ? activeEvents : [];
     const results: Array<{
       eventId: string;
-      title: string;
+      name: string;
       result: RevealRpcResponse;
     }> = [];
     const skipped: Array<{
       eventId: string | null;
-      title: string;
+      name: string;
       status: "invalid" | "skip";
       reason: string;
     }> = [];
@@ -109,7 +106,7 @@ async function handleRevealCron(request: Request) {
       if (evaluation.status !== "due") {
         skipped.push({
           eventId: evaluation.eventId,
-          title: evaluation.title,
+          name: evaluation.name,
           status: evaluation.status,
           reason: evaluation.reason,
         });
@@ -126,7 +123,7 @@ async function handleRevealCron(request: Request) {
 
       results.push({
         eventId: evaluation.eventId,
-        title: evaluation.title,
+        name: evaluation.name,
         result: rpcErr
           ? { ok: false, error: rpcErr.message }
           : sanitizeRpcResult(revealRes),

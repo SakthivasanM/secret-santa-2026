@@ -3,23 +3,29 @@
 import { useTransition } from "react";
 import { Loader2, Power } from "lucide-react";
 import { toast } from "sonner";
-import { setEventActiveAction } from "@/lib/actions/admin";
+import { updateEventRegistrationAction } from "@/lib/actions/admin";
 import { Button } from "@/components/ui/button";
 
 export function EventStatusControls({
   eventId,
-  isActive,
+  registrationOpen,
+  disabled,
 }: {
   eventId: string;
-  isActive: boolean;
+  registrationOpen: boolean;
+  disabled?: boolean;
 }) {
   const [isPending, startTransition] = useTransition();
 
   function handleToggle() {
     startTransition(async () => {
-      const res = await setEventActiveAction(eventId, !isActive);
+      const res = await updateEventRegistrationAction(
+        eventId,
+        !registrationOpen,
+        !registrationOpen ? "registration" : "allocation"
+      );
       if (res.ok) toast.success(res.message);
-      else toast.error(res.error || "Unable to update event status.");
+      else toast.error(res.error || "Unable to update event registration.");
     });
   }
 
@@ -27,8 +33,8 @@ export function EventStatusControls({
     <Button
       type="button"
       size="sm"
-      variant={isActive ? "outline" : "navy"}
-      disabled={isPending}
+      variant={registrationOpen ? "outline" : "navy"}
+      disabled={isPending || disabled}
       onClick={handleToggle}
     >
       {isPending ? (
@@ -36,7 +42,7 @@ export function EventStatusControls({
       ) : (
         <Power className="h-3.5 w-3.5" />
       )}
-      <span>{isActive ? "Deactivate" : "Set Active"}</span>
+      <span>{registrationOpen ? "Close Registration" : "Open Registration"}</span>
     </Button>
   );
 }

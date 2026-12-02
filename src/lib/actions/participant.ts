@@ -10,6 +10,10 @@ import {
   updateProfileSchema,
 } from "@/lib/validations/gift";
 import type { SimpleActionResult } from "@/lib/actions/admin";
+import type {
+  MyAssignmentProfile,
+  RevealedSantaIdentity,
+} from "@/lib/types/database";
 
 export async function updateProfileAction(
   _prevState: SimpleActionResult,
@@ -18,7 +22,7 @@ export async function updateProfileAction(
   const auth = await requireAuthenticatedUser();
 
   const parsed = updateProfileSchema.safeParse({
-    fullName: formData.get("fullName"),
+    displayName: formData.get("displayName"),
     department: formData.get("department") ?? "",
     wishlist: formData.get("wishlist") ?? "",
     giftPreferences: formData.get("giftPreferences") ?? "",
@@ -36,7 +40,7 @@ export async function updateProfileAction(
   const { error } = await supabase
     .from("profiles")
     .update({
-      full_name: parsed.data.fullName,
+      display_name: parsed.data.displayName,
       department: parsed.data.department || null,
       wishlist: parsed.data.wishlist || null,
       gift_preferences: parsed.data.giftPreferences || null,
@@ -63,7 +67,7 @@ export async function submitChallengeAction(
     challengeId: formData.get("challengeId"),
     eventId: formData.get("eventId"),
     submissionText: formData.get("submissionText"),
-    clueText: formData.get("clueText") ?? "",
+    submissionUrl: formData.get("submissionUrl") ?? "",
   });
 
   if (!parsed.success) {
@@ -77,7 +81,7 @@ export async function submitChallengeAction(
     parsed.data.eventId,
     auth.userId
   );
-  if (!participant || participant.status !== "approved") {
+  if (!participant || participant.approval_status !== "approved") {
     return {
       ok: false,
       error: "Only approved event participants can submit daily challenges.",
@@ -85,41 +89,40 @@ export async function submitChallengeAction(
   }
 
   const supabase = await createClient();
-
-  // Verify challenge belongs to event and fetch points
   const { data: challenge, error: chErr } = await supabase
     .from("challenges")
-    .select("id, points, is_active")
+    .select("id, is_active")
     .eq("id", parsed.data.challengeId)
     .eq("event_id", parsed.data.eventId)
-    .single<{ id: string; points: number; is_active: boolean }>();
+    .single<{ id: string; is_active: boolean }>();
 
   if (chErr || !challenge || !challenge.is_active) {
     return { ok: false, error: "This challenge is not currently active." };
   }
 
-  const { error } = await supabase.from("challenge_submissions").upsert(
-    {
-      challenge_id: parsed.data.challengeId,
-      event_id: parsed.data.eventId,
-      user_id: auth.userId,
-      submission_text: parsed.data.submissionText,
-      clue_text: parsed.data.clueText || null,
-      status: "approved",
-      points_awarded: challenge.points,
-    },
-    { onConflict: "challenge_id,user_id" }
-  );
+  const { error } = await supabase.from("challenge_submissions").insert({
+    challenge_id: parsed.data.challengeId,
+    user_id: auth.userId,
+    submission_text: parsed.data.submissionText,
+    submission_url: parsed.data.submissionUrl || null,
+  });
 
   if (error) {
+    if (error.code === "23505") {
+      return {
+        ok: false,
+        error: "You have already submitted an entry for this challenge.",
+      };
+    }
     return { ok: false, error: error.message };
   }
 
   revalidatePath("/challenges");
   revalidatePath("/dashboard");
+  revalidatePath("/admin/challenges");
   return {
     ok: true,
-    message: `Challenge completed! +${challenge.points} points awarded.`,
+    message: "Challenge submitted! Points will be credited after admin review.",
   };
 }
 
@@ -131,7 +134,7 @@ export async function sendAnonymousMessageAction(
 
   const parsed = sendAnonymousMessageSchema.safeParse({
     eventId: formData.get("eventId"),
-    messageType: formData.get("messageType"),
+    recipientRole: formData.get("recipientRole") || "receiver",
     message: formData.get("message"),
   });
 
@@ -146,7 +149,7 @@ export async function sendAnonymousMessageAction(
     parsed.data.eventId,
     auth.userId
   );
-  if (!participant || participant.status !== "approved") {
+  if (!participant || participant.approval_status !== "approved") {
     return {
       ok: false,
       error: "Only approved event participants can send messages.",
@@ -156,7 +159,7 @@ export async function sendAnonymousMessageAction(
   const supabase = await createClient();
   let receiverId: string | null = null;
 
-  if (parsed.data.messageType === "thank_you") {
+  if (parsed.data.recipientRole === "santa") {
     const { data: santaRows, error: santaErr } = await supabase.rpc(
       "get_my_santa_identity",
       { p_event_id: parsed.data.eventId }
@@ -164,7 +167,8 @@ export async function sendAnonymousMessageAction(
     if (santaErr) {
       return { ok: false, error: santaErr.message };
     }
-    const santa = Array.isArray(santaRows) ? santaRows[0] : null;
+    const rows = Array.isArray(santaRows) ? santaRows : [];
+    const santa = rows[0] as RevealedSantaIdentity | undefined;
     if (!santa?.santa_id) {
       return {
         ok: false,
@@ -173,31 +177,29 @@ export async function sendAnonymousMessageAction(
     }
     receiverId = santa.santa_id;
   } else {
-    const { data: assignment, error: assignErr } = await supabase
-      .from("santa_assignments")
-      .select("recipient_id")
-      .eq("event_id", parsed.data.eventId)
-      .eq("santa_id", auth.userId)
-      .maybeSingle<{ recipient_id: string }>();
-
+    const { data: assignRows, error: assignErr } = await supabase.rpc(
+      "get_my_assignment",
+      { p_event_id: parsed.data.eventId }
+    );
     if (assignErr) {
       return { ok: false, error: assignErr.message };
     }
-    if (!assignment?.recipient_id) {
+    const rows = Array.isArray(assignRows) ? assignRows : [];
+    const assignment = rows[0] as MyAssignmentProfile | undefined;
+    if (!assignment?.receiver_id) {
       return {
         ok: false,
         error:
           "Your Secret Receiver has not been assigned yet. Wait for admin allocation.",
       };
     }
-    receiverId = assignment.recipient_id;
+    receiverId = assignment.receiver_id;
   }
 
-  const { error } = await supabase.from("anonymous_messages").insert({
+  const { error } = await supabase.from("santa_messages").insert({
     event_id: parsed.data.eventId,
     sender_id: auth.userId,
     receiver_id: receiverId,
-    message_type: parsed.data.messageType,
     message: parsed.data.message,
   });
 
@@ -210,7 +212,7 @@ export async function sendAnonymousMessageAction(
   return {
     ok: true,
     message:
-      parsed.data.messageType === "thank_you"
+      parsed.data.recipientRole === "santa"
         ? "Thank-you note sent to your Secret Santa!"
         : "Anonymous message delivered securely to your Secret Receiver!",
   };
@@ -224,9 +226,8 @@ export async function updateGiftStatusAction(
 
   const parsed = updateGiftSchema.safeParse({
     eventId: formData.get("eventId"),
-    status: formData.get("status"),
-    giftTitle: formData.get("giftTitle") ?? "",
-    notes: formData.get("notes") ?? "",
+    giftStatus: formData.get("giftStatus"),
+    giftDescription: formData.get("giftDescription") ?? "",
     budgetConfirmed: formData.get("budgetConfirmed") === "true",
   });
 
@@ -241,7 +242,7 @@ export async function updateGiftStatusAction(
     parsed.data.eventId,
     auth.userId
   );
-  if (!participant || participant.status !== "approved") {
+  if (!participant || participant.approval_status !== "approved") {
     return {
       ok: false,
       error: "Only approved event participants can update gift progress.",
@@ -249,19 +250,66 @@ export async function updateGiftStatusAction(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("gifts").upsert(
-    {
-      event_id: parsed.data.eventId,
-      santa_id: auth.userId,
-      status: parsed.data.status,
-      gift_title: parsed.data.giftTitle || null,
-      notes: parsed.data.notes || null,
-      budget_confirmed: parsed.data.budgetConfirmed,
-      delivered_at:
-        parsed.data.status === "delivered" ? new Date().toISOString() : null,
-    },
-    { onConflict: "event_id,santa_id" }
+  const { data: assignRows, error: assignErr } = await supabase.rpc(
+    "get_my_assignment",
+    { p_event_id: parsed.data.eventId }
   );
+
+  if (assignErr) {
+    return { ok: false, error: assignErr.message };
+  }
+
+  const assignment = (Array.isArray(assignRows) ? assignRows[0] : null) as
+    | MyAssignmentProfile
+    | null;
+
+  if (!assignment?.receiver_id) {
+    return {
+      ok: false,
+      error: "Assignments have not been generated for this event yet.",
+    };
+  }
+
+  const { data: existingGift } = await supabase
+    .from("gifts")
+    .select("id, purchased_at, delivered_at")
+    .eq("event_id", parsed.data.eventId)
+    .eq("santa_id", auth.userId)
+    .maybeSingle<{
+      id: string;
+      purchased_at: string | null;
+      delivered_at: string | null;
+    }>();
+
+  const nowIso = new Date().toISOString();
+  const nextPurchasedAt =
+    parsed.data.giftStatus === "planning"
+      ? null
+      : existingGift?.purchased_at ?? nowIso;
+  const nextDeliveredAt =
+    parsed.data.giftStatus === "delivered"
+      ? existingGift?.delivered_at ?? nowIso
+      : null;
+
+  const { error } = existingGift
+    ? await supabase
+        .from("gifts")
+        .update({
+          gift_status: parsed.data.giftStatus,
+          gift_description: parsed.data.giftDescription || null,
+          purchased_at: nextPurchasedAt,
+          delivered_at: nextDeliveredAt,
+        })
+        .eq("id", existingGift.id)
+    : await supabase.from("gifts").insert({
+        event_id: parsed.data.eventId,
+        santa_id: auth.userId,
+        receiver_id: assignment.receiver_id,
+        gift_status: parsed.data.giftStatus,
+        gift_description: parsed.data.giftDescription || null,
+        purchased_at: nextPurchasedAt,
+        delivered_at: nextDeliveredAt,
+      });
 
   if (error) {
     return { ok: false, error: error.message };
@@ -273,6 +321,6 @@ export async function updateGiftStatusAction(
   revalidatePath("/admin/dashboard");
   return {
     ok: true,
-    message: `Gift status updated to ${parsed.data.status.toUpperCase()}.`,
+    message: `Gift status updated to ${parsed.data.giftStatus.toUpperCase()}.`,
   };
 }
