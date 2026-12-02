@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Ticket } from "lucide-react";
-import { getActiveEvent, requireAdminUser } from "@/lib/auth";
+import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { InvitationsManager } from "@/components/admin/InvitationsManager";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 
 async function AdminInvitationsContent() {
   await requireAdminUser();
-  const activeEvent = await getActiveEvent();
+  const { selectedEvent: activeEvent, events } = await getAdminSelectedEvent();
 
   if (!activeEvent) {
     return (
@@ -46,13 +47,19 @@ async function AdminInvitationsContent() {
           Invitation Code Management
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
-          Generate and manage single-use invite codes for{" "}
+          Generate and manage invite codes for{" "}
           <span className="font-semibold text-[#101827]">
             {activeEvent.name}
           </span>
           .
         </p>
       </div>
+
+      <AdminEventSwitcher
+        events={events}
+        selectedEventId={activeEvent.id}
+        label="Managing Invite Codes For"
+      />
 
       {error ? (
         <QueryErrorAlert
@@ -62,7 +69,9 @@ async function AdminInvitationsContent() {
       ) : null}
 
       <InvitationsManager
+        key={activeEvent.id}
         eventId={activeEvent.id}
+        eventName={activeEvent.name}
         startAtIso={activeEvent.start_at}
         registrationOpen={
           activeEvent.registration_open &&

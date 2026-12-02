@@ -2,8 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Trophy, Lock } from "lucide-react";
 import {
-  getActiveEvent,
-  getParticipantRecord,
+  getParticipantEventContext,
   requireAuthenticatedUser,
 } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -20,7 +19,9 @@ export const metadata: Metadata = {
 
 async function ChallengesContent() {
   const auth = await requireAuthenticatedUser();
-  const activeEvent = await getActiveEvent();
+  const { activeEvent, participant } = await getParticipantEventContext(
+    auth.userId
+  );
 
   if (!activeEvent) {
     return (
@@ -32,7 +33,6 @@ async function ChallengesContent() {
     );
   }
 
-  const participant = await getParticipantRecord(activeEvent.id, auth.userId);
   if (!participant || participant.approval_status !== "approved") {
     return (
       <EmptyState
@@ -107,6 +107,7 @@ async function ChallengesContent() {
         />
       ) : (
         <ChallengesList
+          key={activeEvent.id}
           eventId={activeEvent.id}
           challenges={challenges}
           submissions={submissions ?? []}

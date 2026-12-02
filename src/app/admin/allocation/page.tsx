@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Shuffle } from "lucide-react";
-import { getActiveEvent, requireAdminUser } from "@/lib/auth";
+import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { fetchAdminAssignments } from "@/lib/admin-assignments";
 import { createClient } from "@/lib/supabase/server";
+import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { AllocationControls } from "@/components/admin/AllocationControls";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 
 async function AdminAllocationContent() {
   await requireAdminUser();
-  const activeEvent = await getActiveEvent();
+  const { selectedEvent: activeEvent, events } = await getAdminSelectedEvent();
 
   if (!activeEvent) {
     return (
@@ -78,6 +79,12 @@ async function AdminAllocationContent() {
         </p>
       </div>
 
+      <AdminEventSwitcher
+        events={events}
+        selectedEventId={activeEvent.id}
+        label="Managing Allocation For"
+      />
+
       {error || assignmentsError ? (
         <QueryErrorAlert
           title="Unable to Load Allocation Data"
@@ -86,6 +93,7 @@ async function AdminAllocationContent() {
       ) : null}
 
       <AllocationControls
+        key={activeEvent.id}
         eventId={activeEvent.id}
         approvedCount={stats.approved_participants ?? 0}
         pendingCount={stats.pending_participants ?? 0}

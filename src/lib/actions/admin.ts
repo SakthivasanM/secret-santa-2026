@@ -1,10 +1,13 @@
 "use server";
 
+import { createHash } from "node:crypto";
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdminUser } from "@/lib/auth";
 import { parseTimestampInIST } from "@/lib/cron-reveal";
 import { getAppUrl, getSupabaseSecretKey } from "@/lib/env";
+import { ADMIN_EVENT_COOKIE } from "@/lib/events";
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import {
   reshuffleAdminAssignments,
@@ -58,7 +61,13 @@ const adminCreateParticipantsSchema = z.object({
     .string()
     .min(8, "Default password must be at least 8 characters.")
     .regex(/[0-9]/, "Default password must include at least one number."),
-  generateInviteTickets: z.boolean(),
+  generateInviteTickets: z.boolean().optional(),
+  inviteMode: z.enum(["unique", "shared", "none"]).optional(),
+  sharedInviteCode: z
+    .string()
+    .trim()
+    .max(40, "Invalid shared invite code format.")
+    .optional(),
   entries: z
     .array(
       z.object({
@@ -75,6 +84,7 @@ export interface CreatedParticipantEntry {
   fullName: string;
   password: string;
   inviteCode: string | null;
+  existingAccount?: boolean;
   mailSent: boolean;
   ok: boolean;
   error?: string;
@@ -94,6 +104,39 @@ export interface SimpleActionResult {
   ok: boolean;
   error?: string;
   message?: string;
+}
+
+export async function selectAdminEventAction(
+  eventId: string
+): Promise<SimpleActionResult> {
+  await requireAdminUser();
+  const parsedId = uuidSchema.safeParse(eventId);
+  if (!parsedId.success) {
+    return { ok: false, error: "Invalid event ID." };
+  }
+
+  const supabase = await createClient();
+  const { data: ev, error } = await supabase
+    .from("events")
+    .select("id")
+    .eq("id", parsedId.data)
+    .neq("event_status", "cancelled")
+    .maybeSingle<{ id: string }>();
+
+  if (error || !ev) {
+    return { ok: false, error: error?.message || "Event not found." };
+  }
+
+  const cookieStore = await cookies();
+  cookieStore.set(ADMIN_EVENT_COOKIE, ev.id, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30,
+  });
+
+  revalidatePath("/admin", "layout");
+  return { ok: true };
 }
 
 export async function createEventAction(
@@ -135,22 +178,37 @@ export async function createEventAction(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("events").insert({
-    name: parsed.data.name,
-    description: parsed.data.description || null,
-    gift_budget_min: parsed.data.minBudgetInr,
-    gift_budget_max: parsed.data.maxBudgetInr,
-    registration_open: true,
-    event_status: "registration",
-    start_at: startDate.toISOString(),
-    reveal_at: revealDate.toISOString(),
-    timezone: "Asia/Kolkata",
-  });
+  const { data: createdEvent, error } = await supabase
+    .from("events")
+    .insert({
+      name: parsed.data.name,
+      description: parsed.data.description || null,
+      gift_budget_min: parsed.data.minBudgetInr,
+      gift_budget_max: parsed.data.maxBudgetInr,
+      registration_open: true,
+      event_status: "registration",
+      start_at: startDate.toISOString(),
+      reveal_at: revealDate.toISOString(),
+      timezone: "Asia/Kolkata",
+    })
+    .select("id")
+    .single<{ id: string }>();
 
   if (error) {
     return { ok: false, error: error.message };
   }
 
+  if (createdEvent?.id) {
+    const cookieStore = await cookies();
+    cookieStore.set(ADMIN_EVENT_COOKIE, createdEvent.id, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+  }
+
+  revalidatePath("/admin", "layout");
   revalidatePath("/admin/events");
   revalidatePath("/admin/dashboard");
   revalidatePath("/admin/challenges");
@@ -685,7 +743,9 @@ export async function triggerManualRevealAction(
 export async function adminCreateParticipantsAction(input: {
   eventId: string;
   defaultPassword: string;
-  generateInviteTickets: boolean;
+  generateInviteTickets?: boolean;
+  inviteMode?: "unique" | "shared" | "none";
+  sharedInviteCode?: string;
   entries: Array<{ email: string; fullName?: string }>;
 }): Promise<CreateParticipantsResult> {
   await requireAdminUser();
@@ -709,10 +769,16 @@ export async function adminCreateParticipantsAction(input: {
     }
   }
 
+  const resolvedMode: "unique" | "shared" | "none" =
+    input.inviteMode ??
+    (input.generateInviteTickets === false ? "none" : "unique");
+
   const parsed = adminCreateParticipantsSchema.safeParse({
     eventId: input.eventId,
     defaultPassword: input.defaultPassword,
     generateInviteTickets: input.generateInviteTickets,
+    inviteMode: resolvedMode,
+    sharedInviteCode: input.sharedInviteCode,
     entries: Array.from(dedupedMap.values()),
   });
 
@@ -739,19 +805,92 @@ export async function adminCreateParticipantsAction(input: {
   if (eventErr || !eventRow) {
     return {
       ok: false,
-      error: eventErr?.message || "Active event not found.",
+      error: eventErr?.message || "Selected event not found.",
     };
   }
 
   let inviteCodes: string[] = [];
+  let sharedCodeNormalized: string | null = null;
   const warning: string | undefined = undefined;
 
-  if (parsed.data.generateInviteTickets) {
+  if (resolvedMode === "shared") {
     if (!eventRow.registration_open || eventRow.event_status !== "registration") {
       return {
         ok: false,
         error:
-          "Event registration is closed, so invite tickets cannot be generated. Open registration in Event Management (or uncheck 'Generate unique Invite Ticket') and try again.",
+          "Event registration is closed, so invite tickets cannot be redeemed for this event right now.",
+      };
+    }
+
+    const rawShared = (parsed.data.sharedInviteCode ?? "").trim().toUpperCase();
+    if (!/^[A-Z0-9-]{8,40}$/.test(rawShared)) {
+      return {
+        ok: false,
+        error:
+          "Enter a valid team invite code (8–40 letters, numbers, or hyphens) for this event.",
+      };
+    }
+
+    const codeHash = createHash("sha256").update(rawShared, "utf8").digest("hex");
+    const { data: matchedCode, error: codeCheckErr } = await supabase
+      .from("invitation_codes")
+      .select("id, event_id, is_active, max_uses, used_count, expires_at")
+      .eq("code_hash", codeHash)
+      .maybeSingle<{
+        id: string;
+        event_id: string;
+        is_active: boolean;
+        max_uses: number;
+        used_count: number;
+        expires_at: string | null;
+      }>();
+
+    if (codeCheckErr) {
+      return {
+        ok: false,
+        error: `Unable to verify team invite code (${codeCheckErr.message}).`,
+      };
+    }
+
+    if (!matchedCode || matchedCode.event_id !== parsed.data.eventId) {
+      return {
+        ok: false,
+        error: `That invite code does not belong to "${eventRow.name}". Select the matching event or generate a code for "${eventRow.name}" on Invitation Codes.`,
+      };
+    }
+
+    if (!matchedCode.is_active) {
+      return {
+        ok: false,
+        error: "That team invite code is currently disabled.",
+      };
+    }
+
+    if (
+      matchedCode.expires_at &&
+      new Date(matchedCode.expires_at).getTime() <= Date.now()
+    ) {
+      return {
+        ok: false,
+        error: "That team invite code has expired.",
+      };
+    }
+
+    const remainingUses = matchedCode.max_uses - matchedCode.used_count;
+    if (remainingUses < parsed.data.entries.length) {
+      return {
+        ok: false,
+        error: `That invite code only has ${Math.max(0, remainingUses)} remaining use(s), but you entered ${parsed.data.entries.length} participant(s). Generate a shared team code with higher max uses on Invitation Codes.`,
+      };
+    }
+
+    sharedCodeNormalized = rawShared;
+  } else if (resolvedMode === "unique") {
+    if (!eventRow.registration_open || eventRow.event_status !== "registration") {
+      return {
+        ok: false,
+        error:
+          "Event registration is closed, so invite tickets cannot be generated. Open registration in Event Management (or select 'No invite ticket') and try again.",
       };
     }
 
@@ -804,6 +943,23 @@ export async function adminCreateParticipantsAction(input: {
   const results: CreatedParticipantEntry[] = [];
   const smtpConfig = getSmtpConfig();
   const smtpTransporter = smtpConfig ? createSmtpTransporter(smtpConfig) : null;
+  let existingUsersByEmail: Map<string, string> | null = null;
+
+  async function findExistingUserIdByEmail(email: string): Promise<string | null> {
+    if (!existingUsersByEmail) {
+      existingUsersByEmail = new Map<string, string>();
+      const { data: usersData } = await adminClient.auth.admin.listUsers({
+        page: 1,
+        perPage: 1000,
+      });
+      for (const u of usersData?.users ?? []) {
+        if (u.email) {
+          existingUsersByEmail.set(u.email.trim().toLowerCase(), u.id);
+        }
+      }
+    }
+    return existingUsersByEmail.get(email.toLowerCase()) ?? null;
+  }
 
   try {
     for (let i = 0; i < parsed.data.entries.length; i++) {
@@ -812,7 +968,12 @@ export async function adminCreateParticipantsAction(input: {
         entry.fullName && entry.fullName.length >= 2
           ? entry.fullName
           : deriveFirstNameFromEmail(entry.email);
-      const inviteCode = inviteCodes[i] ?? null;
+      const inviteCode =
+        resolvedMode === "shared"
+          ? sharedCodeNormalized
+          : resolvedMode === "unique"
+          ? inviteCodes[i] ?? null
+          : null;
 
       const { data: created, error: createErr } =
         await adminClient.auth.admin.createUser({
@@ -826,32 +987,44 @@ export async function adminCreateParticipantsAction(input: {
           },
         });
 
+      let existingAccount = false;
       if (createErr || !created.user) {
-        results.push({
-          email: entry.email,
-          fullName,
-          password: parsed.data.defaultPassword,
-          inviteCode,
-          mailSent: false,
-          ok: false,
-          error: createErr?.message || "Failed to create account.",
-        });
-        continue;
-      }
+        const errMsg = createErr?.message?.toLowerCase() ?? "";
+        const looksLikeAlreadyExists =
+          errMsg.includes("already") || errMsg.includes("registered");
+        const existingUserId = looksLikeAlreadyExists
+          ? await findExistingUserIdByEmail(entry.email)
+          : null;
 
-      await adminClient
-        .from("profiles")
-        .update({ display_name: fullName })
-        .eq("id", created.user.id);
+        if (!existingUserId) {
+          results.push({
+            email: entry.email,
+            fullName,
+            password: parsed.data.defaultPassword,
+            inviteCode,
+            mailSent: false,
+            ok: false,
+            error: createErr?.message || "Failed to create account.",
+          });
+          continue;
+        }
+        existingAccount = true;
+      } else {
+        await adminClient
+          .from("profiles")
+          .update({ display_name: fullName })
+          .eq("id", created.user.id);
+      }
 
       const mailSent = await sendParticipantWelcomeEmail(
         {
           toEmail: entry.email,
           fullName,
-          defaultPassword: parsed.data.defaultPassword,
+          defaultPassword: existingAccount ? "" : parsed.data.defaultPassword,
           inviteCode,
           loginUrl,
           eventName: eventRow.name,
+          existingAccount,
         },
         { config: smtpConfig, transporter: smtpTransporter }
       );
@@ -859,8 +1032,9 @@ export async function adminCreateParticipantsAction(input: {
       results.push({
         email: entry.email,
         fullName,
-        password: parsed.data.defaultPassword,
+        password: existingAccount ? "" : parsed.data.defaultPassword,
         inviteCode,
+        existingAccount,
         mailSent,
         ok: true,
       });
@@ -886,6 +1060,12 @@ export async function adminCreateParticipantsAction(input: {
   }
 
   const label = createdCount === 1 ? "participant" : "participants";
+  const inviteSuffix =
+    resolvedMode === "shared"
+      ? " and shared team invite code"
+      : inviteCodes.length > 0
+      ? " and unique invite tickets"
+      : "";
   return {
     ok: true,
     warning,
@@ -894,9 +1074,7 @@ export async function adminCreateParticipantsAction(input: {
     results,
     message:
       failedCount > 0
-        ? `Created ${createdCount} ${label}; ${failedCount} failed.`
-        : `Created ${createdCount} ${label} with login credentials${
-            inviteCodes.length > 0 ? " and unique invite tickets" : ""
-          }.`,
+        ? `Prepared ${createdCount} ${label} for ${eventRow.name}; ${failedCount} failed.`
+        : `Prepared ${createdCount} ${label} for ${eventRow.name}${inviteSuffix}.`,
   };
 }

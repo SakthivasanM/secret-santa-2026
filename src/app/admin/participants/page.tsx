@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Users } from "lucide-react";
-import { getActiveEvent, requireAdminUser } from "@/lib/auth";
+import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { getSupabaseSecretKey } from "@/lib/env";
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
+import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { ParticipantsManager } from "@/components/admin/ParticipantsManager";
 import { CreateParticipantsCard } from "@/components/admin/CreateParticipantsCard";
 import { EmptyState } from "@/components/layout/EmptyState";
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 
 async function AdminParticipantsContent() {
   await requireAdminUser();
-  const activeEvent = await getActiveEvent();
+  const { selectedEvent: activeEvent, events } = await getAdminSelectedEvent();
 
   if (!activeEvent) {
     return (
@@ -83,6 +84,12 @@ async function AdminParticipantsContent() {
         </p>
       </div>
 
+      <AdminEventSwitcher
+        events={events}
+        selectedEventId={activeEvent.id}
+        label="Managing Participants For"
+      />
+
       {error ? (
         <QueryErrorAlert
           title="Unable to Load Participants"
@@ -91,6 +98,7 @@ async function AdminParticipantsContent() {
       ) : null}
 
       <CreateParticipantsCard
+        key={activeEvent.id}
         eventId={activeEvent.id}
         eventName={activeEvent.name}
         registrationOpen={
@@ -98,9 +106,11 @@ async function AdminParticipantsContent() {
           activeEvent.event_status === "registration"
         }
         isLocked={hasEventAssignments(activeEvent)}
+        events={events}
       />
 
       <ParticipantsManager
+        key={`pm-${activeEvent.id}`}
         participants={participants}
         isLocked={hasEventAssignments(activeEvent)}
       />

@@ -1,9 +1,11 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdminUser, requireAuthenticatedUser } from "@/lib/auth";
 import { parseTimestampInIST } from "@/lib/cron-reveal";
+import { PARTICIPANT_EVENT_COOKIE } from "@/lib/events";
 import { checkMemoryRateLimit } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import type { GeneratedInvitationCode } from "@/lib/types/database";
@@ -35,6 +37,7 @@ export async function createInvitationCodeAction(
   const parsed = createInvitationSchema.safeParse({
     eventId: formData.get("eventId"),
     count: formData.get("count"),
+    maxUses: formData.get("maxUses") ?? 1,
     expiresAt: formData.get("expiresAt"),
   });
 
@@ -51,25 +54,49 @@ export async function createInvitationCodeAction(
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("generate_invitation_codes", {
+  const rpcArgs: {
+    p_event_id: string;
+    p_count: number;
+    p_expires_at: string;
+    p_max_uses?: number;
+  } = {
     p_event_id: parsed.data.eventId,
     p_count: parsed.data.count,
     p_expires_at: parsedExpiry.toISOString(),
-  });
+  };
+
+  if (parsed.data.maxUses > 1) {
+    rpcArgs.p_max_uses = parsed.data.maxUses;
+  }
+
+  const { data, error } = await supabase.rpc(
+    "generate_invitation_codes",
+    rpcArgs
+  );
 
   if (error) {
+    const isMissingMaxUsesRpc =
+      parsed.data.maxUses > 1 &&
+      (error.message?.includes("p_max_uses") ||
+        error.message?.includes("Could not find the function"));
     return {
       ok: false,
-      error: error.message || "Failed to generate invitation codes.",
+      error: isMissingMaxUsesRpc
+        ? "Multi-use team invite codes require running supabase/migrations/0012_team_multi_use_invite_codes.sql in Supabase SQL Editor first."
+        : error.message || "Failed to generate invitation codes.",
     };
   }
 
   const codes = (Array.isArray(data) ? data : []) as GeneratedInvitationCode[];
   revalidatePath("/admin/invitations");
+  const usageLabel =
+    parsed.data.maxUses > 1
+      ? `shared team invitation code (${parsed.data.maxUses} max uses each)`
+      : `single-use invitation code${codes.length === 1 ? "" : "s"}`;
   return {
     ok: true,
     codes,
-    message: `Generated ${codes.length} single-use invitation code${codes.length === 1 ? "" : "s"}! Copy them now — only their SHA-256 hashes are stored.`,
+    message: `Generated ${codes.length} ${usageLabel}! Copy ${codes.length === 1 ? "it" : "them"} now — only SHA-256 hashes are stored.`,
   };
 }
 
@@ -157,6 +184,15 @@ export async function redeemInvitationCodeAction(
     };
   }
 
+  const cookieStore = await cookies();
+  cookieStore.set(PARTICIPANT_EVENT_COOKIE, row.event_id, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30,
+  });
+
+  revalidatePath("/", "layout");
   revalidatePath("/join-event");
   revalidatePath("/dashboard");
   revalidatePath("/admin/participants");

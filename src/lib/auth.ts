@@ -1,8 +1,16 @@
 import "server-only";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
+import {
+  ADMIN_EVENT_COOKIE,
+  PARTICIPANT_EVENT_COOKIE,
+  resolveParticipantMembership,
+  resolveSelectedEvent,
+  type ParticipantEventMembership,
+} from "@/lib/events";
 import type {
   EventParticipant,
   Profile,
@@ -99,24 +107,113 @@ export async function requireAdminUser(): Promise<{
   return auth;
 }
 
-export async function getActiveEvent(): Promise<SecretSantaEvent | null> {
+export async function getAllActiveEvents(): Promise<SecretSantaEvent[]> {
   await connection();
-  if (!isSupabaseConfigured()) return null;
+  if (!isSupabaseConfigured()) return [];
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("events")
     .select("*")
     .neq("event_status", "cancelled")
     .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle<SecretSantaEvent>();
+    .returns<SecretSantaEvent[]>();
 
   if (error) {
-    console.error("getActiveEvent failed:", error.message);
-    return null;
+    console.error("getAllActiveEvents failed:", error.message);
+    return [];
   }
 
-  return data ?? null;
+  return data ?? [];
+}
+
+export async function getActiveEvent(): Promise<SecretSantaEvent | null> {
+  const events = await getAllActiveEvents();
+  return events[0] ?? null;
+}
+
+export async function getAdminSelectedEvent(
+  preferredEventId?: string | null
+): Promise<{
+  selectedEvent: SecretSantaEvent | null;
+  events: SecretSantaEvent[];
+}> {
+  const events = await getAllActiveEvents();
+  let targetId = preferredEventId ?? null;
+  if (!targetId) {
+    const cookieStore = await cookies();
+    targetId = cookieStore.get(ADMIN_EVENT_COOKIE)?.value ?? null;
+  }
+  return {
+    selectedEvent: resolveSelectedEvent(events, targetId),
+    events,
+  };
+}
+
+export async function getParticipantEventContext(
+  userId: string,
+  preferredEventId?: string | null
+): Promise<{
+  activeEvent: SecretSantaEvent | null;
+  participant: EventParticipant | null;
+  memberships: ParticipantEventMembership[];
+  openEvents: SecretSantaEvent[];
+}> {
+  const events = await getAllActiveEvents();
+  const openEvents = events.filter(
+    (ev) => ev.registration_open && ev.event_status === "registration"
+  );
+
+  if (events.length === 0) {
+    return {
+      activeEvent: null,
+      participant: null,
+      memberships: [],
+      openEvents: [],
+    };
+  }
+
+  const supabase = await createClient();
+  const { data: rows, error } = await supabase
+    .from("event_participants")
+    .select("*")
+    .eq("user_id", userId)
+    .returns<EventParticipant[]>();
+
+  if (error) {
+    console.error("getParticipantEventContext failed:", error.message);
+  }
+
+  const eventById = new Map(events.map((ev) => [ev.id, ev]));
+  const memberships: ParticipantEventMembership[] = [];
+  for (const row of rows ?? []) {
+    const event = eventById.get(row.event_id);
+    if (event) {
+      memberships.push({ event, participant: row });
+    }
+  }
+
+  let targetId = preferredEventId ?? null;
+  if (!targetId) {
+    const cookieStore = await cookies();
+    targetId = cookieStore.get(PARTICIPANT_EVENT_COOKIE)?.value ?? null;
+  }
+
+  const resolved = resolveParticipantMembership(memberships, targetId);
+  if (resolved) {
+    return {
+      activeEvent: resolved.event,
+      participant: resolved.participant,
+      memberships,
+      openEvents,
+    };
+  }
+
+  return {
+    activeEvent: resolveSelectedEvent(openEvents, targetId) ?? events[0] ?? null,
+    participant: null,
+    memberships,
+    openEvents,
+  };
 }
 
 export async function getParticipantRecord(

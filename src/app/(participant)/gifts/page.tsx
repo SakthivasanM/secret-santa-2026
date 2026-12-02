@@ -2,8 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PackageCheck, Lock, Sparkles } from "lucide-react";
 import {
-  getActiveEvent,
-  getParticipantRecord,
+  getParticipantEventContext,
   requireAuthenticatedUser,
 } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -18,7 +17,9 @@ export const metadata: Metadata = {
 
 async function GiftsContent() {
   const auth = await requireAuthenticatedUser();
-  const activeEvent = await getActiveEvent();
+  const { activeEvent, participant } = await getParticipantEventContext(
+    auth.userId
+  );
 
   if (!activeEvent) {
     return (
@@ -30,7 +31,6 @@ async function GiftsContent() {
     );
   }
 
-  const participant = await getParticipantRecord(activeEvent.id, auth.userId);
   if (!participant || participant.approval_status !== "approved") {
     return (
       <EmptyState
@@ -84,6 +84,7 @@ async function GiftsContent() {
       </div>
 
       <GiftTrackerForm
+        key={activeEvent.id}
         eventId={activeEvent.id}
         minBudget={activeEvent.gift_budget_min ?? 300}
         maxBudget={activeEvent.gift_budget_max ?? 500}

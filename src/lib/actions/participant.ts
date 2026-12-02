@@ -1,7 +1,10 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { getParticipantRecord, requireAuthenticatedUser } from "@/lib/auth";
+import { PARTICIPANT_EVENT_COOKIE } from "@/lib/events";
 import { createClient } from "@/lib/supabase/server";
 import { submitChallengeSchema } from "@/lib/validations/challenge";
 import { sendAnonymousMessageSchema } from "@/lib/validations/message";
@@ -15,6 +18,34 @@ import type {
   RevealedSantaIdentity,
 } from "@/lib/types/database";
 import { getDefaultAvatarUrl } from "@/lib/utils";
+
+const selectEventUuidSchema = z.string().uuid("Invalid event ID.");
+
+export async function selectParticipantEventAction(
+  eventId: string
+): Promise<SimpleActionResult> {
+  const auth = await requireAuthenticatedUser();
+  const parsedId = selectEventUuidSchema.safeParse(eventId);
+  if (!parsedId.success) {
+    return { ok: false, error: "Invalid event ID." };
+  }
+
+  const membership = await getParticipantRecord(parsedId.data, auth.userId);
+  if (!membership) {
+    return { ok: false, error: "You are not registered for this event." };
+  }
+
+  const cookieStore = await cookies();
+  cookieStore.set(PARTICIPANT_EVENT_COOKIE, parsedId.data, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30,
+  });
+
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
 
 export async function updateProfileAction(
   _prevState: SimpleActionResult,

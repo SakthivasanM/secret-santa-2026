@@ -1,7 +1,15 @@
 "use client";
 
-import { useActionState, useEffect, useTransition } from "react";
-import { Copy, Loader2, PlusCircle, Ticket, ShieldCheck, AlertCircle } from "lucide-react";
+import { useActionState, useEffect, useState, useTransition } from "react";
+import {
+  Copy,
+  Loader2,
+  PlusCircle,
+  Ticket,
+  ShieldCheck,
+  AlertCircle,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   createInvitationCodeAction,
@@ -39,11 +47,13 @@ function toDefaultExpiryIST(startAtIso: string | null): string {
 
 export function InvitationsManager({
   eventId,
+  eventName,
   startAtIso,
   registrationOpen,
   codes,
 }: {
   eventId: string;
+  eventName: string;
   startAtIso: string | null;
   registrationOpen: boolean;
   codes: InvitationCodeSummary[];
@@ -52,6 +62,7 @@ export function InvitationsManager({
     createInvitationCodeAction,
     initialState
   );
+  const [codeMode, setCodeMode] = useState<"single" | "shared">("single");
   const [isToggling, startTransition] = useTransition();
 
   useEffect(() => {
@@ -92,12 +103,11 @@ export function InvitationsManager({
       />
       <Card>
         <CardHeader>
-          <CardTitle>Generate Single-Use Invitation Codes</CardTitle>
+          <CardTitle>Generate Invitation Codes for {eventName}</CardTitle>
           <CardDescription>
-            Codes are generated atomically inside PostgreSQL via{" "}
-            <code className="font-mono">generate_invitation_codes</code> and
-            stored strictly as SHA-256 hashes. Expiration must be before event
-            start.
+            Generate either individual single-use tickets or one shared team
+            invite code for <strong>{eventName}</strong>. Codes are stored
+            strictly as SHA-256 hashes inside PostgreSQL.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -106,10 +116,32 @@ export function InvitationsManager({
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>
                 Event registration must be open and in &ldquo;registration&rdquo;
-                status to generate new invitation codes.
+                status to generate new invitation codes for{" "}
+                <strong>{eventName}</strong>.
               </span>
             </div>
           ) : null}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={codeMode === "single" ? "navy" : "outline"}
+              onClick={() => setCodeMode("single")}
+            >
+              <Ticket className="h-3.5 w-3.5" />
+              Single-Use Tickets (1 use each)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={codeMode === "shared" ? "navy" : "outline"}
+              onClick={() => setCodeMode("shared")}
+            >
+              <Users className="h-3.5 w-3.5" />
+              Shared Team Invite Code (multi-use)
+            </Button>
+          </div>
 
           {state.ok && state.codes && state.codes.length > 0 ? (
             <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 space-y-3">
@@ -161,18 +193,47 @@ export function InvitationsManager({
           <form action={formAction} className="grid gap-4 sm:grid-cols-2">
             <input type="hidden" name="eventId" value={eventId} />
 
-            <div className="space-y-1.5">
-              <Label htmlFor="count">Number of Single-Use Codes (1–30)</Label>
-              <Input
-                id="count"
-                name="count"
-                type="number"
-                defaultValue={10}
-                min={1}
-                max={30}
-                required
-              />
-            </div>
+            {codeMode === "single" ? (
+              <>
+                <input type="hidden" name="maxUses" value={1} />
+                <div className="space-y-1.5">
+                  <Label htmlFor="count">
+                    Number of Single-Use Codes (1–30)
+                  </Label>
+                  <Input
+                    id="count"
+                    name="count"
+                    type="number"
+                    defaultValue={10}
+                    min={1}
+                    max={30}
+                    required
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <input type="hidden" name="count" value={1} />
+                <div className="space-y-1.5">
+                  <Label htmlFor="maxUses">
+                    Team Invite Code Max Uses (2–500)
+                  </Label>
+                  <Input
+                    id="maxUses"
+                    name="maxUses"
+                    type="number"
+                    defaultValue={30}
+                    min={2}
+                    max={500}
+                    required
+                  />
+                  <p className="text-xs text-[#4B5563]">
+                    Creates 1 reusable code for <strong>{eventName}</strong>{" "}
+                    that up to this many team members can redeem once each.
+                  </p>
+                </div>
+              </>
+            )}
 
             <div className="space-y-1.5">
               <Label htmlFor="expiresAt">Expiration Date &amp; Time (IST)</Label>
@@ -201,7 +262,9 @@ export function InvitationsManager({
                 ) : (
                   <>
                     <PlusCircle className="h-4 w-4" />
-                    Generate Invitation Codes
+                    {codeMode === "shared"
+                      ? `Generate Team Invite Code for ${eventName}`
+                      : `Generate Invitation Codes for ${eventName}`}
                   </>
                 )}
               </Button>
@@ -235,6 +298,11 @@ export function InvitationsManager({
                       <Badge variant={code.is_active ? "success" : "danger"}>
                         {code.is_active ? "Active" : "Disabled"}
                       </Badge>
+                      {code.max_uses > 1 ? (
+                        <Badge variant="navy">
+                          Team Code ({code.max_uses} uses)
+                        </Badge>
+                      ) : null}
                       <Badge variant={code.used_count >= code.max_uses ? "outline" : "gold"}>
                         {code.used_count >= code.max_uses ? "Redeemed" : "Available"}
                       </Badge>

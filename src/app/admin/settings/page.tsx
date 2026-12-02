@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { SlidersHorizontal } from "lucide-react";
-import { getActiveEvent, requireAdminUser } from "@/lib/auth";
+import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
+import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { RevealSettingsForm } from "@/components/admin/RevealSettingsForm";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 
 async function AdminSettingsContent() {
   await requireAdminUser();
-  const activeEvent = await getActiveEvent();
+  const { selectedEvent: activeEvent, events } = await getAdminSelectedEvent();
 
   if (!activeEvent) {
     return (
@@ -41,7 +42,13 @@ async function AdminSettingsContent() {
         </p>
       </div>
 
-      <RevealSettingsForm event={activeEvent} />
+      <AdminEventSwitcher
+        events={events}
+        selectedEventId={activeEvent.id}
+        label="Configuring Settings For"
+      />
+
+      <RevealSettingsForm key={activeEvent.id} event={activeEvent} />
     </div>
   );
 }

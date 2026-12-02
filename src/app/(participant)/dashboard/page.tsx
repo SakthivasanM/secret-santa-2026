@@ -12,8 +12,7 @@ import {
   BellRing,
 } from "lucide-react";
 import {
-  getActiveEvent,
-  getParticipantRecord,
+  getParticipantEventContext,
   requireAuthenticatedUser,
 } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -45,7 +44,8 @@ async function ParticipantDashboardContent({
 }) {
   const params = await searchParams;
   const auth = await requireAuthenticatedUser();
-  const activeEvent = await getActiveEvent();
+  const { activeEvent, participant, openEvents } =
+    await getParticipantEventContext(auth.userId);
 
   const forbiddenBanner =
     params.error === "forbidden" ? (
@@ -71,9 +71,9 @@ async function ParticipantDashboardContent({
     );
   }
 
-  const participant = await getParticipantRecord(activeEvent.id, auth.userId);
-
   if (!participant) {
+    const multipleOpen = openEvents.length > 1;
+    const bannerTitle = multipleOpen ? "Secret Santa 2026" : activeEvent.name;
     return (
       <div className="space-y-6">
         {forbiddenBanner}
@@ -88,12 +88,26 @@ async function ParticipantDashboardContent({
               className="text-3xl font-bold sm:text-4xl"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              {activeEvent.name}
+              {bannerTitle}
             </h1>
             <p className="text-sm text-gray-300 leading-relaxed">
-              Redeem your team invitation code to join the 5-day Christmas
-              Secret Santa exchange and unlock your Secret Receiver!
+              {multipleOpen
+                ? "Redeem your team invitation code to join your team's 5-day Christmas Secret Santa exchange and unlock your Secret Receiver!"
+                : "Redeem your team invitation code to join the 5-day Christmas Secret Santa exchange and unlock your Secret Receiver!"}
             </p>
+            {multipleOpen ? (
+              <div className="flex flex-wrap gap-2">
+                {openEvents.map((ev) => (
+                  <Badge
+                    key={ev.id}
+                    variant="outline"
+                    className="border-white/20 bg-white/10 text-white"
+                  >
+                    {ev.name}
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
             <Button asChild variant="gold" size="lg" className="mt-2">
               <Link href="/join-event">
                 <KeyRound className="h-4 w-4" />
@@ -314,6 +328,7 @@ async function ParticipantDashboardContent({
       </div>
 
       <ParticipantDashboardInteractive
+        key={activeEvent.id}
         eventId={activeEvent.id}
         revealed={revealed}
         totalPoints={totalPoints}

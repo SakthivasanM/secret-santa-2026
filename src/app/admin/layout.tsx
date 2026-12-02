@@ -1,18 +1,20 @@
 import { Suspense } from "react";
-import { getActiveEvent, requireAdminUser } from "@/lib/auth";
+import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 
 async function AdminLayoutInner({ children }: { children: React.ReactNode }) {
   const admin = await requireAdminUser();
-  const activeEvent = await getActiveEvent();
+  const { selectedEvent, events } = await getAdminSelectedEvent();
 
   return (
     <DashboardShell
       profile={admin.profile}
       email={admin.email}
       mode="admin"
-      eventTitle={activeEvent?.name ?? null}
+      eventTitle={selectedEvent?.name ?? null}
+      events={events.map((ev) => ({ id: ev.id, name: ev.name }))}
+      selectedEventId={selectedEvent?.id ?? null}
     >
       {children}
     </DashboardShell>

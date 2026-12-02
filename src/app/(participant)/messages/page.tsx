@@ -2,8 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { MessageSquareHeart, Lock } from "lucide-react";
 import {
-  getActiveEvent,
-  getParticipantRecord,
+  getParticipantEventContext,
   requireAuthenticatedUser,
 } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -23,7 +22,9 @@ export const metadata: Metadata = {
 
 async function MessagesContent() {
   const auth = await requireAuthenticatedUser();
-  const activeEvent = await getActiveEvent();
+  const { activeEvent, participant } = await getParticipantEventContext(
+    auth.userId
+  );
 
   if (!activeEvent) {
     return (
@@ -35,7 +36,6 @@ async function MessagesContent() {
     );
   }
 
-  const participant = await getParticipantRecord(activeEvent.id, auth.userId);
   if (!participant || participant.approval_status !== "approved") {
     return (
       <EmptyState
@@ -95,6 +95,7 @@ async function MessagesContent() {
       ) : null}
 
       <AnonymousMessagesView
+        key={activeEvent.id}
         eventId={activeEvent.id}
         hasAssignment={Boolean(assignment?.receiver_id)}
         recipientName={assignment?.display_name ?? null}

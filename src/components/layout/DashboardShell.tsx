@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   KeyRound,
@@ -24,14 +24,24 @@ import {
   ArrowLeftRight,
   ChevronRight,
 } from "lucide-react";
+import { toast } from "sonner";
 import { cn, getAvatarUrl, getInitials } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { SantaCrestLogo } from "@/components/christmas/ChristmasIllustrations";
 import { Snowfall } from "@/components/christmas/Snowfall";
 import { FormPendingModal } from "@/components/ui/loading-modal";
 import { logoutAction } from "@/lib/actions/auth";
+import { selectAdminEventAction } from "@/lib/actions/admin";
+import { selectParticipantEventAction } from "@/lib/actions/participant";
 import type { Profile } from "@/lib/types/database";
 
 const PARTICIPANT_NAV = [
@@ -56,11 +66,18 @@ const ADMIN_NAV = [
   { href: "/admin/settings", label: "Reveal & Settings", icon: SlidersHorizontal },
 ];
 
+export interface ShellEventOption {
+  id: string;
+  name: string;
+}
+
 interface DashboardShellProps {
   profile: Profile;
   email?: string | null;
   mode: "participant" | "admin";
   eventTitle?: string | null;
+  events?: ShellEventOption[];
+  selectedEventId?: string | null;
   children: React.ReactNode;
 }
 
@@ -69,10 +86,29 @@ export function DashboardShell({
   email,
   mode,
   eventTitle,
+  events = [],
+  selectedEventId,
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isSwitchingEvent, startSwitchTransition] = useTransition();
+
+  function handleSwitchEvent(nextEventId: string) {
+    if (!nextEventId || nextEventId === selectedEventId) return;
+    startSwitchTransition(async () => {
+      const res =
+        mode === "admin"
+          ? await selectAdminEventAction(nextEventId)
+          : await selectParticipantEventAction(nextEventId);
+      if (res.ok) {
+        router.refresh();
+      } else {
+        toast.error(res.error || "Unable to switch event.");
+      }
+    });
+  }
 
   const navItems = mode === "admin" ? ADMIN_NAV : PARTICIPANT_NAV;
 
@@ -110,8 +146,38 @@ export function DashboardShell({
         </button>
       </div>
 
-      {/* Active Event Card */}
-      {eventTitle ? (
+      {/* Active Event Card / Switcher */}
+      {events.length > 1 && selectedEventId ? (
+        <div className="mx-4 mt-4 rounded-2xl border border-[#D6A84B]/30 bg-white/[0.06] px-3.5 py-3 shadow-inner space-y-2">
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-[#D6A84B]">
+                Active Event ({events.length})
+              </p>
+            </div>
+          </div>
+          <Select
+            value={selectedEventId}
+            onValueChange={handleSwitchEvent}
+            disabled={isSwitchingEvent}
+          >
+            <SelectTrigger
+              aria-label="Select active event"
+              className="h-8 rounded-lg border-white/15 bg-white/10 px-2.5 text-xs font-semibold text-white focus:ring-[#D6A84B]"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {events.map((ev) => (
+                <SelectItem key={ev.id} value={ev.id}>
+                  {ev.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : eventTitle ? (
         <div className="mx-4 mt-4 rounded-2xl border border-[#D6A84B]/30 bg-white/[0.06] px-3.5 py-3 shadow-inner">
           <div className="flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />

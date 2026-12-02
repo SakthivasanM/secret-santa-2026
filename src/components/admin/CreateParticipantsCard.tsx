@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   UserPlus,
   Mail,
@@ -12,10 +13,12 @@ import {
   ChevronDown,
   ChevronUp,
   Ticket,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   adminCreateParticipantsAction,
+  selectAdminEventAction,
   type CreatedParticipantEntry,
 } from "@/lib/actions/admin";
 import { Button } from "@/components/ui/button";
@@ -23,6 +26,13 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Card,
   CardContent,
@@ -35,6 +45,7 @@ import {
   buildParticipantInviteEmailText,
   deriveFirstNameFromEmail,
 } from "@/lib/utils";
+import type { SecretSantaEvent } from "@/lib/types/database";
 
 function parseBulkEmails(raw: string): Array<{ email: string; fullName: string }> {
   const tokens = raw
@@ -61,12 +72,15 @@ export function CreateParticipantsCard({
   eventName,
   registrationOpen,
   isLocked,
+  events = [],
 }: {
   eventId: string;
   eventName: string;
   registrationOpen: boolean;
   isLocked: boolean;
+  events?: SecretSantaEvent[];
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"bulk" | "single">("bulk");
   const [bulkInput, setBulkInput] = useState("");
@@ -74,7 +88,10 @@ export function CreateParticipantsCard({
   const [singleFullName, setSingleFullName] = useState("");
   const [nameManuallyEdited, setNameManuallyEdited] = useState(false);
   const [defaultPassword, setDefaultPassword] = useState("Welcome@12345");
-  const [generateInvites, setGenerateInvites] = useState(registrationOpen);
+  const [inviteMode, setInviteMode] = useState<"unique" | "shared" | "none">(
+    registrationOpen ? "unique" : "none"
+  );
+  const [sharedInviteCode, setSharedInviteCode] = useState("");
   const [createdResults, setCreatedResults] = useState<CreatedParticipantEntry[]>(
     []
   );
@@ -82,8 +99,24 @@ export function CreateParticipantsCard({
   const [warning, setWarning] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [isSwitchingEvent, startSwitchTransition] = useTransition();
 
   const parsedBulk = useMemo(() => parseBulkEmails(bulkInput), [bulkInput]);
+
+  function handleTargetEventChange(nextEventId: string) {
+    if (!nextEventId || nextEventId === eventId) return;
+    startSwitchTransition(async () => {
+      const res = await selectAdminEventAction(nextEventId);
+      if (res.ok) {
+        setCreatedResults([]);
+        setErrorMessage(null);
+        setWarning(null);
+        router.refresh();
+      } else {
+        toast.error(res.error || "Unable to switch event.");
+      }
+    });
+  }
 
   function handleSingleEmailChange(value: string) {
     setSingleEmail(value);
@@ -123,7 +156,10 @@ export function CreateParticipantsCard({
       const res = await adminCreateParticipantsAction({
         eventId,
         defaultPassword,
-        generateInviteTickets: generateInvites,
+        generateInviteTickets: inviteMode === "unique",
+        inviteMode,
+        sharedInviteCode:
+          inviteMode === "shared" ? sharedInviteCode.trim().toUpperCase() : undefined,
         entries,
       });
 
@@ -165,6 +201,7 @@ export function CreateParticipantsCard({
       inviteCode: item.inviteCode,
       loginUrl: resolvedLoginUrl,
       eventName,
+      existingAccount: item.existingAccount,
     });
   }
 
@@ -189,14 +226,21 @@ export function CreateParticipantsCard({
     const successRows = createdResults.filter((r) => r.ok);
     if (successRows.length === 0) return;
 
-    const header = ["Full Name", "Email", "Temporary Password", "Invite Ticket"];
+    const header = [
+      "Event",
+      "Full Name",
+      "Email",
+      "Temporary Password",
+      "Invite Ticket",
+    ];
     const csvRows = [
       header.join(","),
       ...successRows.map((r) =>
         [
+          `"${eventName.replace(/"/g, '""')}"`,
           `"${r.fullName.replace(/"/g, '""')}"`,
           `"${r.email.replace(/"/g, '""')}"`,
-          `"${r.password.replace(/"/g, '""')}"`,
+          `"${(r.existingAccount ? "Existing account password" : r.password).replace(/"/g, '""')}"`,
           `"${(r.inviteCode ?? "").replace(/"/g, '""')}"`,
         ].join(",")
       ),
@@ -208,7 +252,11 @@ export function CreateParticipantsCard({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "secret-santa-participant-invites.csv";
+    const slug = eventName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    a.download = `${slug || "secret-santa"}-participant-invites.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -238,7 +286,6 @@ export function CreateParticipantsCard({
             type="button"
             variant={open ? "outline" : "default"}
             size="sm"
-            disabled={isLocked}
             onClick={() => setOpen((prev) => !prev)}
           >
             {open ? (
@@ -259,6 +306,59 @@ export function CreateParticipantsCard({
 
       {open ? (
         <CardContent className="space-y-5 border-t border-gray-100 pt-5">
+          {events.length > 0 ? (
+            <div className="rounded-xl border border-[#D6A84B]/35 bg-[#FFFBEB]/60 p-3.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label
+                  htmlFor="targetEventSelect"
+                  className="text-xs font-bold uppercase tracking-wider text-[#92400E]"
+                >
+                  Target Event
+                </Label>
+                <Badge variant={registrationOpen ? "success" : "outline"}>
+                  {registrationOpen ? "Registration Open" : "Registration Closed"}
+                </Badge>
+              </div>
+              {events.length > 1 ? (
+                <Select
+                  value={eventId}
+                  onValueChange={handleTargetEventChange}
+                  disabled={isPending || isSwitchingEvent}
+                >
+                  <SelectTrigger id="targetEventSelect" className="bg-white">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {events.map((ev) => (
+                      <SelectItem key={ev.id} value={ev.id}>
+                        {ev.name} (
+                        {ev.registration_open && ev.event_status === "registration"
+                          ? "Reg Open"
+                          : "Reg Closed"}
+                        )
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <p className="text-sm font-semibold text-[#101827]">
+                  {eventName}
+                </p>
+              )}
+            </div>
+          ) : null}
+
+          {isLocked ? (
+            <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>
+                Assignments are already generated for <strong>{eventName}</strong>
+                . Switch to another open event above to create participants for
+                that team.
+              </span>
+            </div>
+          ) : null}
+
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
@@ -344,7 +444,7 @@ export function CreateParticipantsCard({
               </div>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
+            <div className="space-y-3">
               <div className="space-y-1.5">
                 <Label htmlFor="defaultPassword">
                   Temporary Default Password (changed on first login)
@@ -354,38 +454,97 @@ export function CreateParticipantsCard({
                   type="text"
                   value={defaultPassword}
                   onChange={(e) => setDefaultPassword(e.target.value)}
-                  disabled={isPending}
+                  disabled={isPending || isLocked}
                   required
                 />
               </div>
 
-              <label className="flex items-center gap-2.5 rounded-xl border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-xs font-medium text-[#101827] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={generateInvites}
-                  onChange={(e) => setGenerateInvites(e.target.checked)}
-                  disabled={isPending}
-                  className="h-4 w-4 rounded border-gray-300 accent-[#B91C31]"
-                />
-                <span className="flex items-center gap-1.5">
-                  <Ticket className="h-3.5 w-3.5 text-[#B91C31]" />
-                  Generate unique Invite Ticket for each user
-                </span>
-              </label>
+              <div className="space-y-2">
+                <Label>Invite Ticket Option for {eventName}</Label>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <button
+                    type="button"
+                    onClick={() => setInviteMode("unique")}
+                    disabled={isPending || isLocked}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer ${
+                      inviteMode === "unique"
+                        ? "border-[#B91C31] bg-[#B91C31]/5 text-[#101827] ring-1 ring-[#B91C31]"
+                        : "border-gray-200 bg-[#F9FAFB] text-[#4B5563] hover:bg-gray-100"
+                    }`}
+                  >
+                    <Ticket className="h-3.5 w-3.5 shrink-0 text-[#B91C31]" />
+                    <span>Unique ticket per user</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setInviteMode("shared")}
+                    disabled={isPending || isLocked}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer ${
+                      inviteMode === "shared"
+                        ? "border-[#B91C31] bg-[#B91C31]/5 text-[#101827] ring-1 ring-[#B91C31]"
+                        : "border-gray-200 bg-[#F9FAFB] text-[#4B5563] hover:bg-gray-100"
+                    }`}
+                  >
+                    <Users className="h-3.5 w-3.5 shrink-0 text-[#B91C31]" />
+                    <span>Shared team invite code</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setInviteMode("none")}
+                    disabled={isPending || isLocked}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer ${
+                      inviteMode === "none"
+                        ? "border-[#B91C31] bg-[#B91C31]/5 text-[#101827] ring-1 ring-[#B91C31]"
+                        : "border-gray-200 bg-[#F9FAFB] text-[#4B5563] hover:bg-gray-100"
+                    }`}
+                  >
+                    <span>Accounts only (no code)</span>
+                  </button>
+                </div>
+              </div>
+
+              {inviteMode === "shared" ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor="sharedInviteCode">
+                    Team Invite Code for {eventName}
+                  </Label>
+                  <Input
+                    id="sharedInviteCode"
+                    type="text"
+                    value={sharedInviteCode}
+                    onChange={(e) =>
+                      setSharedInviteCode(e.target.value.toUpperCase())
+                    }
+                    placeholder="SS26-XXXXXXXXXXXX"
+                    className="font-mono uppercase tracking-wider"
+                    disabled={isPending || isLocked}
+                    required
+                  />
+                  <p className="text-xs text-[#4B5563]">
+                    Generate a shared multi-use team code for{" "}
+                    <strong>{eventName}</strong> on Invitation Codes, then paste
+                    it here so every participant in this batch gets that team
+                    code.
+                  </p>
+                </div>
+              ) : null}
             </div>
 
-            {!registrationOpen && generateInvites ? (
+            {!registrationOpen && inviteMode !== "none" ? (
               <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
-                  Event registration is currently closed, so invite tickets
-                  cannot be generated. Open registration in Event Management (or
-                  uncheck invite ticket generation) before creating accounts.
+                  Event registration is currently closed for{" "}
+                  <strong>{eventName}</strong>, so invite tickets cannot be
+                  issued. Open registration in Event Management (or choose
+                  &ldquo;Accounts only&rdquo;) before creating accounts.
                 </span>
               </div>
             ) : null}
 
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" disabled={isPending || isLocked}>
               {isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -460,9 +619,11 @@ export function CreateParticipantsCard({
                       {item.ok ? (
                         <div className="flex flex-wrap items-center gap-3 text-xs text-[#4B5563]">
                           <span>
-                            Temp Password:{" "}
+                            {item.existingAccount ? "Password:" : "Temp Password:"}{" "}
                             <code className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[#101827]">
-                              {item.password}
+                              {item.existingAccount
+                                ? "Existing account password"
+                                : item.password}
                             </code>
                           </span>
                           {item.inviteCode ? (

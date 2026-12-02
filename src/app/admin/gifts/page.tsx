@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PackageCheck, Package, CheckCircle2, ShieldCheck, ShoppingBag } from "lucide-react";
-import { getActiveEvent, requireAdminUser } from "@/lib/auth";
+import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
 
 async function AdminGiftsContent() {
   await requireAdminUser();
-  const activeEvent = await getActiveEvent();
+  const { selectedEvent: activeEvent, events } = await getAdminSelectedEvent();
 
   if (!activeEvent) {
     return (
@@ -56,10 +57,19 @@ async function AdminGiftsContent() {
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
           Monitor overall ₹{activeEvent.gift_budget_min ?? 300}–₹
-          {activeEvent.gift_budget_max ?? 500} gift completion without exposing
-          receiver mappings or private gift descriptions.
+          {activeEvent.gift_budget_max ?? 500} gift completion for{" "}
+          <span className="font-semibold text-[#101827]">
+            {activeEvent.name}
+          </span>{" "}
+          without exposing receiver mappings or private gift descriptions.
         </p>
       </div>
+
+      <AdminEventSwitcher
+        events={events}
+        selectedEventId={activeEvent.id}
+        label="Viewing Gift Progress For"
+      />
 
       {error ? (
         <QueryErrorAlert

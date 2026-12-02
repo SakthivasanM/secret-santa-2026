@@ -7,10 +7,11 @@ import {
   Sparkles,
   Shuffle,
 } from "lucide-react";
-import { getActiveEvent, requireAdminUser } from "@/lib/auth";
+import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { AdminDashboardInteractive } from "@/components/admin/AdminDashboardInteractive";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
@@ -29,7 +30,7 @@ export const metadata: Metadata = {
 
 async function AdminDashboardContent() {
   await requireAdminUser();
-  const activeEvent = await getActiveEvent();
+  const { selectedEvent: activeEvent, events } = await getAdminSelectedEvent();
 
   if (!activeEvent) {
     return (
@@ -72,6 +73,12 @@ async function AdminDashboardContent() {
 
   return (
     <div className="space-y-7">
+      <AdminEventSwitcher
+        events={events}
+        selectedEventId={activeEvent.id}
+        label="Viewing Event Overview"
+      />
+
       {/* Festive Hero Banner */}
       <div className="relative overflow-hidden rounded-3xl border border-[#D6A84B]/30 bg-gradient-to-br from-[#101827] via-[#172136] to-[#2B1220] p-6 text-white shadow-xl sm:p-8">
         <div
@@ -157,6 +164,7 @@ async function AdminDashboardContent() {
       ) : null}
 
       <AdminDashboardInteractive
+        key={activeEvent.id}
         eventId={activeEvent.id}
         stats={stats}
         assignmentsGenerated={assignmentsGenerated}

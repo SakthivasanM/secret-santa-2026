@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getActiveEvent, requireAuthenticatedUser } from "@/lib/auth";
+import { getParticipantEventContext, requireAuthenticatedUser } from "@/lib/auth";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 
@@ -13,14 +13,21 @@ async function ParticipantLayoutInner({
   if (auth.mustChangePassword) {
     redirect("/change-password");
   }
-  const activeEvent = await getActiveEvent();
+  const { activeEvent, memberships } = await getParticipantEventContext(
+    auth.userId
+  );
 
   return (
     <DashboardShell
       profile={auth.profile}
       email={auth.email}
       mode="participant"
-      eventTitle={activeEvent?.name ?? null}
+      eventTitle={memberships.length > 0 ? activeEvent?.name ?? null : null}
+      events={memberships.map((m) => ({
+        id: m.event.id,
+        name: m.event.name,
+      }))}
+      selectedEventId={memberships.length > 0 ? activeEvent?.id ?? null : null}
     >
       {children}
     </DashboardShell>

@@ -18,6 +18,7 @@ export interface ParticipantWelcomeEmailParams {
   inviteCode: string | null;
   loginUrl: string;
   eventName: string;
+  existingAccount?: boolean;
 }
 
 function escapeHtml(value: string): string {
@@ -56,10 +57,11 @@ export function buildParticipantInviteEmailHtml(
     ? escapeHtml(params.inviteCode.trim())
     : null;
   const safeLoginUrl = escapeHtml(sanitizeHttpUrl(params.loginUrl));
+  const isExistingAccount = Boolean(params.existingAccount);
 
   const preheader = inviteCode
-    ? `Your login credentials and Invite Ticket (${inviteCode}) for ${eventName}`
-    : `Your login credentials for ${eventName}`;
+    ? `Your login details and Invite Ticket (${inviteCode}) for ${eventName}`
+    : `Your login details for ${eventName}`;
 
   const inviteTicketBlock = inviteCode
     ? `
@@ -75,7 +77,7 @@ export function buildParticipantInviteEmailHtml(
                           ${inviteCode}
                         </div>
                         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 12px; color: #78350F; margin-top: 6px;">
-                          Single-use ticket &mdash; keep it handy to join the event after signing in.
+                          Keep this invite code handy to join ${eventName} after signing in.
                         </div>
                       </td>
                     </tr>
@@ -84,11 +86,46 @@ export function buildParticipantInviteEmailHtml(
               </tr>`
     : "";
 
+  const passwordRow = isExistingAccount
+    ? `
+                      <tr>
+                        <td width="145" style="padding: 6px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 13px; color: #4B5563;">
+                          Password
+                        </td>
+                        <td style="padding: 6px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 13px; font-weight: 600; color: #101827;">
+                          Use your existing portal password
+                        </td>
+                      </tr>`
+    : `
+                      <tr>
+                        <td width="145" style="padding: 6px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 13px; color: #4B5563;">
+                          Temporary Password
+                        </td>
+                        <td style="padding: 6px 0;">
+                          <span style="display: inline-block; background-color: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 6px; padding: 3px 10px; font-family: 'Courier New', Consolas, monospace; font-size: 14px; font-weight: 700; color: #101827;">
+                            ${password}
+                          </span>
+                        </td>
+                      </tr>`;
+
+  const stepTwoRow = isExistingAccount
+    ? ""
+    : `
+                  <tr>
+                    <td valign="top" width="28" style="padding: 8px 0 4px 0;">
+                      <span style="display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 999px; background-color: #101827; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 12px; font-weight: 700;">2</span>
+                    </td>
+                    <td style="padding: 8px 0 4px 8px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; line-height: 21px; color: #374151;">
+                      Set your own personal password when prompted after signing in.
+                    </td>
+                  </tr>`;
+
+  const stepThreeNumber = isExistingAccount ? 2 : 3;
   const stepThreeRow = inviteCode
     ? `
                     <tr>
                       <td valign="top" width="28" style="padding: 8px 0 0 0;">
-                        <span style="display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 999px; background-color: #B91C31; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 12px; font-weight: 700;">3</span>
+                        <span style="display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 999px; background-color: #B91C31; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 12px; font-weight: 700;">${stepThreeNumber}</span>
                       </td>
                       <td style="padding: 8px 0 0 8px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; line-height: 21px; color: #374151;">
                         Enter your Invite Ticket <strong style="color: #B91C31; font-family: 'Courier New', Consolas, monospace;">${inviteCode}</strong> on the <strong>Join Event</strong> page.
@@ -155,16 +192,7 @@ export function buildParticipantInviteEmailHtml(
                           ${toEmail}
                         </td>
                       </tr>
-                      <tr>
-                        <td width="145" style="padding: 6px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 13px; color: #4B5563;">
-                          Temporary Password
-                        </td>
-                        <td style="padding: 6px 0;">
-                          <span style="display: inline-block; background-color: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 6px; padding: 3px 10px; font-family: 'Courier New', Consolas, monospace; font-size: 14px; font-weight: 700; color: #101827;">
-                            ${password}
-                          </span>
-                        </td>
-                      </tr>
+                      ${passwordRow}
                     </table>
                   </td>
                 </tr>
@@ -200,17 +228,10 @@ export function buildParticipantInviteEmailHtml(
                       <span style="display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 999px; background-color: #101827; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 12px; font-weight: 700;">1</span>
                     </td>
                     <td style="padding: 4px 0 4px 8px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; line-height: 21px; color: #374151;">
-                      Click <strong>Sign In &amp; Join Event</strong> above and log in using your email and temporary password.
+                      Click <strong>Sign In &amp; Join Event</strong> above and log in using your email${isExistingAccount ? " and password" : " and temporary password"}.
                     </td>
                   </tr>
-                  <tr>
-                    <td valign="top" width="28" style="padding: 8px 0 4px 0;">
-                      <span style="display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 999px; background-color: #101827; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 12px; font-weight: 700;">2</span>
-                    </td>
-                    <td style="padding: 8px 0 4px 8px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; line-height: 21px; color: #374151;">
-                      Set your own personal password when prompted after signing in.
-                    </td>
-                  </tr>
+                  ${stepTwoRow}
                   ${stepThreeRow}
                 </table>
               </div>

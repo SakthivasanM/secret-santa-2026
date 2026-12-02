@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Trophy } from "lucide-react";
-import { getActiveEvent, requireAdminUser } from "@/lib/auth";
+import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { ChallengesManager } from "@/components/admin/ChallengesManager";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
 
 async function AdminChallengesContent() {
   await requireAdminUser();
-  const activeEvent = await getActiveEvent();
+  const { selectedEvent: activeEvent, events } = await getAdminSelectedEvent();
 
   if (!activeEvent) {
     return (
@@ -63,9 +64,19 @@ async function AdminChallengesContent() {
           Daily Challenge Management
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
-          Manage daily missions and review participant submissions.
+          Manage daily missions and review participant submissions for{" "}
+          <span className="font-semibold text-[#101827]">
+            {activeEvent.name}
+          </span>
+          .
         </p>
       </div>
+
+      <AdminEventSwitcher
+        events={events}
+        selectedEventId={activeEvent.id}
+        label="Managing Challenges For"
+      />
 
       {queryError ? (
         <QueryErrorAlert
@@ -75,6 +86,7 @@ async function AdminChallengesContent() {
       ) : null}
 
       <ChallengesManager
+        key={activeEvent.id}
         eventId={activeEvent.id}
         challenges={challenges ?? []}
         submissions={submissions}

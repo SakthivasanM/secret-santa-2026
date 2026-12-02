@@ -7,6 +7,12 @@ export const createInvitationSchema = z.object({
     .int()
     .min(1, "Generate at least 1 code.")
     .max(30, "Maximum 30 codes per batch."),
+  maxUses: z.coerce
+    .number()
+    .int()
+    .min(1, "Max uses must be at least 1.")
+    .max(500, "Maximum 500 uses per code.")
+    .default(1),
   expiresAt: z.string().min(1, "Expiration date & time (IST) is required."),
 });
 

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getActiveEvent, getParticipantRecord } from "@/lib/auth";
+import { getParticipantEventContext } from "@/lib/auth";
 import { getAppUrl, getSupabaseConfigIssue, isSupabaseConfigured } from "@/lib/env";
 import {
   forgotPasswordSchema,
@@ -305,13 +305,10 @@ export async function changePasswordAction(
     };
   }
 
-  const activeEvent = await getActiveEvent();
-  const participant = activeEvent
-    ? await getParticipantRecord(activeEvent.id, user.id)
-    : null;
+  const eventContext = await getParticipantEventContext(user.id);
 
   revalidatePath("/", "layout");
-  redirect(participant ? "/dashboard" : "/join-event");
+  redirect(eventContext.memberships.length > 0 ? "/dashboard" : "/join-event");
 }
 
 export async function logoutAction() {

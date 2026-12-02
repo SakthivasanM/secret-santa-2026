@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { requireAdminUser } from "@/lib/auth";
+import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { CreateEventForm } from "@/components/admin/CreateEventForm";
 import { EventStatusControls } from "@/components/admin/EventStatusControls";
+import { SelectEventButton } from "@/components/admin/AdminEventSwitcher";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +26,10 @@ export const metadata: Metadata = {
 
 async function AdminEventsContent() {
   await requireAdminUser();
-  const supabase = await createClient();
+  const [{ selectedEvent }, supabase] = await Promise.all([
+    getAdminSelectedEvent(),
+    createClient(),
+  ]);
   const { data: events, error } = await supabase
     .from("events")
     .select("*")
@@ -112,7 +116,14 @@ async function AdminEventsContent() {
                         </span>
                       </div>
                     </div>
-                    <div className="pt-1 flex justify-end">
+                    <div className="pt-1 flex flex-wrap justify-end gap-2">
+                      {ev.event_status !== "cancelled" ? (
+                        <SelectEventButton
+                          eventId={ev.id}
+                          eventName={ev.name}
+                          isSelected={selectedEvent?.id === ev.id}
+                        />
+                      ) : null}
                       <EventStatusControls
                         eventId={ev.id}
                         registrationOpen={ev.registration_open}

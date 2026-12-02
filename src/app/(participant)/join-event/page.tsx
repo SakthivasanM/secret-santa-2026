@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import {
-  getActiveEvent,
-  getParticipantRecord,
+  getParticipantEventContext,
   requireAuthenticatedUser,
 } from "@/lib/auth";
 import { JoinEventForm } from "@/components/participant/JoinEventForm";
@@ -14,10 +13,8 @@ export const metadata: Metadata = {
 
 async function JoinEventContent() {
   const auth = await requireAuthenticatedUser();
-  const activeEvent = await getActiveEvent();
-  const participant = activeEvent
-    ? await getParticipantRecord(activeEvent.id, auth.userId)
-    : null;
+  const { activeEvent, participant, memberships, openEvents } =
+    await getParticipantEventContext(auth.userId);
 
   return (
     <div className="space-y-6">
@@ -32,7 +29,12 @@ async function JoinEventContent() {
           Redeem your team invitation code and wait for admin approval.
         </p>
       </div>
-      <JoinEventForm activeEvent={activeEvent} participant={participant} />
+      <JoinEventForm
+        activeEvent={activeEvent}
+        participant={participant}
+        memberships={memberships}
+        openEvents={openEvents}
+      />
     </div>
   );
 }
