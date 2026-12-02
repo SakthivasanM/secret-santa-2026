@@ -121,7 +121,7 @@ export async function registerAction(
   const supabase = await createClient();
   const appUrl = getAppUrl();
 
-  const { error } = await supabase.auth.signUp({
+  const { error, data } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
@@ -139,6 +139,12 @@ export async function registerAction(
       ok: false,
       error: error.message || "Unable to create account.",
     };
+  }
+
+  // When email confirmation is disabled in Supabase, signUp() creates an active session immediately.
+  if (data.session) {
+    revalidatePath("/", "layout");
+    redirect("/join-event");
   }
 
   return {

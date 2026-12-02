@@ -261,7 +261,7 @@ export default function LandingPage() {
                     <p className="font-semibold text-[#D6A84B]">
                       How to Participate:
                     </p>
-                    <p>1. Register &amp; verify your email address.</p>
+                    <p>1. Register your participant account.</p>
                     <p>2. Enter your team&apos;s Secret Santa invite code.</p>
                     <p>3. Wait for admin approval &amp; list lock.</p>
                     <p>4. Unwrap your Secret Receiver &amp; begin Day 1!</p>

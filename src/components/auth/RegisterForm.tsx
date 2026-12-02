@@ -53,7 +53,7 @@ export function RegisterForm({
       <LoadingModal
         open={isPending}
         title="Creating Your Account..."
-        description="Setting up your participant profile and sending your verification email."
+        description="Setting up your participant profile and preparing your portal."
       />
       {!supabaseConfigured && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 flex gap-2.5">
