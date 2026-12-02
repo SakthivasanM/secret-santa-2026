@@ -3,14 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   Gift,
-  Trophy,
-  MessageSquareHeart,
-  PackageCheck,
   Sparkles,
   Clock,
   KeyRound,
   ArrowRight,
-  CheckCircle2,
   XCircle,
   ShieldAlert,
   BellRing,
@@ -21,24 +17,21 @@ import {
   requireAuthenticatedUser,
 } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { CountdownTimer } from "@/components/christmas/CountdownTimer";
+import { ParticipantDashboardInteractive } from "@/components/participant/ParticipantDashboardInteractive";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
-import {
-  formatINR,
-  formatISTDateTime,
-  getAvatarUrl,
-  getInitials,
-} from "@/lib/utils";
+import { formatINR, formatISTDateTime } from "@/lib/utils";
 import {
   isEventRevealed,
+  type Challenge,
+  type ChallengeSubmission,
   type Gift as GiftRecord,
   type MyAssignmentProfile,
+  type ReceivedSantaMessage,
 } from "@/lib/types/database";
 
 export const metadata: Metadata = {
@@ -171,13 +164,16 @@ async function ParticipantDashboardContent({
     { data: challenges },
     { data: gift },
     { data: totalPointsData },
+    { data: receivedMessagesData },
   ] = await Promise.all([
     supabase.rpc("get_my_assignment", { p_event_id: activeEvent.id }),
     supabase
       .from("challenges")
-      .select("id")
+      .select("*")
       .eq("event_id", activeEvent.id)
-      .eq("is_active", true),
+      .eq("is_active", true)
+      .order("day_number", { ascending: true })
+      .returns<Challenge[]>(),
     supabase
       .from("gifts")
       .select("*")
@@ -185,30 +181,30 @@ async function ParticipantDashboardContent({
       .eq("santa_id", auth.userId)
       .maybeSingle<GiftRecord>(),
     supabase.rpc("get_my_participant_points", { p_event_id: activeEvent.id }),
+    supabase.rpc("get_received_santa_messages", { p_event_id: activeEvent.id }),
   ]);
 
-  const challengeIds = (challenges ?? []).map((c: { id: string }) => c.id);
+  const challengeList = challenges ?? [];
+  const challengeIds = challengeList.map((c) => c.id);
   const { data: submissions } =
     challengeIds.length > 0
       ? await supabase
           .from("challenge_submissions")
-          .select("id, status")
+          .select("*")
           .in("challenge_id", challengeIds)
           .eq("user_id", auth.userId)
-      : { data: [] as Array<{ id: string; status: string }> };
+          .returns<ChallengeSubmission[]>()
+      : { data: [] as ChallengeSubmission[] };
 
   const recipientProfile = (
     Array.isArray(assignmentRows) ? assignmentRows[0] : null
   ) as MyAssignmentProfile | null;
 
+  const receivedMessages = (
+    Array.isArray(receivedMessagesData) ? receivedMessagesData : []
+  ) as ReceivedSantaMessage[];
+
   const totalPoints = typeof totalPointsData === "number" ? totalPointsData : 0;
-  const totalChallenges = challenges?.length ?? 5;
-  const completedCount =
-    submissions?.filter((s) => s.status === "approved").length ?? 0;
-  const challengePct =
-    totalChallenges > 0
-      ? Math.round((completedCount / totalChallenges) * 100)
-      : 0;
 
   const revealAlertBanner = revealed ? (
     <div
@@ -317,190 +313,16 @@ async function ParticipantDashboardContent({
         </div>
       </div>
 
-      {/* KPI Row */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="overflow-hidden hover:-translate-y-0.5">
-          <div className="h-1 w-full bg-gradient-to-r from-[#D6A84B] to-[#B91C31]" />
-          <CardContent className="p-5 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#4B5563]">
-                Total Points
-              </p>
-              <p className="mt-1.5 text-3xl font-bold tabular-nums text-[#B91C31]">
-                {totalPoints}
-              </p>
-            </div>
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#D6A84B]/20 text-[#926B1B]">
-              <Trophy className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="overflow-hidden hover:-translate-y-0.5">
-          <div className="h-1 w-full bg-gradient-to-r from-emerald-600 to-emerald-400" />
-          <CardContent className="p-5 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#4B5563]">
-                Challenges Approved
-              </p>
-              <p className="mt-1.5 text-3xl font-bold tabular-nums text-[#101827]">
-                {completedCount}/{totalChallenges}
-              </p>
-            </div>
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="overflow-hidden hover:-translate-y-0.5">
-          <div className="h-1 w-full bg-gradient-to-r from-[#B91C31] to-rose-400" />
-          <CardContent className="p-5 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#4B5563]">
-                Gift Status
-              </p>
-              <p className="mt-1.5 text-xl font-bold capitalize text-[#101827]">
-                {gift?.gift_status ?? "Planning"}
-              </p>
-            </div>
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#B91C31]/10 text-[#B91C31]">
-              <PackageCheck className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="overflow-hidden hover:-translate-y-0.5">
-          <div className="h-1 w-full bg-gradient-to-r from-[#101827] to-[#D6A84B]" />
-          <CardContent className="p-5 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#4B5563]">
-                Reveal Status
-              </p>
-              <p className="mt-1.5 text-xl font-bold text-[#101827]">
-                {revealed ? "Revealed!" : "Locked"}
-              </p>
-              {revealed ? (
-                <Link
-                  href="/reveal"
-                  className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#B91C31] hover:underline"
-                >
-                  Open Reveal
-                  <ArrowRight className="h-3 w-3" />
-                </Link>
-              ) : null}
-            </div>
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#101827]/[0.06] text-[#101827]">
-              <Sparkles className="h-5 w-5 text-[#D6A84B]" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Main Split: Secret Receiver + Progress */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-6 border-[#D6A84B]/45 overflow-hidden">
-          <div className="h-1.5 w-full bg-gradient-to-r from-[#B91C31] via-[#D6A84B] to-[#101827]" />
-          <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle className="flex items-center gap-2">
-                <Gift className="h-5 w-5 text-[#B91C31]" />
-                Your Secret Receiver
-              </CardTitle>
-              <Badge variant="gold">Private Match</Badge>
-            </div>
-            <CardDescription>
-              Only you can see this assignment. Keep it a complete secret!
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {recipientProfile ? (
-              <div className="space-y-4">
-                <div className="flex items-center gap-4 rounded-2xl border border-[#101827]/5 bg-[#F3F4F6] p-4">
-                  <Avatar className="h-14 w-14">
-                    <AvatarImage
-                      src={getAvatarUrl(
-                        recipientProfile.avatar_url,
-                        recipientProfile.display_name
-                      )}
-                      alt={recipientProfile.display_name}
-                    />
-                    <AvatarFallback className="text-base">
-                      {getInitials(recipientProfile.display_name)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <p className="truncate text-lg font-bold text-[#101827]">
-                      {recipientProfile.display_name}
-                    </p>
-                    <p className="truncate text-xs text-[#4B5563]">
-                      {recipientProfile.department || "Engineering Team"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2.5">
-                  <Button asChild>
-                    <Link href="/my-secret-santa">
-                      Open Recipient Details
-                      <ArrowRight className="h-4 w-4" />
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline">
-                    <Link href="/messages">
-                      <MessageSquareHeart className="h-4 w-4 text-[#B91C31]" />
-                      Send Anonymous Clue
-                    </Link>
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="rounded-2xl bg-[#F3F4F6] p-5 text-sm text-[#4B5563] leading-relaxed">
-                Secret Santa pairings have not been drawn by the admin yet. Make
-                sure your wishlist is ready on your profile!
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-6 overflow-hidden">
-          <div className="h-1.5 w-full bg-gradient-to-r from-[#101827] to-[#D6A84B]" />
-          <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle>5-Day Challenge Progress</CardTitle>
-              <Badge variant="outline" className="tabular-nums">
-                {challengePct}% Complete
-              </Badge>
-            </div>
-            <CardDescription>
-              Complete all daily challenges to earn points and unlock reveal
-              day celebrations.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-sm font-semibold">
-                <span>
-                  {completedCount} of {totalChallenges} Approved
-                </span>
-                <span className="text-[#B91C31] tabular-nums">
-                  {challengePct}%
-                </span>
-              </div>
-              <Progress value={challengePct} />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <Button asChild variant="navy">
-                <Link href="/challenges">View Daily Challenges</Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href="/gifts">Update Gift Status</Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <ParticipantDashboardInteractive
+        eventId={activeEvent.id}
+        revealed={revealed}
+        totalPoints={totalPoints}
+        recipientProfile={recipientProfile}
+        initialGift={gift ?? null}
+        challenges={challengeList}
+        submissions={submissions ?? []}
+        receivedMessages={receivedMessages}
+      />
     </div>
   );
 }

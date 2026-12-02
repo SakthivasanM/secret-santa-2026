@@ -2,23 +2,16 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  Users,
-  Clock,
-  CheckCircle2,
-  XCircle,
-  Package,
-  PackageCheck,
-  ShieldAlert,
-  ArrowRight,
   CalendarDays,
   Ticket,
   Sparkles,
+  Shuffle,
 } from "lucide-react";
 import { getActiveEvent, requireAdminUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { AdminDashboardInteractive } from "@/components/admin/AdminDashboardInteractive";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
@@ -76,57 +69,6 @@ async function AdminDashboardContent() {
     stats.assignments_count > 0 || hasEventAssignments(activeEvent);
   const revealed = isEventRevealed(activeEvent);
   const registrationLocked = !activeEvent.registration_open;
-
-  const kpis = [
-    {
-      label: "Total Participants",
-      value: stats.total_participants,
-      hint: "Registered team members",
-      icon: Users,
-      tone: "text-[#101827] bg-[#101827]/[0.06]",
-      accent: "from-[#101827] to-[#334155]",
-    },
-    {
-      label: "Pending Approvals",
-      value: stats.pending_participants,
-      hint: "Awaiting organizer review",
-      icon: Clock,
-      tone: "text-amber-700 bg-amber-50",
-      accent: "from-amber-500 to-[#D6A84B]",
-    },
-    {
-      label: "Approved Elves",
-      value: stats.approved_participants,
-      hint: "Ready for Santa draw",
-      icon: CheckCircle2,
-      tone: "text-emerald-700 bg-emerald-50",
-      accent: "from-emerald-600 to-emerald-400",
-    },
-    {
-      label: "Rejected Requests",
-      value: stats.rejected_participants,
-      hint: "Declined registrations",
-      icon: XCircle,
-      tone: "text-red-700 bg-red-50",
-      accent: "from-red-600 to-rose-400",
-    },
-    {
-      label: "Gifts In Progress",
-      value: stats.gifts_planning + stats.gifts_purchased + stats.gifts_wrapped,
-      hint: `${stats.gifts_wrapped} wrapped & ready`,
-      icon: Package,
-      tone: "text-[#B91C31] bg-[#B91C31]/10",
-      accent: "from-[#B91C31] to-[#D6A84B]",
-    },
-    {
-      label: "Gifts Delivered",
-      value: stats.gifts_delivered,
-      hint: "Completed gift exchanges",
-      icon: PackageCheck,
-      tone: "text-emerald-700 bg-emerald-50",
-      accent: "from-emerald-600 to-[#D6A84B]",
-    },
-  ];
 
   return (
     <div className="space-y-7">
@@ -188,6 +130,16 @@ async function AdminDashboardContent() {
                   Review Requests ({stats.pending_participants})
                 </Link>
               </Button>
+              <Button
+                asChild
+                variant="outline"
+                className="border-white/20 bg-white/10 text-white hover:bg-white/20"
+              >
+                <Link href="/admin/allocation">
+                  <Shuffle className="h-4 w-4" />
+                  {assignmentsGenerated ? "Manage Pairings" : "Run Draw"}
+                </Link>
+              </Button>
             </div>
           </div>
 
@@ -204,133 +156,13 @@ async function AdminDashboardContent() {
         />
       ) : null}
 
-      <div className="flex items-start gap-3.5 rounded-2xl border border-[#D6A84B]/40 bg-gradient-to-r from-[#D6A84B]/12 via-white to-white p-4 text-sm text-[#101827] shadow-xs">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#B91C31]/10 text-[#B91C31]">
-          <ShieldAlert className="h-5 w-5" />
-        </div>
-        <div>
-          <p className="font-bold text-[#101827]">
-            Zero-Knowledge Admin Blindness Enforced
-          </p>
-          <p className="text-xs text-[#4B5563] mt-0.5 leading-relaxed">
-            Secret Santa assignments are protected by PostgreSQL Row Level
-            Security. Neither this Admin Console nor database queries expose who
-            is matched with whom before the reveal.
-          </p>
-        </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {kpis.map((item) => {
-          const Icon = item.icon;
-          return (
-            <Card key={item.label} className="overflow-hidden hover:-translate-y-0.5">
-              <div className={`h-1 w-full bg-gradient-to-r ${item.accent}`} />
-              <CardContent className="p-5 flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#4B5563]">
-                    {item.label}
-                  </p>
-                  <p className="mt-1.5 text-3xl font-bold tabular-nums text-[#101827]">
-                    {item.value}
-                  </p>
-                  <p className="mt-1 text-xs text-gray-500">{item.hint}</p>
-                </div>
-                <div
-                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${item.tone}`}
-                >
-                  <Icon className="h-6 w-6" />
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Game Workflow Checklist</CardTitle>
-            <CardDescription>
-              Follow these four milestones from team onboarding to Christmas
-              reveal.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            <div className="flex items-center justify-between rounded-xl bg-[#F3F4F6] px-4 py-3">
-              <span className="font-medium">1. Approve Team Participants</span>
-              <Badge variant={stats.approved_participants >= 2 ? "success" : "warning"}>
-                {stats.approved_participants} Approved
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between rounded-xl bg-[#F3F4F6] px-4 py-3">
-              <span className="font-medium">2. Close Registration</span>
-              <Badge variant={registrationLocked ? "success" : "outline"}>
-                {registrationLocked ? "Closed" : "Open"}
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between rounded-xl bg-[#F3F4F6] px-4 py-3">
-              <span className="font-medium">3. Atomic Secret Santa Draw</span>
-              <Badge variant={assignmentsGenerated ? "success" : "warning"}>
-                {assignmentsGenerated ? "Generated" : "Pending"}
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between rounded-xl bg-[#F3F4F6] px-4 py-3">
-              <span className="font-medium">4. Automatic &amp; Backup IST Reveal</span>
-              <Badge variant={revealed ? "success" : "gold"}>
-                {revealed ? "Revealed" : "Scheduled"}
-              </Badge>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Quick Management Actions</CardTitle>
-            <CardDescription>
-              Jump directly to key organizer workflows.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-2.5">
-            {[
-              {
-                href: "/admin/allocation",
-                label: "Lock & Generate Assignments",
-                meta: assignmentsGenerated ? "Completed" : "Draw step",
-              },
-              {
-                href: "/admin/challenges",
-                label: "Manage 5-Day Challenges",
-                meta: `${stats.total_submissions} submissions`,
-              },
-              {
-                href: "/admin/gifts",
-                label: "Monitor Gift Readiness",
-                meta: `${stats.gifts_wrapped + stats.gifts_delivered} wrapped/delivered`,
-              },
-              {
-                href: "/admin/settings",
-                label: "Configure Reveal Date & Time (IST)",
-                meta: "Cron + backup trigger",
-              },
-            ].map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="group flex items-center justify-between rounded-xl border border-[#101827]/10 px-4 py-3 text-sm font-semibold text-[#101827] hover:border-[#B91C31]/40 hover:bg-[#F3F4F6] transition-all"
-              >
-                <span className="flex items-center gap-2.5">
-                  <span>{link.label}</span>
-                  <span className="text-xs font-normal text-gray-500">
-                    ({link.meta})
-                  </span>
-                </span>
-                <ArrowRight className="h-4 w-4 text-[#B91C31] transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
+      <AdminDashboardInteractive
+        eventId={activeEvent.id}
+        stats={stats}
+        assignmentsGenerated={assignmentsGenerated}
+        revealed={revealed}
+        initialRegistrationLocked={registrationLocked}
+      />
     </div>
   );
 }
