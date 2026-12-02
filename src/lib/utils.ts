@@ -115,3 +115,23 @@ export function buildParticipantInviteEmailText(params: {
       : []),
   ].join("\n");
 }
+
+/**
+ * Computes a valid ISO expiration timestamp for auto-generated invite tickets.
+ * When `startAt` is still in the future, clamps expiry just before event start;
+ * otherwise defaults to 7 days from `nowMs`.
+ */
+export function computeInviteCodeExpiry(
+  startAt: string | null | undefined,
+  nowMs: number = Date.now()
+): string {
+  const sevenDaysMs = nowMs + 7 * 24 * 60 * 60 * 1000;
+  const startMs = startAt ? new Date(startAt).getTime() : Number.NaN;
+
+  if (!Number.isNaN(startMs) && startMs > nowMs + 10_000) {
+    const bufferMs = startMs > nowMs + 120_000 ? 60_000 : 5_000;
+    return new Date(Math.min(sevenDaysMs, startMs - bufferMs)).toISOString();
+  }
+
+  return new Date(sevenDaysMs).toISOString();
+}

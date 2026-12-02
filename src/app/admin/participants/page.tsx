@@ -93,7 +93,10 @@ async function AdminParticipantsContent() {
       <CreateParticipantsCard
         eventId={activeEvent.id}
         eventName={activeEvent.name}
-        registrationOpen={activeEvent.registration_open}
+        registrationOpen={
+          activeEvent.registration_open &&
+          activeEvent.event_status === "registration"
+        }
         isLocked={hasEventAssignments(activeEvent)}
       />
 

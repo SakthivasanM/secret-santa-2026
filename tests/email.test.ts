@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Transporter } from "nodemailer";
-import { getSmtpConfig, sendParticipantWelcomeEmail } from "@/lib/email";
+import {
+  buildParticipantInviteEmailHtml,
+  getSmtpConfig,
+  sendParticipantWelcomeEmail,
+} from "@/lib/email";
+import { computeInviteCodeExpiry } from "@/lib/utils";
 
 describe("Gmail / SMTP Email Configuration & Delivery", () => {
   const envKeys = [
@@ -121,6 +126,8 @@ describe("Gmail / SMTP Email Configuration & Delivery", () => {
       })
     );
     expect(sendMail.mock.calls[0]?.[0]?.text).toContain("SANTA26-ABCD-1234");
+    expect(sendMail.mock.calls[0]?.[0]?.html).toContain("SANTA26-ABCD-1234");
+    expect(sendMail.mock.calls[0]?.[0]?.html).toContain("Sign In &amp; Join Event");
     expect(close).not.toHaveBeenCalled();
   });
 
@@ -152,5 +159,61 @@ describe("Gmail / SMTP Email Configuration & Delivery", () => {
     );
 
     expect(sent).toBe(false);
+  });
+
+  it("clamps invite expiry before future event start and falls back to 7 days when start has passed", () => {
+    const nowMs = Date.parse("2026-12-02T10:00:00.000Z");
+
+    // Future start within 7 days -> 60s before start_at
+    expect(computeInviteCodeExpiry("2026-12-03T10:00:00.000Z", nowMs)).toBe(
+      "2026-12-03T09:59:00.000Z"
+    );
+
+    // Near-future start (30s away) -> 5s before start_at
+    expect(computeInviteCodeExpiry("2026-12-02T10:00:30.000Z", nowMs)).toBe(
+      "2026-12-02T10:00:25.000Z"
+    );
+
+    // Future start > 7 days away -> capped at 7 days
+    expect(computeInviteCodeExpiry("2026-12-21T09:00:00.000Z", nowMs)).toBe(
+      "2026-12-09T10:00:00.000Z"
+    );
+
+    // Past start_at -> 7 days from now
+    expect(computeInviteCodeExpiry("2026-12-01T09:00:00.000Z", nowMs)).toBe(
+      "2026-12-09T10:00:00.000Z"
+    );
+  });
+
+  it("renders interactive HTML invite email with invite ticket and escapes unsafe HTML", () => {
+    const html = buildParticipantInviteEmailHtml({
+      toEmail: "alice@example.com",
+      fullName: "Alice <Santa>",
+      defaultPassword: "Welcome@<123>",
+      inviteCode: "SS26-1234567890AB",
+      loginUrl: "https://secret-santa-2026-gray-theta.vercel.app/login",
+      eventName: "Dev Team Secret Santa & 2026",
+    });
+
+    expect(html).toContain("Alice &lt;Santa&gt;");
+    expect(html).toContain("Welcome@&lt;123&gt;");
+    expect(html).toContain("SS26-1234567890AB");
+    expect(html).toContain("Your Unique Invite Ticket");
+    expect(html).toContain(
+      'href="https://secret-santa-2026-gray-theta.vercel.app/login"'
+    );
+
+    const sanitizedHrefHtml = buildParticipantInviteEmailHtml({
+      toEmail: "alice@example.com",
+      fullName: "Alice",
+      defaultPassword: "Welcome@12345",
+      inviteCode: null,
+      loginUrl: "javascript:alert(1)",
+      eventName: "Secret Santa 2026",
+    });
+
+    expect(sanitizedHrefHtml).toContain('href="#"');
+    expect(sanitizedHrefHtml).not.toContain("javascript:");
+    expect(sanitizedHrefHtml).not.toContain("Your Unique Invite Ticket");
   });
 });

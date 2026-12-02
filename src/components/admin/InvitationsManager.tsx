@@ -22,15 +22,19 @@ import type { InvitationCodeSummary } from "@/lib/types/database";
 const initialState: InviteCreateResult = { ok: false };
 
 function toDefaultExpiryIST(startAtIso: string | null): string {
+  const nowMs = Date.now();
   if (startAtIso) {
     const startMs = new Date(startAtIso).getTime();
     if (!Number.isNaN(startMs)) {
       const oneHourBefore = startMs - 60 * 60 * 1000;
-      const istMs = oneHourBefore + 5.5 * 60 * 60 * 1000;
-      return new Date(istMs).toISOString().slice(0, 16);
+      if (oneHourBefore > nowMs + 60_000) {
+        const istMs = oneHourBefore + 5.5 * 60 * 60 * 1000;
+        return new Date(istMs).toISOString().slice(0, 16);
+      }
     }
   }
-  return "2026-12-21T08:00";
+  const sevenDaysIstMs = nowMs + 7 * 24 * 60 * 60 * 1000 + 5.5 * 60 * 60 * 1000;
+  return new Date(sevenDaysIstMs).toISOString().slice(0, 16);
 }
 
 export function InvitationsManager({

@@ -80,6 +80,7 @@ export function CreateParticipantsCard({
   );
   const [loginUrl, setLoginUrl] = useState<string>("");
   const [warning, setWarning] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const parsedBulk = useMemo(() => parseBulkEmails(bulkInput), [bulkInput]);
@@ -118,6 +119,7 @@ export function CreateParticipantsCard({
     }
 
     startTransition(async () => {
+      setErrorMessage(null);
       const res = await adminCreateParticipantsAction({
         eventId,
         defaultPassword,
@@ -142,7 +144,9 @@ export function CreateParticipantsCard({
           setNameManuallyEdited(false);
         }
       } else {
-        toast.error(res.error || "Could not create participants.");
+        const msg = res.error || "Could not create participants.";
+        setErrorMessage(msg);
+        toast.error(msg);
       }
     });
   }
@@ -374,8 +378,9 @@ export function CreateParticipantsCard({
               <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
-                  Event registration is currently closed, so invite ticket
-                  auto-generation may be skipped until registration is opened.
+                  Event registration is currently closed, so invite tickets
+                  cannot be generated. Open registration in Event Management (or
+                  uncheck invite ticket generation) before creating accounts.
                 </span>
               </div>
             ) : null}
@@ -394,6 +399,13 @@ export function CreateParticipantsCard({
               )}
             </Button>
           </form>
+
+          {errorMessage ? (
+            <div className="flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-900">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{errorMessage}</span>
+            </div>
+          ) : null}
 
           {warning ? (
             <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">

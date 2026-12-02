@@ -15,7 +15,10 @@ import {
   getSmtpConfig,
   sendParticipantWelcomeEmail,
 } from "@/lib/email";
-import { deriveFirstNameFromEmail } from "@/lib/utils";
+import {
+  computeInviteCodeExpiry,
+  deriveFirstNameFromEmail,
+} from "@/lib/utils";
 import {
   createEventSchema,
   updateRevealSettingsSchema,
@@ -741,32 +744,58 @@ export async function adminCreateParticipantsAction(input: {
   }
 
   let inviteCodes: string[] = [];
-  let warning: string | undefined;
+  const warning: string | undefined = undefined;
 
   if (parsed.data.generateInviteTickets) {
-    const nowMs = Date.now();
-    const sevenDaysMs = nowMs + 7 * 24 * 60 * 60 * 1000;
-    const startMs = eventRow.start_at ? new Date(eventRow.start_at).getTime() : NaN;
-    const expiresMs =
-      !Number.isNaN(startMs) && startMs > nowMs + 120_000
-        ? Math.min(sevenDaysMs, startMs - 60_000)
-        : sevenDaysMs;
+    if (!eventRow.registration_open || eventRow.event_status !== "registration") {
+      return {
+        ok: false,
+        error:
+          "Event registration is closed, so invite tickets cannot be generated. Open registration in Event Management (or uncheck 'Generate unique Invite Ticket') and try again.",
+      };
+    }
 
+    const expiresAtIso = computeInviteCodeExpiry(eventRow.start_at);
     const { data: codeRows, error: codeErr } = await supabase.rpc(
       "generate_invitation_codes",
       {
         p_event_id: parsed.data.eventId,
         p_count: parsed.data.entries.length,
-        p_expires_at: new Date(expiresMs).toISOString(),
+        p_expires_at: expiresAtIso,
       }
     );
 
     if (codeErr) {
-      warning = `Accounts created, but invite tickets could not be auto-generated (${codeErr.message}).`;
-    } else if (Array.isArray(codeRows)) {
-      inviteCodes = codeRows.map(
-        (row: { invitation_code: string }) => row.invitation_code
-      );
+      const msg = codeErr.message || "Unknown RPC error";
+      const isPastStartErr =
+        msg.toLowerCase().includes("invalid invitation expiry date") &&
+        Boolean(eventRow.start_at) &&
+        new Date(eventRow.start_at as string).getTime() <= Date.now();
+
+      return {
+        ok: false,
+        error: isPastStartErr
+          ? "Invite tickets could not be generated because the event Start Date & Time has already passed. Update Start Date & Time to a future date in Event Management (or run migration 0011_allow_invite_codes_after_start_when_open.sql in Supabase) and try again."
+          : `Invite tickets could not be generated (${msg}). No accounts were created and no emails were sent.`,
+      };
+    }
+
+    inviteCodes = Array.isArray(codeRows)
+      ? codeRows
+          .map((row: { invitation_code?: string | null }) =>
+            typeof row?.invitation_code === "string"
+              ? row.invitation_code.trim()
+              : ""
+          )
+          .filter((code) => code.length > 0)
+      : [];
+
+    if (inviteCodes.length < parsed.data.entries.length) {
+      return {
+        ok: false,
+        error:
+          "Invite tickets could not be generated for every participant. No accounts were created and no emails were sent.",
+      };
     }
   }
 
