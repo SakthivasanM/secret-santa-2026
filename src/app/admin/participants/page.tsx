@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Users } from "lucide-react";
 import { getActiveEvent, requireAdminUser } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { getSupabaseSecretKey } from "@/lib/env";
+import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { ParticipantsManager } from "@/components/admin/ParticipantsManager";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
@@ -37,7 +38,31 @@ async function AdminParticipantsContent() {
     p_event_id: activeEvent.id,
   });
 
-  const participants = (Array.isArray(data) ? data : []) as AdminParticipantRow[];
+  const rawParticipants = (Array.isArray(data) ? data : []) as AdminParticipantRow[];
+  let participants = rawParticipants;
+
+  if (
+    rawParticipants.length > 0 &&
+    rawParticipants.some((p) => !p.email) &&
+    getSupabaseSecretKey()
+  ) {
+    try {
+      const adminClient = createServiceRoleClient();
+      const { data: usersData } = await adminClient.auth.admin.listUsers({
+        page: 1,
+        perPage: 1000,
+      });
+      const emailById = new Map(
+        (usersData?.users ?? []).map((u) => [u.id, u.email ?? null])
+      );
+      participants = rawParticipants.map((participant) => ({
+        ...participant,
+        email: participant.email ?? emailById.get(participant.user_id) ?? null,
+      }));
+    } catch {
+      // Non-fatal fallback; keep participant list usable even if admin user lookup fails.
+    }
+  }
 
   return (
     <div className="space-y-6">

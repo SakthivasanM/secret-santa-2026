@@ -63,6 +63,7 @@ export interface EventParticipant {
 
 export interface AdminParticipantRow extends EventParticipant {
   display_name: string;
+  email?: string | null;
   avatar_url: string | null;
   department: string | null;
   total_points: number;

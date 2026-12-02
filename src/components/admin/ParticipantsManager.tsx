@@ -47,6 +47,7 @@ export function ParticipantsManager({
       if (!q) return true;
       return (
         p.display_name.toLowerCase().includes(q) ||
+        (p.email ?? "").toLowerCase().includes(q) ||
         (p.department ?? "").toLowerCase().includes(q)
       );
     });
@@ -86,7 +87,7 @@ export function ParticipantsManager({
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name or team..."
+            placeholder="Search by name, email, or team..."
             className="pl-10"
           />
         </div>
@@ -151,6 +152,7 @@ export function ParticipantsManager({
                       </Badge>
                     </div>
                     <p className="text-xs text-[#4B5563] truncate">
+                      {item.email ? `${item.email} • ` : ""}
                       {item.department || "Engineering"} • Points: {item.total_points}
                     </p>
                   </div>
@@ -210,6 +212,14 @@ export function ParticipantsManager({
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-3 text-sm">
+                <div className="rounded-xl bg-[#F3F4F6] p-3">
+                  <span className="text-xs font-semibold text-gray-500 block">
+                    Email
+                  </span>
+                  <span className="font-medium text-[#101827] break-all">
+                    {selected.email || "Not available"}
+                  </span>
+                </div>
                 <div className="rounded-xl bg-[#F3F4F6] p-3">
                   <span className="text-xs font-semibold text-gray-500 block">
                     Department / Team
