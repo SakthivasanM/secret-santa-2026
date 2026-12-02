@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { getActiveEvent, requireAuthenticatedUser } from "@/lib/auth";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
@@ -9,6 +10,9 @@ async function ParticipantLayoutInner({
   children: React.ReactNode;
 }) {
   const auth = await requireAuthenticatedUser();
+  if (auth.mustChangePassword) {
+    redirect("/change-password");
+  }
   const activeEvent = await getActiveEvent();
 
   return (

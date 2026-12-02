@@ -73,3 +73,45 @@ export function formatEventStatus(status: string | null | undefined): string {
   if (!status) return "REGISTRATION OPEN";
   return status.replace(/_/g, " ").toUpperCase();
 }
+
+export function deriveFirstNameFromEmail(email: string): string {
+  const localPart = email.trim().toLowerCase().split("@")[0] ?? "";
+  const firstSegment =
+    localPart.split(/[._-]+/).find((segment) => segment.length > 0) ?? "";
+  const cleaned = firstSegment.replace(/[^a-z0-9]/gi, "");
+  if (cleaned.length >= 2) {
+    return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  }
+  const fallback = localPart.replace(/[^a-z0-9]/gi, "");
+  if (fallback.length >= 2) {
+    return fallback.charAt(0).toUpperCase() + fallback.slice(1);
+  }
+  return "Participant";
+}
+
+export function buildParticipantInviteEmailText(params: {
+  fullName: string;
+  email: string;
+  password: string;
+  inviteCode: string | null;
+  loginUrl: string;
+  eventName: string;
+}): string {
+  return [
+    `Hi ${params.fullName},`,
+    "",
+    `You have been invited to join ${params.eventName}!`,
+    "",
+    `Portal Login URL: ${params.loginUrl}`,
+    `Email: ${params.email}`,
+    `Temporary Password: ${params.password}`,
+    ...(params.inviteCode ? [`Invite Ticket: ${params.inviteCode}`] : []),
+    "",
+    "Steps to get started:",
+    "1. Sign in using your email and temporary password above.",
+    "2. You will be prompted to set your own new password after login.",
+    ...(params.inviteCode
+      ? ["3. Enter your Invite Ticket on the Join Event page."]
+      : []),
+  ].join("\n");
+}

@@ -5,6 +5,7 @@ import { getActiveEvent, requireAdminUser } from "@/lib/auth";
 import { getSupabaseSecretKey } from "@/lib/env";
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { ParticipantsManager } from "@/components/admin/ParticipantsManager";
+import { CreateParticipantsCard } from "@/components/admin/CreateParticipantsCard";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
@@ -88,6 +89,13 @@ async function AdminParticipantsContent() {
           message={error.message}
         />
       ) : null}
+
+      <CreateParticipantsCard
+        eventId={activeEvent.id}
+        eventName={activeEvent.name}
+        registrationOpen={activeEvent.registration_open}
+        isLocked={hasEventAssignments(activeEvent)}
+      />
 
       <ParticipantsManager
         participants={participants}

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getActiveEvent, getParticipantRecord } from "@/lib/auth";
 import { getAppUrl, getSupabaseConfigIssue, isSupabaseConfigured } from "@/lib/env";
 import {
   forgotPasswordSchema,
@@ -80,6 +81,11 @@ export async function loginAction(
         error:
           "Signed in, but no matching row was found in public.profiles for this user.",
       };
+    }
+
+    if (data.user.user_metadata?.must_change_password === true && profile.role !== "admin") {
+      revalidatePath("/", "layout");
+      redirect("/change-password");
     }
 
     if (!formData.get("next") && profile.role === "admin") {
@@ -227,6 +233,9 @@ export async function resetPasswordAction(
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({
     password: parsed.data.password,
+    data: {
+      must_change_password: false,
+    },
   });
 
   if (error) {
@@ -240,6 +249,69 @@ export async function resetPasswordAction(
     ok: true,
     message: "Your password has been updated. You can now continue to your dashboard.",
   };
+}
+
+export async function changePasswordAction(
+  _prevState: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const configIssue = getSupabaseConfigIssue();
+  if (configIssue) {
+    return { ok: false, error: configIssue };
+  }
+
+  const parsed = resetPasswordSchema.safeParse({
+    password: formData.get("password"),
+    confirmPassword: formData.get("confirmPassword"),
+  });
+
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid password.",
+    };
+  }
+
+  if (parsed.data.password === "Welcome@12345") {
+    return {
+      ok: false,
+      error: "Please choose a new personal password instead of the default password.",
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      ok: false,
+      error: "Your session has expired. Please sign in again.",
+    };
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    password: parsed.data.password,
+    data: {
+      must_change_password: false,
+    },
+  });
+
+  if (error) {
+    return {
+      ok: false,
+      error: error.message || "Failed to update password.",
+    };
+  }
+
+  const activeEvent = await getActiveEvent();
+  const participant = activeEvent
+    ? await getParticipantRecord(activeEvent.id, user.id)
+    : null;
+
+  revalidatePath("/", "layout");
+  redirect(participant ? "/dashboard" : "/join-event");
 }
 
 export async function logoutAction() {

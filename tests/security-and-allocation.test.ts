@@ -13,6 +13,8 @@ import {
 } from "@/lib/crypto";
 import { checkMemoryRateLimit } from "@/lib/rate-limit";
 import {
+  buildParticipantInviteEmailText,
+  deriveFirstNameFromEmail,
   getAvatarUrl,
   getDefaultAvatarUrl,
   sanitizeRedirectPath,
@@ -149,6 +151,30 @@ describe("Rate Limiting & Redirect Sanitization", () => {
         "Asha Nair"
       )
     ).toBe("https://api.dicebear.com/11.x/bears/svg?seed=Asha%20Nair");
+  });
+
+  it("derives participant first name from email and formats invite mail", () => {
+    expect(deriveFirstNameFromEmail("firstname.lastname@kryptosinfosys.com")).toBe(
+      "Firstname"
+    );
+    expect(deriveFirstNameFromEmail("ragulakash.v@kryptosinfosys.com")).toBe(
+      "Ragulakash"
+    );
+    expect(deriveFirstNameFromEmail("a.smith@kryptosinfosys.com")).toBe(
+      "Asmith"
+    );
+
+    const mailText = buildParticipantInviteEmailText({
+      fullName: "Firstname",
+      email: "firstname.lastname@kryptosinfosys.com",
+      password: "Welcome@12345",
+      inviteCode: "SS26-ABCD1234EFGH",
+      loginUrl: "https://example.com/login",
+      eventName: "Secret Santa 2026",
+    });
+    expect(mailText).toContain("Hi Firstname,");
+    expect(mailText).toContain("Welcome@12345");
+    expect(mailText).toContain("SS26-ABCD1234EFGH");
   });
 });
 

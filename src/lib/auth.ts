@@ -13,6 +13,7 @@ export interface SessionContext {
   configured: boolean;
   userId: string | null;
   email: string | null;
+  mustChangePassword: boolean;
   profile: Profile | null;
   profileError: string | null;
 }
@@ -24,6 +25,7 @@ export async function getSessionContext(): Promise<SessionContext> {
       configured: false,
       userId: null,
       email: null,
+      mustChangePassword: false,
       profile: null,
       profileError: null,
     };
@@ -39,6 +41,7 @@ export async function getSessionContext(): Promise<SessionContext> {
       configured: true,
       userId: null,
       email: null,
+      mustChangePassword: false,
       profile: null,
       profileError: null,
     };
@@ -54,6 +57,7 @@ export async function getSessionContext(): Promise<SessionContext> {
     configured: true,
     userId: user.id,
     email: user.email ?? null,
+    mustChangePassword: user.user_metadata?.must_change_password === true,
     profile: profile ?? null,
     profileError: profileError?.message ?? null,
   };
@@ -62,6 +66,7 @@ export async function getSessionContext(): Promise<SessionContext> {
 export async function requireAuthenticatedUser(): Promise<{
   userId: string;
   email: string;
+  mustChangePassword: boolean;
   profile: Profile;
 }> {
   const ctx = await getSessionContext();
@@ -77,6 +82,7 @@ export async function requireAuthenticatedUser(): Promise<{
   return {
     userId: ctx.userId,
     email: ctx.email ?? "",
+    mustChangePassword: ctx.mustChangePassword,
     profile: ctx.profile,
   };
 }

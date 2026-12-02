@@ -4,11 +4,16 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdminUser } from "@/lib/auth";
 import { parseTimestampInIST } from "@/lib/cron-reveal";
-import { createClient } from "@/lib/supabase/server";
+import { getAppUrl, getSupabaseSecretKey } from "@/lib/env";
+import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import {
   reshuffleAdminAssignments,
   saveAdminAssignments,
 } from "@/lib/admin-assignments";
+import {
+  buildParticipantInviteEmailText,
+  deriveFirstNameFromEmail,
+} from "@/lib/utils";
 import {
   createEventSchema,
   updateRevealSettingsSchema,
@@ -41,6 +46,44 @@ const updateAssignmentsSchema = z.object({
     )
     .min(2, "At least 2 pairings are required."),
 });
+
+const adminCreateParticipantsSchema = z.object({
+  eventId: uuidSchema,
+  defaultPassword: z
+    .string()
+    .min(8, "Default password must be at least 8 characters.")
+    .regex(/[0-9]/, "Default password must include at least one number."),
+  generateInviteTickets: z.boolean(),
+  entries: z
+    .array(
+      z.object({
+        email: z.string().trim().email("Enter a valid email address."),
+        fullName: z.string().trim().max(80).optional(),
+      })
+    )
+    .min(1, "Add at least one participant email.")
+    .max(30, "Create at most 30 participants per batch."),
+});
+
+export interface CreatedParticipantEntry {
+  email: string;
+  fullName: string;
+  password: string;
+  inviteCode: string | null;
+  mailSent: boolean;
+  ok: boolean;
+  error?: string;
+}
+
+export interface CreateParticipantsResult {
+  ok: boolean;
+  error?: string;
+  warning?: string;
+  message?: string;
+  loginUrl?: string;
+  eventName?: string;
+  results?: CreatedParticipantEntry[];
+}
 
 export interface SimpleActionResult {
   ok: boolean;
@@ -631,5 +674,232 @@ export async function triggerManualRevealAction(
     message: res.already_revealed
       ? "Event was already revealed."
       : "Secret Santa reveal is now LIVE for all participants!",
+  };
+}
+
+async function trySendParticipantWelcomeEmail(params: {
+  toEmail: string;
+  fullName: string;
+  defaultPassword: string;
+  inviteCode: string | null;
+  loginUrl: string;
+  eventName: string;
+}): Promise<boolean> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const fromEmail = process.env.EMAIL_FROM;
+  if (!apiKey || !fromEmail) {
+    return false;
+  }
+
+  const text = buildParticipantInviteEmailText({
+    fullName: params.fullName,
+    email: params.toEmail,
+    password: params.defaultPassword,
+    inviteCode: params.inviteCode,
+    loginUrl: params.loginUrl,
+    eventName: params.eventName,
+  });
+
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [params.toEmail],
+        subject: `${params.eventName} — Your Login Details & Invite Ticket`,
+        text,
+      }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function adminCreateParticipantsAction(input: {
+  eventId: string;
+  defaultPassword: string;
+  generateInviteTickets: boolean;
+  entries: Array<{ email: string; fullName?: string }>;
+}): Promise<CreateParticipantsResult> {
+  await requireAdminUser();
+
+  if (!getSupabaseSecretKey()) {
+    return {
+      ok: false,
+      error: "Server service key is not configured for creating user accounts.",
+    };
+  }
+
+  const dedupedMap = new Map<string, { email: string; fullName?: string }>();
+  for (const item of input.entries) {
+    const normalizedEmail = item.email.trim().toLowerCase();
+    if (!normalizedEmail) continue;
+    if (!dedupedMap.has(normalizedEmail)) {
+      dedupedMap.set(normalizedEmail, {
+        email: normalizedEmail,
+        fullName: item.fullName?.trim() || undefined,
+      });
+    }
+  }
+
+  const parsed = adminCreateParticipantsSchema.safeParse({
+    eventId: input.eventId,
+    defaultPassword: input.defaultPassword,
+    generateInviteTickets: input.generateInviteTickets,
+    entries: Array.from(dedupedMap.values()),
+  });
+
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid participant details.",
+    };
+  }
+
+  const supabase = await createClient();
+  const { data: eventRow, error: eventErr } = await supabase
+    .from("events")
+    .select("id, name, start_at, registration_open, event_status")
+    .eq("id", parsed.data.eventId)
+    .single<{
+      id: string;
+      name: string;
+      start_at: string | null;
+      registration_open: boolean;
+      event_status: EventStatus;
+    }>();
+
+  if (eventErr || !eventRow) {
+    return {
+      ok: false,
+      error: eventErr?.message || "Active event not found.",
+    };
+  }
+
+  let inviteCodes: string[] = [];
+  let warning: string | undefined;
+
+  if (parsed.data.generateInviteTickets) {
+    const nowMs = Date.now();
+    const sevenDaysMs = nowMs + 7 * 24 * 60 * 60 * 1000;
+    const startMs = eventRow.start_at ? new Date(eventRow.start_at).getTime() : NaN;
+    const expiresMs =
+      !Number.isNaN(startMs) && startMs > nowMs + 120_000
+        ? Math.min(sevenDaysMs, startMs - 60_000)
+        : sevenDaysMs;
+
+    const { data: codeRows, error: codeErr } = await supabase.rpc(
+      "generate_invitation_codes",
+      {
+        p_event_id: parsed.data.eventId,
+        p_count: parsed.data.entries.length,
+        p_expires_at: new Date(expiresMs).toISOString(),
+      }
+    );
+
+    if (codeErr) {
+      warning = `Accounts created, but invite tickets could not be auto-generated (${codeErr.message}).`;
+    } else if (Array.isArray(codeRows)) {
+      inviteCodes = codeRows.map(
+        (row: { invitation_code: string }) => row.invitation_code
+      );
+    }
+  }
+
+  const adminClient = createServiceRoleClient();
+  const loginUrl = `${getAppUrl()}/login`;
+  const results: CreatedParticipantEntry[] = [];
+
+  for (let i = 0; i < parsed.data.entries.length; i++) {
+    const entry = parsed.data.entries[i];
+    const fullName =
+      entry.fullName && entry.fullName.length >= 2
+        ? entry.fullName
+        : deriveFirstNameFromEmail(entry.email);
+    const inviteCode = inviteCodes[i] ?? null;
+
+    const { data: created, error: createErr } =
+      await adminClient.auth.admin.createUser({
+        email: entry.email,
+        password: parsed.data.defaultPassword,
+        email_confirm: true,
+        user_metadata: {
+          full_name: fullName,
+          display_name: fullName,
+          must_change_password: true,
+        },
+      });
+
+    if (createErr || !created.user) {
+      results.push({
+        email: entry.email,
+        fullName,
+        password: parsed.data.defaultPassword,
+        inviteCode,
+        mailSent: false,
+        ok: false,
+        error: createErr?.message || "Failed to create account.",
+      });
+      continue;
+    }
+
+    await adminClient
+      .from("profiles")
+      .update({ display_name: fullName })
+      .eq("id", created.user.id);
+
+    const mailSent = await trySendParticipantWelcomeEmail({
+      toEmail: entry.email,
+      fullName,
+      defaultPassword: parsed.data.defaultPassword,
+      inviteCode,
+      loginUrl,
+      eventName: eventRow.name,
+    });
+
+    results.push({
+      email: entry.email,
+      fullName,
+      password: parsed.data.defaultPassword,
+      inviteCode,
+      mailSent,
+      ok: true,
+    });
+  }
+
+  const createdCount = results.filter((r) => r.ok).length;
+  const failedCount = results.length - createdCount;
+
+  revalidatePath("/admin/participants");
+  revalidatePath("/admin/invitations");
+  revalidatePath("/admin/dashboard");
+
+  if (createdCount === 0) {
+    return {
+      ok: false,
+      error: results[0]?.error || "Could not create any participant accounts.",
+      warning,
+      results,
+    };
+  }
+
+  const label = createdCount === 1 ? "participant" : "participants";
+  return {
+    ok: true,
+    warning,
+    loginUrl,
+    eventName: eventRow.name,
+    results,
+    message:
+      failedCount > 0
+        ? `Created ${createdCount} ${label}; ${failedCount} failed.`
+        : `Created ${createdCount} ${label} with login credentials${
+            inviteCodes.length > 0 ? " and unique invite tickets" : ""
+          }.`,
   };
 }
