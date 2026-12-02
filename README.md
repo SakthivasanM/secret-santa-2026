@@ -118,4 +118,4 @@ npm run build
 2. Import the repository in [Vercel](https://vercel.com).
 3. Add all environment variables from `.env.example` in **Vercel Project Settings → Environment Variables**.
 4. Deploy!
-5. **Vercel Cron Note**: `vercel.json` schedules `/api/cron/reveal` every 5 minutes (`*/5 * * * *`) for Vercel Pro. If deploying on the **Vercel Hobby** plan (which allows once-daily cron jobs), update `vercel.json` schedule to `"30 12 * * *"` (which runs at **6:00 PM IST** daily) or trigger reveal manually from `/admin/settings`.
+5. **Vercel Cron Note**: `vercel.json` schedules `/api/cron/reveal` once daily at `"0 0 * * *"` (00:00 UTC / **05:30 AM IST**), which is compatible with the **Vercel Hobby** plan. Set your event's `reveal_at` to `05:30 AM IST` or earlier on the final day for automatic same-day reveal, or trigger reveal manually from `/admin/settings`.

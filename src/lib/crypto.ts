@@ -50,10 +50,11 @@ export function hashInvitationCode(rawCode: string): string {
 
 /**
  * Constant-time string comparison for cron secrets and tokens.
+ * Uses keyed HMAC digests so inputs of different lengths still compare in fixed time.
  */
 export function timingSafeEqualStrings(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, "utf8");
-  const bufB = Buffer.from(b, "utf8");
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
+  const key = crypto.randomBytes(32);
+  const digestA = crypto.createHmac("sha256", key).update(a, "utf8").digest();
+  const digestB = crypto.createHmac("sha256", key).update(b, "utf8").digest();
+  return crypto.timingSafeEqual(digestA, digestB);
 }

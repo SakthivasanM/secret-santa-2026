@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdminUser } from "@/lib/auth";
+import { parseTimestampInIST } from "@/lib/cron-reveal";
 import { createClient } from "@/lib/supabase/server";
 import {
   createEventSchema,
@@ -52,7 +53,14 @@ export async function createEventAction(
   }
 
   // Interpret revealAt datetime-local in Asia/Kolkata (+05:30)
-  const revealIso = new Date(`${parsed.data.revealAt}:00+05:30`).toISOString();
+  const revealDate = parseTimestampInIST(parsed.data.revealAt);
+  if (!revealDate) {
+    return {
+      ok: false,
+      error: "Invalid reveal date and time.",
+    };
+  }
+  const revealIso = revealDate.toISOString();
 
   const supabase = await createClient();
   const { error } = await supabase.from("events").insert({
@@ -409,7 +417,14 @@ export async function updateRevealSettingsAction(
     };
   }
 
-  const revealIso = new Date(`${parsed.data.revealAt}:00+05:30`).toISOString();
+  const revealDate = parseTimestampInIST(parsed.data.revealAt);
+  if (!revealDate) {
+    return {
+      ok: false,
+      error: "Invalid reveal date and time.",
+    };
+  }
+  const revealIso = revealDate.toISOString();
   const supabase = await createClient();
 
   const { error } = await supabase

@@ -20,10 +20,17 @@ const initialState: SimpleActionResult = { ok: false };
 
 function toISTDatetimeLocal(iso: string): string {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "2026-12-25T18:00";
+  if (Number.isNaN(date.getTime())) return "2026-12-25T05:30";
   // Convert UTC timestamp to +05:30 local representation
   const istMs = date.getTime() + 5.5 * 60 * 60 * 1000;
   return new Date(istMs).toISOString().slice(0, 16);
+}
+
+function isAfterDailyCronWindowIST(iso: string): boolean {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return false;
+  const istTime = toISTDatetimeLocal(iso).slice(11, 16);
+  return istTime > "05:30";
 }
 
 export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
@@ -167,9 +174,18 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
                     Vercel Cron Endpoint: <code className="font-mono">/api/cron/reveal</code>
                   </p>
                   <p>
-                    Runs automatically via <code className="font-mono">vercel.json</code>{" "}
+                    Runs automatically once daily at <code className="font-mono">0 0 * * *</code>{" "}
+                    UTC (<strong>05:30 AM IST</strong>) via <code className="font-mono">vercel.json</code>{" "}
                     and validates <code className="font-mono">Authorization: Bearer CRON_SECRET</code>.
                   </p>
+                  {isAfterDailyCronWindowIST(event.reveal_at) ? (
+                    <p className="text-amber-800">
+                      Heads up: your reveal time is after 05:30 AM IST, so the
+                      daily cron will auto-reveal on the following day&apos;s
+                      05:30 AM IST run unless set to 05:30 AM IST or earlier (or
+                      triggered manually below).
+                    </p>
+                  ) : null}
                 </div>
               </div>
 

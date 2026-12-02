@@ -108,9 +108,13 @@ export function CreateEventForm() {
               id="revealAt"
               name="revealAt"
               type="datetime-local"
-              defaultValue="2026-12-25T18:00"
+              defaultValue="2026-12-25T05:30"
               required
             />
+            <p className="text-xs text-[#4B5563]">
+              Daily Hobby cron runs at 05:30 AM IST (00:00 UTC). Set 05:30 AM IST
+              or earlier on the final day for automatic same-day reveal.
+            </p>
           </div>
 
           <div className="sm:col-span-2">
