@@ -1164,6 +1164,8 @@ export async function adminResendParticipantInviteAction(input: {
 
   return {
     ok: true,
-    message: `Invite email sent to ${parsed.data.toEmail}.`,
+    message: outcome.via
+      ? `Invite email sent to ${parsed.data.toEmail} from ${outcome.via}.`
+      : `Invite email sent to ${parsed.data.toEmail}.`,
   };
 }

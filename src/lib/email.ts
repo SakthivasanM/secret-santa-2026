@@ -260,17 +260,20 @@ export interface SendEmailResult {
   ok: boolean;
   error?: string;
   messageId?: string;
+  via?: string;
 }
 
 async function deliverWithTransporter(
   transporter: Transporter,
   mailOptions: {
     from: string;
+    replyTo?: string;
     to: string;
     subject: string;
     text: string;
     html: string;
-  }
+  },
+  via: string
 ): Promise<SendEmailResult> {
   const info = await transporter.sendMail(mailOptions);
   const rejected = Array.isArray(info?.rejected) ? info.rejected : [];
@@ -281,7 +284,7 @@ async function deliverWithTransporter(
       error: `SMTP server rejected recipient (${mailOptions.to}).`,
     };
   }
-  return { ok: true, messageId: info?.messageId };
+  return { ok: true, messageId: info?.messageId, via };
 }
 
 /**
@@ -323,7 +326,11 @@ export async function sendParticipantWelcomeEmailDetailed(
   };
 
   try {
-    return await deliverWithTransporter(transporter, mailOptions);
+    return await deliverWithTransporter(
+      transporter,
+      mailOptions,
+      `${config.user} (${config.host}:${config.port})`
+    );
   } catch (error) {
     const canFallbackTo587 =
       ownsTransporter &&
@@ -339,7 +346,11 @@ export async function sendParticipantWelcomeEmailDetailed(
         secure: false,
       });
       try {
-        return await deliverWithTransporter(fallbackTransporter, mailOptions);
+        return await deliverWithTransporter(
+          fallbackTransporter,
+          mailOptions,
+          `${config.user} (${config.host}:587)`
+        );
       } catch (fallbackErr) {
         console.error(
           "Failed to send participant welcome email via Gmail port 587 fallback:",

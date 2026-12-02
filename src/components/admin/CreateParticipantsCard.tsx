@@ -191,11 +191,17 @@ export function CreateParticipantsCard({
   }
 
   function getMailBody(item: CreatedParticipantEntry) {
+    const publicAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(
+      /\/$/,
+      ""
+    );
     const resolvedLoginUrl =
       loginUrl ||
-      (typeof window !== "undefined"
-        ? `${window.location.origin}/login`
-        : "/login");
+      (publicAppUrl
+        ? `${publicAppUrl}/join-event`
+        : typeof window !== "undefined"
+          ? `${window.location.origin}/join-event`
+          : "/join-event");
 
     return buildParticipantInviteEmailText({
       fullName: item.fullName,
@@ -210,7 +216,7 @@ export function CreateParticipantsCard({
 
   function getMailtoHref(item: CreatedParticipantEntry) {
     const subject = encodeURIComponent(
-      `${eventName} — Your Login Details & Invite Ticket`
+      `${eventName} — Event Invitation & Ticket`
     );
     const body = encodeURIComponent(getMailBody(item));
     return `mailto:${encodeURIComponent(item.email)}?subject=${subject}&body=${body}`;
