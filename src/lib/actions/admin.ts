@@ -853,10 +853,17 @@ export async function adminCreateParticipantsAction(input: {
       };
     }
 
-    if (!matchedCode || matchedCode.event_id !== parsed.data.eventId) {
+    if (!matchedCode) {
       return {
         ok: false,
-        error: `That invite code does not belong to "${eventRow.name}". Select the matching event or generate a code for "${eventRow.name}" on Invitation Codes.`,
+        error: `Invite code "${rawShared}" was not found. Generate a Shared Team Invite Code on Invitation Codes first and paste that generated code here—or select "Unique ticket per user" to auto-generate codes automatically.`,
+      };
+    }
+
+    if (matchedCode.event_id !== parsed.data.eventId) {
+      return {
+        ok: false,
+        error: `That invite code belongs to a different event, not "${eventRow.name}". Select the matching Target Event above or generate a code for "${eventRow.name}" on Invitation Codes.`,
       };
     }
 
