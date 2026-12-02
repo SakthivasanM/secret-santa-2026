@@ -122,13 +122,14 @@ describe("Gmail / SMTP Email Configuration & Delivery", () => {
     expect(sendMail).toHaveBeenCalledWith(
       expect.objectContaining({
         from: "Secret Santa 2026 <organizer@gmail.com>",
+        replyTo: "organizer@gmail.com",
         to: "alice@example.com",
-        subject: "Secret Santa 2026 — Your Login Details & Invite Ticket",
+        subject: "Secret Santa 2026 — Event Invitation & Ticket",
       })
     );
     expect(sendMail.mock.calls[0]?.[0]?.text).toContain("SANTA26-ABCD-1234");
     expect(sendMail.mock.calls[0]?.[0]?.html).toContain("SANTA26-ABCD-1234");
-    expect(sendMail.mock.calls[0]?.[0]?.html).toContain("Sign In &amp; Join Event");
+    expect(sendMail.mock.calls[0]?.[0]?.html).toContain("Open Event Invitation");
     expect(close).not.toHaveBeenCalled();
   });
 

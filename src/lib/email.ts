@@ -155,7 +155,7 @@ export function buildParticipantInviteEmailHtml(
                 <tr>
                   <td align="center" bgcolor="#B91C31" style="background-color: #B91C31; border-radius: 8px;">
                     <a href="${safeLoginUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 11px 22px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; font-weight: 700; color: #FFFFFF; text-decoration: none; border: 1px solid #B91C31; border-radius: 8px;">
-                      <span style="color: #FFFFFF; text-decoration: none;">Sign In &amp; Join Event &rarr;</span>
+                      <span style="color: #FFFFFF; text-decoration: none;">Open Event Invitation &rarr;</span>
                     </a>
                   </td>
                 </tr>
@@ -315,8 +315,9 @@ export async function sendParticipantWelcomeEmailDetailed(
   const html = buildParticipantInviteEmailHtml(params);
   const mailOptions = {
     from: config.from,
+    replyTo: config.user,
     to: params.toEmail,
-    subject: `${params.eventName} — Your Login Details & Invite Ticket`,
+    subject: `${params.eventName} — Event Invitation & Ticket`,
     text,
     html,
   };

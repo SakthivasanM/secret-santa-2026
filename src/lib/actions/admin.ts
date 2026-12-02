@@ -947,7 +947,7 @@ export async function adminCreateParticipantsAction(input: {
   }
 
   const adminClient = createServiceRoleClient();
-  const loginUrl = `${await getServerAppUrl()}/login`;
+  const loginUrl = `${await getServerAppUrl()}/join-event`;
   const results: CreatedParticipantEntry[] = new Array(parsed.data.entries.length);
   const smtpConfig = getSmtpConfig();
   let existingUsersByEmail: Map<string, string> | null = null;
@@ -1144,7 +1144,7 @@ export async function adminResendParticipantInviteAction(input: {
     };
   }
 
-  const loginUrl = `${await getServerAppUrl()}/login`;
+  const loginUrl = `${await getServerAppUrl()}/join-event`;
   const outcome = await sendParticipantWelcomeEmailDetailed({
     toEmail: parsed.data.toEmail,
     fullName: parsed.data.fullName,
