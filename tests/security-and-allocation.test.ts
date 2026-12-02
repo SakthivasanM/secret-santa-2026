@@ -112,7 +112,7 @@ describe("Rate Limiting & Redirect Sanitization", () => {
     expect(isValidSupabaseApiUrl(undefined)).toBe(false);
   });
 
-  it("builds default DiceBear bears avatar URLs from full name when avatar_url is empty", () => {
+  it("builds default DiceBear bears avatar URLs from full name regardless of stored avatar_url", () => {
     expect(getDefaultAvatarUrl("Sakthivasan M")).toBe(
       "https://api.dicebear.com/11.x/bears/svg?seed=Sakthivasan%20M"
     );
@@ -122,9 +122,12 @@ describe("Rate Limiting & Redirect Sanitization", () => {
     expect(getAvatarUrl("  ", undefined)).toBe(
       "https://api.dicebear.com/11.x/bears/svg?seed=Secret%20Santa"
     );
-    expect(getAvatarUrl("https://example.com/me.png", "Asha Nair")).toBe(
-      "https://example.com/me.png"
-    );
+    expect(
+      getAvatarUrl(
+        "https://api.dicebear.com/9.x/bears/svg?seed=Old",
+        "Asha Nair"
+      )
+    ).toBe("https://api.dicebear.com/11.x/bears/svg?seed=Asha%20Nair");
   });
 });
 

@@ -14,6 +14,7 @@ import type {
   MyAssignmentProfile,
   RevealedSantaIdentity,
 } from "@/lib/types/database";
+import { getDefaultAvatarUrl } from "@/lib/utils";
 
 export async function updateProfileAction(
   _prevState: SimpleActionResult,
@@ -44,7 +45,7 @@ export async function updateProfileAction(
       department: parsed.data.department || null,
       wishlist: parsed.data.wishlist || null,
       gift_preferences: parsed.data.giftPreferences || null,
-      avatar_url: parsed.data.avatarUrl || null,
+      avatar_url: getDefaultAvatarUrl(parsed.data.displayName),
     })
     .eq("id", auth.userId);
 

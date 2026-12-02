@@ -56,11 +56,9 @@ export function getDefaultAvatarUrl(
 }
 
 export function getAvatarUrl(
-  avatarUrl: string | null | undefined,
+  _avatarUrl: string | null | undefined,
   fullName: string | null | undefined
 ): string {
-  const trimmed = avatarUrl?.trim();
-  if (trimmed) return trimmed;
   return getDefaultAvatarUrl(fullName);
 }
 

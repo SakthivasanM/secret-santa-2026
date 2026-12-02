@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { LoadingModal } from "@/components/ui/loading-modal";
-import { getAvatarUrl, getInitials } from "@/lib/utils";
+import { getDefaultAvatarUrl, getInitials } from "@/lib/utils";
 import type { Profile } from "@/lib/types/database";
 
 const initialState: SimpleActionResult = { ok: false };
@@ -23,7 +23,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
     initialState
   );
   const [displayName, setDisplayName] = useState(profile.display_name ?? "");
-  const [avatarUrl, setAvatarUrl] = useState(profile.avatar_url ?? "");
+  const resolvedAvatarUrl = getDefaultAvatarUrl(displayName || profile.display_name);
 
   useEffect(() => {
     if (state.error) toast.error(state.error);
@@ -93,11 +93,11 @@ export function ProfileForm({ profile }: { profile: Profile }) {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="avatarUrl">Avatar Image URL (Optional)</Label>
+            <Label htmlFor="avatarUrl">Avatar Image URL (Auto-generated)</Label>
             <div className="flex items-center gap-3">
               <Avatar className="h-12 w-12 shrink-0">
                 <AvatarImage
-                  src={getAvatarUrl(avatarUrl, displayName)}
+                  src={resolvedAvatarUrl}
                   alt={displayName || "Profile avatar"}
                 />
                 <AvatarFallback>
@@ -109,12 +109,13 @@ export function ProfileForm({ profile }: { profile: Profile }) {
                   id="avatarUrl"
                   name="avatarUrl"
                   type="url"
-                  value={avatarUrl}
-                  onChange={(e) => setAvatarUrl(e.target.value)}
-                  placeholder={`https://api.dicebear.com/11.x/bears/svg?seed=${encodeURIComponent(displayName.trim() || "Secret Santa")}`}
+                  value={resolvedAvatarUrl}
+                  disabled
+                  readOnly
+                  className="bg-[#F3F4F6] text-[#4B5563] cursor-not-allowed opacity-90"
                 />
                 <p className="text-[11px] text-[#4B5563]">
-                  Leave blank to automatically use your DiceBear Bear avatar generated from your full name.
+                  Automatically generated from your full name via DiceBear Bears and updates when your name changes.
                 </p>
               </div>
             </div>
