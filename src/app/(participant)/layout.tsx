@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getParticipantEventContext, requireAuthenticatedUser } from "@/lib/auth";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
+import { isEventRevealed } from "@/lib/types/database";
 
 async function ParticipantLayoutInner({
   children,
@@ -13,9 +14,11 @@ async function ParticipantLayoutInner({
   if (auth.mustChangePassword) {
     redirect("/change-password");
   }
-  const { activeEvent, memberships } = await getParticipantEventContext(
-    auth.userId
-  );
+  const { activeEvent, participant, memberships, openEvents } =
+    await getParticipantEventContext(auth.userId);
+
+  const joinedEventIds = new Set(memberships.map((m) => m.event.id));
+  const canJoinAnotherEvent = openEvents.some((ev) => !joinedEventIds.has(ev.id));
 
   return (
     <DashboardShell
@@ -28,6 +31,9 @@ async function ParticipantLayoutInner({
         name: m.event.name,
       }))}
       selectedEventId={memberships.length > 0 ? activeEvent?.id ?? null : null}
+      participantStatus={participant?.approval_status ?? "none"}
+      isRevealed={Boolean(activeEvent && isEventRevealed(activeEvent))}
+      canJoinAnotherEvent={canJoinAnotherEvent}
     >
       {children}
     </DashboardShell>

@@ -81,7 +81,7 @@ export function GiftBoxReveal({
           </div>
 
           <div className="space-y-2">
-            <Badge variant="gold">Automatic Reveal Locked</Badge>
+            <Badge variant="gold">Your Santa Is Still Secret</Badge>
             <h2
               className="text-3xl font-bold sm:text-4xl"
               style={{ fontFamily: "var(--font-display)" }}
@@ -89,12 +89,12 @@ export function GiftBoxReveal({
               Keep Guessing Until Reveal Night!
             </h2>
             <p className="mx-auto max-w-lg text-sm text-gray-300">
-              {eventTitle} will automatically unlock Secret Santa identities
-              on{" "}
+              You already see who you&apos;re gifting on your Dashboard—but who
+              is secretly gifting <strong>you</strong> in {eventTitle} unlocks on{" "}
               <strong className="text-[#D6A84B]">
                 {formatISTDateTime(revealAtIso)}
-              </strong>{" "}
-              via our scheduled server reveal.
+              </strong>
+              .
             </p>
           </div>
 

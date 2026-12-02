@@ -83,10 +83,11 @@ async function MySecretSantaContent() {
           className="text-2xl font-bold text-[#101827] sm:text-3xl"
           style={{ fontFamily: "var(--font-display)" }}
         >
-          Your Secret Receiver
+          You Are Secret Santa For
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
-          Visible strictly to you only. Keep this a festive secret!
+          Prepare a gift for this teammate privately. Who is gifting you stays
+          secret until Santa Reveal!
         </p>
       </div>
 

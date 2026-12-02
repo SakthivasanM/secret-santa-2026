@@ -259,13 +259,13 @@ export function ParticipantDashboardInteractive({
             <CardContent className="p-5 flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#4B5563]">
-                  Reveal Status
+                  Who&apos;s My Santa?
                 </p>
                 <p className="mt-1.5 text-xl font-bold text-[#101827]">
-                  {revealed ? "Revealed!" : "Locked"}
+                  {revealed ? "Revealed!" : "Secret"}
                 </p>
                 <p className="mt-1 text-[11px] font-semibold text-[#B91C31]">
-                  {revealed ? "Unwrap Santa now →" : "View countdown →"}
+                  {revealed ? "Unwrap your Santa →" : "Hidden until reveal →"}
                 </p>
               </div>
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#101827]/[0.06] text-[#101827] transition-transform group-hover:scale-110">
@@ -286,7 +286,7 @@ export function ParticipantDashboardInteractive({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="flex items-center gap-2">
                   <GiftIcon className="h-5 w-5 text-[#B91C31]" />
-                  Your Secret Receiver
+                  You Are Secret Santa For
                 </CardTitle>
                 <div className="flex items-center gap-2">
                   {recipientProfile ? (
@@ -310,12 +310,11 @@ export function ParticipantDashboardInteractive({
                       )}
                     </Button>
                   ) : null}
-                  <Badge variant="gold">Private Match</Badge>
+                  <Badge variant="gold">Your Receiver</Badge>
                 </div>
               </div>
               <CardDescription>
-                Only you can see this assignment. Toggle Hide Screen if someone
-                is near your desk!
+                Prepare a gift for this teammate. Who is gifting <strong>you</strong> stays hidden until Santa Reveal!
               </CardDescription>
             </CardHeader>
 

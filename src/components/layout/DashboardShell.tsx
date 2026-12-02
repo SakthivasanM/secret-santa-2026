@@ -44,18 +44,62 @@ import { selectAdminEventAction } from "@/lib/actions/admin";
 import { selectParticipantEventAction } from "@/lib/actions/participant";
 import type { Profile } from "@/lib/types/database";
 
-const PARTICIPANT_NAV = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/join-event", label: "Join Event", icon: KeyRound },
-  { href: "/my-secret-santa", label: "My Secret Receiver", icon: Gift },
-  { href: "/challenges", label: "Daily Challenges", icon: Trophy },
-  { href: "/messages", label: "Anonymous Messages", icon: MessageSquareHeart },
-  { href: "/gifts", label: "Gift Tracker", icon: PackageCheck },
-  { href: "/reveal", label: "Santa Reveal", icon: Sparkles },
-  { href: "/profile", label: "My Profile", icon: UserCircle },
+interface NavItem {
+  href: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  badge?: string;
+}
+
+const PARTICIPANT_ROUTE_TITLES: Array<{ href: string; label: string }> = [
+  { href: "/dashboard", label: "Home" },
+  { href: "/join-event", label: "Join Event" },
+  { href: "/my-secret-santa", label: "My Receiver" },
+  { href: "/challenges", label: "Challenges" },
+  { href: "/messages", label: "Messages" },
+  { href: "/gifts", label: "Gift Tracker" },
+  { href: "/reveal", label: "Santa Reveal" },
+  { href: "/profile", label: "My Profile & Wishlist" },
 ];
 
-const ADMIN_NAV = [
+function getParticipantNavItems(options: {
+  participantStatus: "none" | "pending" | "approved" | "rejected";
+  isRevealed: boolean;
+}): NavItem[] {
+  if (options.participantStatus !== "approved") {
+    return [
+      { href: "/dashboard", label: "Home", icon: LayoutDashboard },
+      {
+        href: "/join-event",
+        label: "Join Event",
+        icon: KeyRound,
+        badge: options.participantStatus === "pending" ? "Pending" : undefined,
+      },
+      { href: "/profile", label: "My Profile", icon: UserCircle },
+    ];
+  }
+
+  const items: NavItem[] = [
+    { href: "/dashboard", label: "Home", icon: LayoutDashboard },
+    { href: "/my-secret-santa", label: "My Receiver", icon: Gift },
+    { href: "/messages", label: "Messages", icon: MessageSquareHeart },
+    { href: "/challenges", label: "Challenges", icon: Trophy },
+    { href: "/gifts", label: "Gifts", icon: PackageCheck },
+  ];
+
+  if (options.isRevealed) {
+    items.push({
+      href: "/reveal",
+      label: "Santa Reveal",
+      icon: Sparkles,
+      badge: "Live",
+    });
+  }
+
+  return items;
+}
+
+const ADMIN_NAV: NavItem[] = [
   { href: "/admin/dashboard", label: "Admin Overview", icon: LayoutDashboard },
   { href: "/admin/events", label: "Event Management", icon: CalendarCog },
   { href: "/admin/participants", label: "Participants", icon: Users },
@@ -78,6 +122,9 @@ interface DashboardShellProps {
   eventTitle?: string | null;
   events?: ShellEventOption[];
   selectedEventId?: string | null;
+  participantStatus?: "none" | "pending" | "approved" | "rejected";
+  isRevealed?: boolean;
+  canJoinAnotherEvent?: boolean;
   children: React.ReactNode;
 }
 
@@ -88,6 +135,9 @@ export function DashboardShell({
   eventTitle,
   events = [],
   selectedEventId,
+  participantStatus = "approved",
+  isRevealed = false,
+  canJoinAnotherEvent = false,
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
@@ -110,10 +160,17 @@ export function DashboardShell({
     });
   }
 
-  const navItems = mode === "admin" ? ADMIN_NAV : PARTICIPANT_NAV;
+  const navItems =
+    mode === "admin"
+      ? ADMIN_NAV
+      : getParticipantNavItems({
+          participantStatus,
+          isRevealed,
+        });
 
+  const titleLookup = mode === "admin" ? ADMIN_NAV : PARTICIPANT_ROUTE_TITLES;
   const activeNavItem =
-    navItems.find(
+    titleLookup.find(
       (item) =>
         pathname === item.href ||
         (item.href !== "/dashboard" &&
@@ -176,6 +233,16 @@ export function DashboardShell({
               ))}
             </SelectContent>
           </Select>
+          {mode === "participant" && canJoinAnotherEvent ? (
+            <Link
+              href="/join-event"
+              onClick={() => setMobileOpen(false)}
+              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#FDE68A] hover:underline pt-0.5"
+            >
+              <KeyRound className="h-3 w-3" />
+              Join another event
+            </Link>
+          ) : null}
         </div>
       ) : eventTitle ? (
         <div className="mx-4 mt-4 rounded-2xl border border-[#D6A84B]/30 bg-white/[0.06] px-3.5 py-3 shadow-inner">
@@ -188,6 +255,16 @@ export function DashboardShell({
           <p className="mt-1 truncate text-xs font-semibold text-white">
             {eventTitle}
           </p>
+          {mode === "participant" && canJoinAnotherEvent ? (
+            <Link
+              href="/join-event"
+              onClick={() => setMobileOpen(false)}
+              className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#FDE68A] hover:underline"
+            >
+              <KeyRound className="h-3 w-3" />
+              Join another event
+            </Link>
+          ) : null}
         </div>
       ) : null}
 
@@ -223,7 +300,11 @@ export function DashboardShell({
                 />
                 <span className="truncate">{item.label}</span>
               </span>
-              {active ? (
+              {item.badge ? (
+                <span className="rounded-full bg-[#D6A84B]/20 px-2 py-0.5 text-[10px] font-semibold text-[#FDE68A]">
+                  {item.badge}
+                </span>
+              ) : active ? (
                 <span className="h-1.5 w-1.5 rounded-full bg-[#D6A84B]" />
               ) : null}
             </Link>
@@ -270,9 +351,12 @@ export function DashboardShell({
               {profile.display_name}
             </p>
             <p className="truncate text-[11px] text-gray-400">
-              {email || profile.department || "Engineering"}
+              {mode === "participant"
+                ? "Profile & Wishlist"
+                : email || profile.department || "Engineering"}
             </p>
           </div>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-gray-400" />
         </Link>
 
         <form action={logoutAction}>
