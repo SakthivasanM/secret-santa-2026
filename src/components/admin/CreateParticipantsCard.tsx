@@ -14,10 +14,12 @@ import {
   ChevronUp,
   Ticket,
   Users,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   adminCreateParticipantsAction,
+  adminResendParticipantInviteAction,
   selectAdminEventAction,
   type CreatedParticipantEntry,
 } from "@/lib/actions/admin";
@@ -98,6 +100,7 @@ export function CreateParticipantsCard({
   const [loginUrl, setLoginUrl] = useState<string>("");
   const [warning, setWarning] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [resendingEmail, setResendingEmail] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [isSwitchingEvent, startSwitchTransition] = useTransition();
 
@@ -219,6 +222,38 @@ export function CreateParticipantsCard({
       toast.success(`Copied login & invite mail for ${item.fullName}`);
     } catch {
       toast.error("Unable to copy to clipboard.");
+    }
+  }
+
+  async function handleResendMail(item: CreatedParticipantEntry) {
+    setResendingEmail(item.email);
+    try {
+      const res = await adminResendParticipantInviteAction({
+        toEmail: item.email,
+        fullName: item.fullName,
+        defaultPassword: item.password,
+        inviteCode: item.inviteCode,
+        eventName,
+        existingAccount: item.existingAccount,
+      });
+      setCreatedResults((prev) =>
+        prev.map((row) =>
+          row.email === item.email
+            ? {
+                ...row,
+                mailSent: res.ok,
+                mailError: res.ok ? undefined : res.error,
+              }
+            : row
+        )
+      );
+      if (res.ok) {
+        toast.success(res.message || `Invite email sent to ${item.email}`);
+      } else {
+        toast.error(res.error || "Could not resend invite email.");
+      }
+    } finally {
+      setResendingEmail(null);
     }
   }
 
@@ -647,6 +682,20 @@ export function CreateParticipantsCard({
 
                     {item.ok ? (
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={resendingEmail === item.email}
+                          onClick={() => handleResendMail(item)}
+                        >
+                          {resendingEmail === item.email ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <RefreshCw className="h-3.5 w-3.5" />
+                          )}
+                          Resend
+                        </Button>
                         <Button asChild size="sm" variant="default">
                           <a href={getMailtoHref(item)}>
                             <Mail className="h-3.5 w-3.5" />
@@ -667,6 +716,15 @@ export function CreateParticipantsCard({
                   </div>
                 ))}
               </div>
+              {createdResults.some((r) => r.ok && r.mailSent) ? (
+                <p className="text-[11px] text-[#4B5563]">
+                  Emails marked <strong>Mail Sent</strong> were accepted by your
+                  SMTP server. If a teammate doesn&apos;t see theirs in Inbox,
+                  ask them to check Outlook <strong>Junk Email / Other</strong>{" "}
+                  (external sender filter) or click <strong>Send Mail</strong>{" "}
+                  to send from your work email client.
+                </p>
+              ) : null}
             </div>
           ) : null}
         </CardContent>

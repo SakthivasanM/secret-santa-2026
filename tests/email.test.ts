@@ -55,14 +55,14 @@ describe("Gmail / SMTP Email Configuration & Delivery", () => {
       port: 465,
       secure: true,
       user: "santa@gmail.com",
-      pass: "abcd efgh ijkl mnop",
+      pass: "abcdefghijklmnop",
       from: "Secret Santa 2026 <santa@gmail.com>",
     });
   });
 
   it("respects custom SMTP host, port, STARTTLS, and EMAIL_FROM overrides", () => {
     process.env.SMTP_USER = "santa@company.com";
-    process.env.SMTP_PASS = "app-password";
+    process.env.SMTP_PASS = "app password";
     process.env.SMTP_HOST = "smtp.office365.com";
     process.env.SMTP_PORT = "587";
     process.env.EMAIL_FROM = "Company Secret Santa <santa@company.com>";
@@ -72,7 +72,7 @@ describe("Gmail / SMTP Email Configuration & Delivery", () => {
       port: 587,
       secure: false,
       user: "santa@company.com",
-      pass: "app-password",
+      pass: "app password",
       from: "Company Secret Santa <santa@company.com>",
     });
   });
@@ -264,6 +264,43 @@ describe("Gmail / SMTP Email Configuration & Delivery", () => {
     expect(failed).toEqual({
       ok: false,
       error: "Invalid login: 535-5.7.8 BadCredentials",
+    });
+
+    const rejectedMail = vi.fn().mockResolvedValue({
+      messageId: "msg-2",
+      accepted: [],
+      rejected: ["alice@example.com"],
+    });
+    const rejectedTransporter = {
+      sendMail: rejectedMail,
+      close: vi.fn(),
+    } as unknown as Transporter;
+
+    const rejectedRes = await sendParticipantWelcomeEmailDetailed(
+      {
+        toEmail: "alice@example.com",
+        fullName: "Alice",
+        defaultPassword: "Welcome@12345",
+        inviteCode: "SS26-1234567890AB",
+        loginUrl: "https://example.com/login",
+        eventName: "Secret Santa 2026",
+      },
+      {
+        config: {
+          host: "smtp.gmail.com",
+          port: 465,
+          secure: true,
+          user: "organizer@gmail.com",
+          pass: "app-password",
+          from: "Secret Santa 2026 <organizer@gmail.com>",
+        },
+        transporter: rejectedTransporter,
+      }
+    );
+
+    expect(rejectedRes).toEqual({
+      ok: false,
+      error: "SMTP server rejected recipient (alice@example.com).",
     });
   });
 });

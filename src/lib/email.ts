@@ -260,12 +260,16 @@ export function buildParticipantInviteEmailHtml(
  */
 export function getSmtpConfig(): SmtpConfig | null {
   const user = process.env.SMTP_USER?.trim();
-  const pass = process.env.SMTP_PASS?.trim();
-  if (!user || !pass) {
+  const rawPass = process.env.SMTP_PASS?.trim();
+  if (!user || !rawPass) {
     return null;
   }
 
   const host = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
+  const pass =
+    host.toLowerCase() === "smtp.gmail.com"
+      ? rawPass.replace(/\s+/g, "")
+      : rawPass;
   const parsedPort = Number.parseInt(process.env.SMTP_PORT?.trim() || "", 10);
   const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 465;
 
@@ -298,7 +302,6 @@ export function createSmtpTransporter(config: SmtpConfig): Transporter {
     host: config.host,
     port: config.port,
     secure: config.secure,
-    pool: true,
     connectionTimeout: 10_000,
     greetingTimeout: 10_000,
     socketTimeout: 15_000,
@@ -312,6 +315,7 @@ export function createSmtpTransporter(config: SmtpConfig): Transporter {
 export interface SendEmailResult {
   ok: boolean;
   error?: string;
+  messageId?: string;
 }
 
 /**
@@ -344,14 +348,22 @@ export async function sendParticipantWelcomeEmailDetailed(
   const html = buildParticipantInviteEmailHtml(params);
 
   try {
-    await transporter.sendMail({
+    const info = await transporter.sendMail({
       from: config.from,
       to: params.toEmail,
       subject: `${params.eventName} — Your Login Details & Invite Ticket`,
       text,
       html,
     });
-    return { ok: true };
+    const rejected = Array.isArray(info?.rejected) ? info.rejected : [];
+    const accepted = Array.isArray(info?.accepted) ? info.accepted : null;
+    if (rejected.length > 0 || (accepted !== null && accepted.length === 0)) {
+      return {
+        ok: false,
+        error: `SMTP server rejected recipient (${params.toEmail}).`,
+      };
+    }
+    return { ok: true, messageId: info?.messageId };
   } catch (error) {
     console.error("Failed to send participant welcome email via SMTP:", error);
     const message =

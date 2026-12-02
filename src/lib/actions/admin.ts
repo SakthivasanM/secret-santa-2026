@@ -1095,3 +1095,54 @@ export async function adminCreateParticipantsAction(input: {
         : `Prepared ${createdCount} ${label} for ${eventRow.name}${inviteSuffix}.`,
   };
 }
+
+const resendInviteSchema = z.object({
+  toEmail: z.string().trim().email("Enter a valid recipient email."),
+  fullName: z.string().trim().min(1).max(80),
+  defaultPassword: z.string().max(128),
+  inviteCode: z.string().trim().max(40).nullable(),
+  eventName: z.string().trim().min(1).max(120),
+  existingAccount: z.boolean().optional(),
+});
+
+export async function adminResendParticipantInviteAction(input: {
+  toEmail: string;
+  fullName: string;
+  defaultPassword: string;
+  inviteCode: string | null;
+  eventName: string;
+  existingAccount?: boolean;
+}): Promise<{ ok: boolean; error?: string; message?: string }> {
+  await requireAdminUser();
+
+  const parsed = resendInviteSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid email details.",
+    };
+  }
+
+  const loginUrl = `${await getServerAppUrl()}/login`;
+  const outcome = await sendParticipantWelcomeEmailDetailed({
+    toEmail: parsed.data.toEmail,
+    fullName: parsed.data.fullName,
+    defaultPassword: parsed.data.defaultPassword,
+    inviteCode: parsed.data.inviteCode,
+    loginUrl,
+    eventName: parsed.data.eventName,
+    existingAccount: parsed.data.existingAccount,
+  });
+
+  if (!outcome.ok) {
+    return {
+      ok: false,
+      error: outcome.error || "Could not send invite email.",
+    };
+  }
+
+  return {
+    ok: true,
+    message: `Invite email sent to ${parsed.data.toEmail}.`,
+  };
+}
