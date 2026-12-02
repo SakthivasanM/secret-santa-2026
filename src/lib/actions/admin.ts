@@ -15,7 +15,6 @@ import {
   saveAdminAssignments,
 } from "@/lib/admin-assignments";
 import {
-  createSmtpTransporter,
   getSmtpConfig,
   sendParticipantWelcomeEmailDetailed,
 } from "@/lib/email";
@@ -949,9 +948,8 @@ export async function adminCreateParticipantsAction(input: {
 
   const adminClient = createServiceRoleClient();
   const loginUrl = `${await getServerAppUrl()}/login`;
-  const results: CreatedParticipantEntry[] = [];
+  const results: CreatedParticipantEntry[] = new Array(parsed.data.entries.length);
   const smtpConfig = getSmtpConfig();
-  const smtpTransporter = smtpConfig ? createSmtpTransporter(smtpConfig) : null;
   let existingUsersByEmail: Map<string, string> | null = null;
 
   async function findExistingUserIdByEmail(email: string): Promise<string | null> {
@@ -970,87 +968,110 @@ export async function adminCreateParticipantsAction(input: {
     return existingUsersByEmail.get(email.toLowerCase()) ?? null;
   }
 
-  try {
-    for (let i = 0; i < parsed.data.entries.length; i++) {
-      const entry = parsed.data.entries[i];
-      const fullName =
-        entry.fullName && entry.fullName.length >= 2
-          ? entry.fullName
-          : deriveFirstNameFromEmail(entry.email);
-      const inviteCode =
-        resolvedMode === "shared"
-          ? sharedCodeNormalized
-          : resolvedMode === "unique"
-          ? inviteCodes[i] ?? null
-          : null;
+  const pendingMails: Array<{
+    resultIndex: number;
+    fullName: string;
+    email: string;
+    password: string;
+    inviteCode: string | null;
+    existingAccount: boolean;
+  }> = [];
 
-      const { data: created, error: createErr } =
-        await adminClient.auth.admin.createUser({
-          email: entry.email,
-          password: parsed.data.defaultPassword,
-          email_confirm: true,
-          user_metadata: {
-            full_name: fullName,
-            display_name: fullName,
-            must_change_password: true,
-          },
-        });
+  for (let i = 0; i < parsed.data.entries.length; i++) {
+    const entry = parsed.data.entries[i];
+    const fullName =
+      entry.fullName && entry.fullName.length >= 2
+        ? entry.fullName
+        : deriveFirstNameFromEmail(entry.email);
+    const inviteCode =
+      resolvedMode === "shared"
+        ? sharedCodeNormalized
+        : resolvedMode === "unique"
+        ? inviteCodes[i] ?? null
+        : null;
 
-      let existingAccount = false;
-      if (createErr || !created.user) {
-        const errMsg = createErr?.message?.toLowerCase() ?? "";
-        const looksLikeAlreadyExists =
-          errMsg.includes("already") || errMsg.includes("registered");
-        const existingUserId = looksLikeAlreadyExists
-          ? await findExistingUserIdByEmail(entry.email)
-          : null;
-
-        if (!existingUserId) {
-          results.push({
-            email: entry.email,
-            fullName,
-            password: parsed.data.defaultPassword,
-            inviteCode,
-            mailSent: false,
-            ok: false,
-            error: createErr?.message || "Failed to create account.",
-          });
-          continue;
-        }
-        existingAccount = true;
-      } else {
-        await adminClient
-          .from("profiles")
-          .update({ display_name: fullName })
-          .eq("id", created.user.id);
-      }
-
-      const mailOutcome = await sendParticipantWelcomeEmailDetailed(
-        {
-          toEmail: entry.email,
-          fullName,
-          defaultPassword: existingAccount ? "" : parsed.data.defaultPassword,
-          inviteCode,
-          loginUrl,
-          eventName: eventRow.name,
-          existingAccount,
-        },
-        { config: smtpConfig, transporter: smtpTransporter }
-      );
-
-      results.push({
+    const { data: created, error: createErr } =
+      await adminClient.auth.admin.createUser({
         email: entry.email,
-        fullName,
-        password: existingAccount ? "" : parsed.data.defaultPassword,
-        inviteCode,
-        existingAccount,
-        mailSent: mailOutcome.ok,
-        mailError: mailOutcome.error,
-        ok: true,
+        password: parsed.data.defaultPassword,
+        email_confirm: true,
+        user_metadata: {
+          full_name: fullName,
+          display_name: fullName,
+          must_change_password: true,
+        },
       });
+
+    let existingAccount = false;
+    if (createErr || !created.user) {
+      const errMsg = createErr?.message?.toLowerCase() ?? "";
+      const looksLikeAlreadyExists =
+        errMsg.includes("already") || errMsg.includes("registered");
+      const existingUserId = looksLikeAlreadyExists
+        ? await findExistingUserIdByEmail(entry.email)
+        : null;
+
+      if (!existingUserId) {
+        results[i] = {
+          email: entry.email,
+          fullName,
+          password: parsed.data.defaultPassword,
+          inviteCode,
+          mailSent: false,
+          ok: false,
+          error: createErr?.message || "Failed to create account.",
+        };
+        continue;
+      }
+      existingAccount = true;
+    } else {
+      await adminClient
+        .from("profiles")
+        .update({ display_name: fullName })
+        .eq("id", created.user.id);
     }
-  } finally {
-    smtpTransporter?.close();
+
+    pendingMails.push({
+      resultIndex: i,
+      fullName,
+      email: entry.email,
+      password: existingAccount ? "" : parsed.data.defaultPassword,
+      inviteCode,
+      existingAccount,
+    });
+  }
+
+  // Send invite emails in small concurrent chunks so production batches finish well inside serverless timeouts.
+  const MAIL_CONCURRENCY = 4;
+  for (let start = 0; start < pendingMails.length; start += MAIL_CONCURRENCY) {
+    const chunk = pendingMails.slice(start, start + MAIL_CONCURRENCY);
+    await Promise.all(
+      chunk.map(async (item) => {
+        const mailOutcome = await sendParticipantWelcomeEmailDetailed(
+          {
+            toEmail: item.email,
+            fullName: item.fullName,
+            defaultPassword: item.password,
+            inviteCode: item.inviteCode,
+            loginUrl,
+            eventName: eventRow.name,
+            existingAccount: item.existingAccount,
+          },
+          { config: smtpConfig }
+        );
+
+        results[item.resultIndex] = {
+          email: item.email,
+          fullName: item.fullName,
+          password: item.password,
+          inviteCode: item.inviteCode,
+          existingAccount: item.existingAccount,
+          mailSent: mailOutcome.ok,
+          mailError: mailOutcome.error,
+          ok: true,
+        };
+      })
+    );
   }
 
   const createdCount = results.filter((r) => r.ok).length;

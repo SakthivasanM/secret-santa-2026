@@ -199,7 +199,7 @@ describe("Gmail / SMTP Email Configuration & Delivery", () => {
     expect(html).toContain("Alice &lt;Santa&gt;");
     expect(html).toContain("Welcome@&lt;123&gt;");
     expect(html).toContain("SS26-1234567890AB");
-    expect(html).toContain("Your Unique Invite Ticket");
+    expect(html).toContain("Invite Code");
     expect(html).toContain(
       'href="https://secret-santa-2026-gray-theta.vercel.app/login"'
     );
@@ -215,7 +215,7 @@ describe("Gmail / SMTP Email Configuration & Delivery", () => {
 
     expect(sanitizedHrefHtml).toContain('href="#"');
     expect(sanitizedHrefHtml).not.toContain("javascript:");
-    expect(sanitizedHrefHtml).not.toContain("Your Unique Invite Ticket");
+    expect(sanitizedHrefHtml).not.toContain("Invite Code");
   });
 
   it("returns explicit error details when SMTP is unconfigured or fails", async () => {

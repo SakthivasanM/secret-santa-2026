@@ -19,6 +19,8 @@ export const metadata: Metadata = {
   title: "Participant Management",
 };
 
+export const maxDuration = 60;
+
 async function AdminParticipantsContent() {
   await requireAdminUser();
   const { selectedEvent: activeEvent, events } = await getAdminSelectedEvent();

@@ -101,38 +101,38 @@ export function buildParticipantInviteEmailText(params: {
   const credentialLines = params.existingAccount
     ? [
         `Email: ${params.email}`,
-        "Password: Use your existing portal password (or Forgot Password to reset)",
+        "Password: Use your existing portal password",
       ]
     : [
         `Email: ${params.email}`,
-        `Temporary Password: ${params.password}`,
+        `Temp Password: ${params.password}`,
       ];
 
   const steps = params.existingAccount
     ? [
-        "1. Sign in using your email and existing portal password.",
+        "1. Sign in with your email and password.",
         ...(params.inviteCode
-          ? ["2. Enter your Invite Ticket on the Join Event page."]
+          ? ["2. Paste your Invite Code on the Join Event page."]
           : []),
       ]
     : [
-        "1. Sign in using your email and temporary password above.",
-        "2. You will be prompted to set your own new password after login.",
+        "1. Sign in with your email and temp password.",
+        "2. Set your own password when prompted.",
         ...(params.inviteCode
-          ? ["3. Enter your Invite Ticket on the Join Event page."]
+          ? ["3. Paste your Invite Code on the Join Event page."]
           : []),
       ];
 
   return [
     `Hi ${params.fullName},`,
     "",
-    `You have been invited to join ${params.eventName}!`,
+    `You're invited to ${params.eventName}!`,
     "",
-    `Portal Login URL: ${params.loginUrl}`,
+    `Login: ${params.loginUrl}`,
     ...credentialLines,
-    ...(params.inviteCode ? [`Invite Ticket: ${params.inviteCode}`] : []),
+    ...(params.inviteCode ? [`Invite Code: ${params.inviteCode}`] : []),
     "",
-    "Steps to get started:",
+    "Steps:",
     ...steps,
   ].join("\n");
 }
