@@ -12,7 +12,11 @@ import {
   timingSafeEqualStrings,
 } from "@/lib/crypto";
 import { checkMemoryRateLimit } from "@/lib/rate-limit";
-import { sanitizeRedirectPath } from "@/lib/utils";
+import {
+  getAvatarUrl,
+  getDefaultAvatarUrl,
+  sanitizeRedirectPath,
+} from "@/lib/utils";
 import { isValidSupabaseApiUrl } from "@/lib/env";
 import { registerSchema } from "@/lib/validations/auth";
 import { createEventSchema } from "@/lib/validations/event";
@@ -104,10 +108,23 @@ describe("Rate Limiting & Redirect Sanitization", () => {
         "https://supabase.com/dashboard/project/xvaofgrxttsxgxbhbhwu?showConnect=true"
       )
     ).toBe(false);
-    expect(
-      isValidSupabaseApiUrl("https://xvaofgrxttsxgxbhbhwu.supabase.co")
-    ).toBe(true);
+    expect(isValidSupabaseApiUrl("https://xvaofgrxttsxgxbhbhwu.supabase.co")).toBe(true);
     expect(isValidSupabaseApiUrl(undefined)).toBe(false);
+  });
+
+  it("builds default DiceBear bears avatar URLs from full name when avatar_url is empty", () => {
+    expect(getDefaultAvatarUrl("Sakthivasan M")).toBe(
+      "https://api.dicebear.com/11.x/bears/svg?seed=Sakthivasan%20M"
+    );
+    expect(getAvatarUrl(null, "Asha Nair")).toBe(
+      "https://api.dicebear.com/11.x/bears/svg?seed=Asha%20Nair"
+    );
+    expect(getAvatarUrl("  ", undefined)).toBe(
+      "https://api.dicebear.com/11.x/bears/svg?seed=Secret%20Santa"
+    );
+    expect(getAvatarUrl("https://example.com/me.png", "Asha Nair")).toBe(
+      "https://example.com/me.png"
+    );
   });
 });
 

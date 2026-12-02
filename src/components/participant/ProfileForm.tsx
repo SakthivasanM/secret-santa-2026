@@ -1,16 +1,18 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { updateProfileAction } from "@/lib/actions/participant";
 import type { SimpleActionResult } from "@/lib/actions/admin";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { LoadingModal } from "@/components/ui/loading-modal";
+import { getAvatarUrl, getInitials } from "@/lib/utils";
 import type { Profile } from "@/lib/types/database";
 
 const initialState: SimpleActionResult = { ok: false };
@@ -20,6 +22,8 @@ export function ProfileForm({ profile }: { profile: Profile }) {
     updateProfileAction,
     initialState
   );
+  const [displayName, setDisplayName] = useState(profile.display_name ?? "");
+  const [avatarUrl, setAvatarUrl] = useState(profile.avatar_url ?? "");
 
   useEffect(() => {
     if (state.error) toast.error(state.error);
@@ -48,7 +52,8 @@ export function ProfileForm({ profile }: { profile: Profile }) {
               <Input
                 id="displayName"
                 name="displayName"
-                defaultValue={profile.display_name ?? ""}
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Enter your full name"
                 required
               />
@@ -87,15 +92,32 @@ export function ProfileForm({ profile }: { profile: Profile }) {
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <Label htmlFor="avatarUrl">Avatar Image URL (Optional)</Label>
-            <Input
-              id="avatarUrl"
-              name="avatarUrl"
-              type="url"
-              defaultValue={profile.avatar_url ?? ""}
-              placeholder="https://..."
-            />
+            <div className="flex items-center gap-3">
+              <Avatar className="h-12 w-12 shrink-0">
+                <AvatarImage
+                  src={getAvatarUrl(avatarUrl, displayName)}
+                  alt={displayName || "Profile avatar"}
+                />
+                <AvatarFallback>
+                  {getInitials(displayName || profile.display_name)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex-1 space-y-1">
+                <Input
+                  id="avatarUrl"
+                  name="avatarUrl"
+                  type="url"
+                  value={avatarUrl}
+                  onChange={(e) => setAvatarUrl(e.target.value)}
+                  placeholder={`https://api.dicebear.com/11.x/bears/svg?seed=${encodeURIComponent(displayName.trim() || "Secret Santa")}`}
+                />
+                <p className="text-[11px] text-[#4B5563]">
+                  Leave blank to automatically use your DiceBear Bear avatar generated from your full name.
+                </p>
+              </div>
+            </div>
           </div>
 
           <Button type="submit" disabled={isPending}>

@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
-import { formatINR, getInitials } from "@/lib/utils";
+import { formatINR, getAvatarUrl, getInitials } from "@/lib/utils";
 import type { MyAssignmentProfile } from "@/lib/types/database";
 
 export const metadata: Metadata = {
@@ -97,12 +97,10 @@ async function MySecretSantaContent() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
               <Avatar className="h-16 w-16">
-                {recipient.avatar_url ? (
-                  <AvatarImage
-                    src={recipient.avatar_url}
-                    alt={recipient.display_name}
-                  />
-                ) : null}
+                <AvatarImage
+                  src={getAvatarUrl(recipient.avatar_url, recipient.display_name)}
+                  alt={recipient.display_name}
+                />
                 <AvatarFallback className="text-lg">
                   {getInitials(recipient.display_name)}
                 </AvatarFallback>

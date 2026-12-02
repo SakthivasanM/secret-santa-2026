@@ -14,7 +14,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LoadingModal } from "@/components/ui/loading-modal";
 import { GiftBoxIllustration } from "@/components/christmas/ChristmasIllustrations";
 import { CountdownTimer } from "@/components/christmas/CountdownTimer";
-import { formatISTDateTime, getInitials } from "@/lib/utils";
+import { formatISTDateTime, getAvatarUrl, getInitials } from "@/lib/utils";
 import type { RevealedSantaIdentity } from "@/lib/types/database";
 
 const initialState: SimpleActionResult = { ok: false };
@@ -178,12 +178,10 @@ export function GiftBoxReveal({
 
               <div className="mx-auto max-w-sm rounded-3xl border border-[#D6A84B]/50 bg-white/10 p-6 backdrop-blur-md space-y-4">
                 <Avatar className="mx-auto h-20 w-20 border-2 border-[#D6A84B]">
-                  {santa.avatar_url ? (
-                    <AvatarImage
-                      src={santa.avatar_url}
-                      alt={santa.display_name}
-                    />
-                  ) : null}
+                  <AvatarImage
+                    src={getAvatarUrl(santa.avatar_url, santa.display_name)}
+                    alt={santa.display_name}
+                  />
                   <AvatarFallback className="text-xl bg-[#B91C31]">
                     {getInitials(santa.display_name)}
                   </AvatarFallback>

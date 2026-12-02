@@ -48,6 +48,22 @@ export function getInitials(name: string | null | undefined): string {
   return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
 }
 
+export function getDefaultAvatarUrl(
+  fullName: string | null | undefined
+): string {
+  const seed = fullName?.trim() || "Secret Santa";
+  return `https://api.dicebear.com/11.x/bears/svg?seed=${encodeURIComponent(seed)}`;
+}
+
+export function getAvatarUrl(
+  avatarUrl: string | null | undefined,
+  fullName: string | null | undefined
+): string {
+  const trimmed = avatarUrl?.trim();
+  if (trimmed) return trimmed;
+  return getDefaultAvatarUrl(fullName);
+}
+
 export function sanitizeRedirectPath(path: string | null | undefined): string {
   if (!path || !path.startsWith("/") || path.startsWith("//")) {
     return "/dashboard";

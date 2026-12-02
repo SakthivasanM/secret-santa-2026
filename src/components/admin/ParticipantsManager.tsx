@@ -25,7 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatISTDateTime, getInitials } from "@/lib/utils";
+import { formatISTDateTime, getAvatarUrl, getInitials } from "@/lib/utils";
 import type { AdminParticipantRow } from "@/lib/types/database";
 
 export function ParticipantsManager({
@@ -125,12 +125,10 @@ export function ParticipantsManager({
               <CardContent className="p-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <Avatar className="h-11 w-11">
-                    {item.avatar_url ? (
-                      <AvatarImage
-                        src={item.avatar_url}
-                        alt={item.display_name}
-                      />
-                    ) : null}
+                    <AvatarImage
+                      src={getAvatarUrl(item.avatar_url, item.display_name)}
+                      alt={item.display_name}
+                    />
                     <AvatarFallback>
                       {getInitials(item.display_name)}
                     </AvatarFallback>

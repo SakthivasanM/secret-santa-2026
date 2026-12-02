@@ -28,7 +28,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { CountdownTimer } from "@/components/christmas/CountdownTimer";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
-import { formatINR, formatISTDateTime, getInitials } from "@/lib/utils";
+import {
+  formatINR,
+  formatISTDateTime,
+  getAvatarUrl,
+  getInitials,
+} from "@/lib/utils";
 import {
   isEventRevealed,
   type Gift as GiftRecord,
@@ -350,12 +355,13 @@ async function ParticipantDashboardContent({
               <div className="space-y-4">
                 <div className="flex items-center gap-4 rounded-2xl border border-[#101827]/5 bg-[#F3F4F6] p-4">
                   <Avatar className="h-14 w-14">
-                    {recipientProfile.avatar_url ? (
-                      <AvatarImage
-                        src={recipientProfile.avatar_url}
-                        alt={recipientProfile.display_name}
-                      />
-                    ) : null}
+                    <AvatarImage
+                      src={getAvatarUrl(
+                        recipientProfile.avatar_url,
+                        recipientProfile.display_name
+                      )}
+                      alt={recipientProfile.display_name}
+                    />
                     <AvatarFallback className="text-base">
                       {getInitials(recipientProfile.display_name)}
                     </AvatarFallback>

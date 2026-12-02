@@ -24,7 +24,7 @@ import {
   ArrowLeftRight,
   ChevronRight,
 } from "lucide-react";
-import { cn, getInitials } from "@/lib/utils";
+import { cn, getAvatarUrl, getInitials } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -193,9 +193,10 @@ export function DashboardShell({
           className="flex items-center gap-3 rounded-xl bg-white/[0.06] p-2.5 hover:bg-white/[0.1] transition-colors"
         >
           <Avatar className="h-9 w-9">
-            {profile.avatar_url ? (
-              <AvatarImage src={profile.avatar_url} alt={profile.display_name} />
-            ) : null}
+            <AvatarImage
+              src={getAvatarUrl(profile.avatar_url, profile.display_name)}
+              alt={profile.display_name}
+            />
             <AvatarFallback>{getInitials(profile.display_name)}</AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
@@ -292,12 +293,10 @@ export function DashboardShell({
                 title="Open profile & wishlist"
               >
                 <Avatar className="h-8 w-8">
-                  {profile.avatar_url ? (
-                    <AvatarImage
-                      src={profile.avatar_url}
-                      alt={profile.display_name}
-                    />
-                  ) : null}
+                  <AvatarImage
+                    src={getAvatarUrl(profile.avatar_url, profile.display_name)}
+                    alt={profile.display_name}
+                  />
                   <AvatarFallback>
                     {getInitials(profile.display_name)}
                   </AvatarFallback>
