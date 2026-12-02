@@ -13,6 +13,8 @@ const PUBLIC_PATHS = new Set([
   "/auth/callback",
   "/api/health",
   "/api/cron/reveal",
+  "/opengraph-image",
+  "/twitter-image",
 ]);
 
 function isPublicPath(pathname: string): boolean {

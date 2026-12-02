@@ -29,6 +29,8 @@ const jetbrainsMono = JetBrains_Mono({
 const APP_TITLE = "Secret Santa 2026 | Dev Team Christmas Portal";
 const APP_DESCRIPTION =
   "A secure, festive 5-day Secret Santa game portal for our Development Team — private assignments, daily challenges, anonymous clues, gift tracking, and live automatic reveal.";
+const OG_IMAGE_ALT =
+  "Secret Santa 2026 — Development Team 5-Day Christmas Exchange Portal";
 
 export const metadata: Metadata = {
   metadataBase: new URL(getAppUrl()),
@@ -40,14 +42,32 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_IN",
+    url: "/",
     siteName: "Secret Santa 2026",
     title: APP_TITLE,
     description: APP_DESCRIPTION,
+    images: [
+      {
+        url: "/og-image.jpg",
+        width: 1200,
+        height: 630,
+        alt: OG_IMAGE_ALT,
+        type: "image/jpeg",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: APP_TITLE,
     description: APP_DESCRIPTION,
+    images: [
+      {
+        url: "/og-image.jpg",
+        width: 1200,
+        height: 630,
+        alt: OG_IMAGE_ALT,
+      },
+    ],
   },
 };
 
