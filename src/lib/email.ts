@@ -299,6 +299,9 @@ export function createSmtpTransporter(config: SmtpConfig): Transporter {
     port: config.port,
     secure: config.secure,
     pool: true,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
     auth: {
       user: config.user,
       pass: config.pass,
@@ -306,17 +309,24 @@ export function createSmtpTransporter(config: SmtpConfig): Transporter {
   });
 }
 
+export interface SendEmailResult {
+  ok: boolean;
+  error?: string;
+}
+
 /**
- * Sends a participant welcome & invite email via SMTP.
- * Returns `false` when SMTP is unconfigured or delivery fails so callers can fall back cleanly.
+ * Sends a participant welcome & invite email via SMTP and returns a detailed status.
  */
-export async function sendParticipantWelcomeEmail(
+export async function sendParticipantWelcomeEmailDetailed(
   params: ParticipantWelcomeEmailParams,
   context?: { config?: SmtpConfig | null; transporter?: Transporter | null }
-): Promise<boolean> {
+): Promise<SendEmailResult> {
   const config = context?.config !== undefined ? context.config : getSmtpConfig();
   if (!config) {
-    return false;
+    return {
+      ok: false,
+      error: "SMTP_USER and SMTP_PASS are not configured on this server.",
+    };
   }
 
   const ownsTransporter = !context?.transporter;
@@ -329,6 +339,7 @@ export async function sendParticipantWelcomeEmail(
     inviteCode: params.inviteCode,
     loginUrl: params.loginUrl,
     eventName: params.eventName,
+    existingAccount: params.existingAccount,
   });
   const html = buildParticipantInviteEmailHtml(params);
 
@@ -340,13 +351,29 @@ export async function sendParticipantWelcomeEmail(
       text,
       html,
     });
-    return true;
+    return { ok: true };
   } catch (error) {
     console.error("Failed to send participant welcome email via SMTP:", error);
-    return false;
+    const message =
+      error instanceof Error && error.message
+        ? error.message
+        : "SMTP delivery failed.";
+    return { ok: false, error: message };
   } finally {
     if (ownsTransporter) {
       transporter.close();
     }
   }
+}
+
+/**
+ * Sends a participant welcome & invite email via SMTP.
+ * Returns `false` when SMTP is unconfigured or delivery fails so callers can fall back cleanly.
+ */
+export async function sendParticipantWelcomeEmail(
+  params: ParticipantWelcomeEmailParams,
+  context?: { config?: SmtpConfig | null; transporter?: Transporter | null }
+): Promise<boolean> {
+  const result = await sendParticipantWelcomeEmailDetailed(params, context);
+  return result.ok;
 }

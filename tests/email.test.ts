@@ -4,6 +4,7 @@ import {
   buildParticipantInviteEmailHtml,
   getSmtpConfig,
   sendParticipantWelcomeEmail,
+  sendParticipantWelcomeEmailDetailed,
 } from "@/lib/email";
 import { computeInviteCodeExpiry } from "@/lib/utils";
 
@@ -215,5 +216,54 @@ describe("Gmail / SMTP Email Configuration & Delivery", () => {
     expect(sanitizedHrefHtml).toContain('href="#"');
     expect(sanitizedHrefHtml).not.toContain("javascript:");
     expect(sanitizedHrefHtml).not.toContain("Your Unique Invite Ticket");
+  });
+
+  it("returns explicit error details when SMTP is unconfigured or fails", async () => {
+    const unconfigured = await sendParticipantWelcomeEmailDetailed({
+      toEmail: "alice@example.com",
+      fullName: "Alice",
+      defaultPassword: "Welcome@12345",
+      inviteCode: "SS26-1234567890AB",
+      loginUrl: "https://example.com/login",
+      eventName: "Secret Santa 2026",
+    });
+
+    expect(unconfigured).toEqual({
+      ok: false,
+      error: "SMTP_USER and SMTP_PASS are not configured on this server.",
+    });
+
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const sendMail = vi
+      .fn()
+      .mockRejectedValue(new Error("Invalid login: 535-5.7.8 BadCredentials"));
+    const fakeTransporter = { sendMail, close: vi.fn() } as unknown as Transporter;
+
+    const failed = await sendParticipantWelcomeEmailDetailed(
+      {
+        toEmail: "alice@example.com",
+        fullName: "Alice",
+        defaultPassword: "Welcome@12345",
+        inviteCode: "SS26-1234567890AB",
+        loginUrl: "https://example.com/login",
+        eventName: "Secret Santa 2026",
+      },
+      {
+        config: {
+          host: "smtp.gmail.com",
+          port: 465,
+          secure: true,
+          user: "organizer@gmail.com",
+          pass: "wrong-pass",
+          from: "Secret Santa 2026 <organizer@gmail.com>",
+        },
+        transporter: fakeTransporter,
+      }
+    );
+
+    expect(failed).toEqual({
+      ok: false,
+      error: "Invalid login: 535-5.7.8 BadCredentials",
+    });
   });
 });

@@ -634,6 +634,11 @@ export function CreateParticipantsCard({
                               </code>
                             </span>
                           ) : null}
+                          {!item.mailSent && item.mailError ? (
+                            <span className="w-full text-[11px] text-amber-800">
+                              Auto-mail skipped: {item.mailError}
+                            </span>
+                          ) : null}
                         </div>
                       ) : (
                         <p className="text-xs text-red-700">{item.error}</p>

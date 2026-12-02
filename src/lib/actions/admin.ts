@@ -16,7 +16,7 @@ import {
 import {
   createSmtpTransporter,
   getSmtpConfig,
-  sendParticipantWelcomeEmail,
+  sendParticipantWelcomeEmailDetailed,
 } from "@/lib/email";
 import {
   computeInviteCodeExpiry,
@@ -86,6 +86,7 @@ export interface CreatedParticipantEntry {
   inviteCode: string | null;
   existingAccount?: boolean;
   mailSent: boolean;
+  mailError?: string;
   ok: boolean;
   error?: string;
 }
@@ -811,7 +812,7 @@ export async function adminCreateParticipantsAction(input: {
 
   let inviteCodes: string[] = [];
   let sharedCodeNormalized: string | null = null;
-  const warning: string | undefined = undefined;
+  let warning: string | undefined;
 
   if (resolvedMode === "shared") {
     if (!eventRow.registration_open || eventRow.event_status !== "registration") {
@@ -1016,7 +1017,7 @@ export async function adminCreateParticipantsAction(input: {
           .eq("id", created.user.id);
       }
 
-      const mailSent = await sendParticipantWelcomeEmail(
+      const mailOutcome = await sendParticipantWelcomeEmailDetailed(
         {
           toEmail: entry.email,
           fullName,
@@ -1035,7 +1036,8 @@ export async function adminCreateParticipantsAction(input: {
         password: existingAccount ? "" : parsed.data.defaultPassword,
         inviteCode,
         existingAccount,
-        mailSent,
+        mailSent: mailOutcome.ok,
+        mailError: mailOutcome.error,
         ok: true,
       });
     }
@@ -1045,6 +1047,13 @@ export async function adminCreateParticipantsAction(input: {
 
   const createdCount = results.filter((r) => r.ok).length;
   const failedCount = results.length - createdCount;
+  const unsentEntry = results.find((r) => r.ok && !r.mailSent);
+
+  if (unsentEntry) {
+    warning = !smtpConfig
+      ? "Accounts were prepared, but automatic email is disabled because SMTP_USER and SMTP_PASS are not set on this server. Use 'Send Mail' or 'Copy Mail' below."
+      : `Accounts were prepared, but automatic email delivery failed (${unsentEntry.mailError || "SMTP error"}). Check your SMTP_USER / Gmail App Password (16 chars) and use 'Send Mail' or 'Copy Mail' below.`;
+  }
 
   revalidatePath("/admin/participants");
   revalidatePath("/admin/invitations");
