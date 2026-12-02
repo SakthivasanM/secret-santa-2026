@@ -30,6 +30,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { SantaCrestLogo } from "@/components/christmas/ChristmasIllustrations";
 import { Snowfall } from "@/components/christmas/Snowfall";
+import { FormPendingModal } from "@/components/ui/loading-modal";
 import { logoutAction } from "@/lib/actions/auth";
 import type { Profile } from "@/lib/types/database";
 
@@ -208,6 +209,10 @@ export function DashboardShell({
         </Link>
 
         <form action={logoutAction}>
+          <FormPendingModal
+            title="Signing Out..."
+            description="Ending your Secret Santa 2026 session securely."
+          />
           <Button
             type="submit"
             variant="ghost"

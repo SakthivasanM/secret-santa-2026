@@ -8,6 +8,7 @@ import { loginAction, type ActionState } from "@/lib/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LoadingModal } from "@/components/ui/loading-modal";
 
 const initialState: ActionState = { ok: false };
 
@@ -33,6 +34,11 @@ export function LoginForm({
 
   return (
     <div className="space-y-5">
+      <LoadingModal
+        open={isPending}
+        title="Signing You In..."
+        description="Verifying your credentials and loading your Secret Santa portal."
+      />
       {!supabaseConfigured && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 flex gap-2.5">
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />

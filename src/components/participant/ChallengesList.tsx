@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { LoadingModal } from "@/components/ui/loading-modal";
 import { formatISTDateTime } from "@/lib/utils";
 import type { Challenge, ChallengeSubmission } from "@/lib/types/database";
 
@@ -45,6 +46,11 @@ function ChallengeItemCard({
           : "border-[#101827]/10 bg-white"
       }
     >
+      <LoadingModal
+        open={isPending}
+        title="Submitting Challenge..."
+        description={`Sending your Day ${challenge.day_number} entry for organizer review.`}
+      />
       <CardHeader>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1.5">

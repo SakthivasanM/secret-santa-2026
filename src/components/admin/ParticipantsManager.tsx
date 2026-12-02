@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { LoadingModal } from "@/components/ui/loading-modal";
 import {
   Dialog,
   DialogContent,
@@ -64,6 +65,11 @@ export function ParticipantsManager({
 
   return (
     <div className="space-y-4">
+      <LoadingModal
+        open={isPending}
+        title="Updating Participant Status..."
+        description="Applying your approval decision securely."
+      />
       {isLocked ? (
         <div className="flex items-center gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-medium text-amber-900">
           <Lock className="h-4 w-4 shrink-0" />

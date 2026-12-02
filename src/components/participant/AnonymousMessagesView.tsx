@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LoadingModal } from "@/components/ui/loading-modal";
 import { formatISTDateTime } from "@/lib/utils";
 import type {
   ReceivedSantaMessage,
@@ -44,6 +45,11 @@ export function AnonymousMessagesView({
 
   return (
     <Tabs defaultValue="from-santa" className="space-y-4">
+      <LoadingModal
+        open={isPending}
+        title="Sending Anonymous Message..."
+        description="Delivering your secret note securely without revealing your identity."
+      />
       <TabsList>
         <TabsTrigger value="from-santa">
           From My Secret Santa ({receivedMessages.length})

@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { LoadingModal } from "@/components/ui/loading-modal";
 import type { Gift, GiftStatus } from "@/lib/types/database";
 
 const initialState: SimpleActionResult = { ok: false };
@@ -66,6 +67,11 @@ export function GiftTrackerForm({
 
   return (
     <Card>
+      <LoadingModal
+        open={isPending}
+        title="Updating Gift Status..."
+        description="Saving your private gift preparation milestone."
+      />
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>

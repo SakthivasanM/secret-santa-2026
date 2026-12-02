@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { LoadingModal } from "@/components/ui/loading-modal";
 
 const initialState: SimpleActionResult = { ok: false };
 
@@ -29,6 +30,11 @@ export function CreateEventForm() {
 
   return (
     <Card>
+      <LoadingModal
+        open={isPending}
+        title="Creating Secret Santa Event..."
+        description="Saving your event schedule and seeding the 5 daily challenges."
+      />
       <CardHeader>
         <CardTitle>Create Secret Santa Event</CardTitle>
         <CardDescription>

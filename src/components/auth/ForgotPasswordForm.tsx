@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LoadingModal } from "@/components/ui/loading-modal";
 
 const initialState: ActionState = { ok: false };
 
@@ -57,6 +58,11 @@ export function ForgotPasswordForm({
   if (isResetMode) {
     return (
       <form action={resetAction} className="space-y-4">
+        <LoadingModal
+          open={resetPending}
+          title="Updating Password..."
+          description="Securing your account with your new password."
+        />
         {resetState.error && (
           <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
             {resetState.error}
@@ -106,6 +112,11 @@ export function ForgotPasswordForm({
 
   return (
     <div className="space-y-4">
+      <LoadingModal
+        open={forgotPending}
+        title="Sending Reset Link..."
+        description="Please wait while we send a password reset email to your inbox."
+      />
       {forgotState.error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
           {forgotState.error}

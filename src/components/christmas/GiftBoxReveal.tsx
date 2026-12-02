@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { LoadingModal } from "@/components/ui/loading-modal";
 import { GiftBoxIllustration } from "@/components/christmas/ChristmasIllustrations";
 import { CountdownTimer } from "@/components/christmas/CountdownTimer";
 import { formatISTDateTime, getInitials } from "@/lib/utils";
@@ -127,6 +128,11 @@ export function GiftBoxReveal({
 
   return (
     <div className="space-y-6">
+      <LoadingModal
+        open={isPending}
+        title="Sending Thank-You Note..."
+        description="Delivering your appreciation message to your Secret Santa."
+      />
       <Card className="relative overflow-hidden border-[#D6A84B]/50 bg-gradient-to-br from-[#101827] via-[#1b2438] to-[#2B1220] text-white shadow-2xl">
         <CardContent className="p-8 sm:p-12 text-center space-y-6">
           {!unwrapped ? (

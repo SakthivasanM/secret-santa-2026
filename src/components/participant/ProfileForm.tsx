@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { LoadingModal } from "@/components/ui/loading-modal";
 import type { Profile } from "@/lib/types/database";
 
 const initialState: SimpleActionResult = { ok: false };
@@ -27,6 +28,11 @@ export function ProfileForm({ profile }: { profile: Profile }) {
 
   return (
     <Card>
+      <LoadingModal
+        open={isPending}
+        title="Saving Your Profile..."
+        description="Updating your display name, team details, and gift wishlist."
+      />
       <CardHeader>
         <CardTitle>Your Christmas Profile &amp; Wishlist</CardTitle>
         <CardDescription>

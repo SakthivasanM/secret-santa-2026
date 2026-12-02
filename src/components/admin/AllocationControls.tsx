@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { LoadingModal } from "@/components/ui/loading-modal";
 
 export function AllocationControls({
   eventId,
@@ -55,6 +56,15 @@ export function AllocationControls({
 
   return (
     <div className="space-y-6">
+      <LoadingModal
+        open={isPending}
+        title={
+          participantsLocked
+            ? "Generating Secret Santa Pairings..."
+            : "Updating Registration Lock..."
+        }
+        description="Running atomic server-side database transaction."
+      />
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
           <CardContent className="p-5">

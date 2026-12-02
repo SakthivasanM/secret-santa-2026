@@ -13,6 +13,7 @@ import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { LoadingModal } from "@/components/ui/loading-modal";
 import { formatISTDateTime } from "@/lib/utils";
 import {
   hasEventAssignments,
@@ -63,6 +64,19 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
 
   return (
     <div className="space-y-6">
+      <LoadingModal
+        open={isPending || isRevealing}
+        title={
+          isRevealing
+            ? "Triggering Secret Santa Reveal..."
+            : "Saving Schedule Settings..."
+        }
+        description={
+          isRevealing
+            ? "Unlocking Secret Santa identities atomically in PostgreSQL."
+            : "Updating Asia/Kolkata schedule and event settings."
+        }
+      />
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">

@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { LoadingModal } from "@/components/ui/loading-modal";
 import { formatISTDateTime } from "@/lib/utils";
 import type {
   AdminChallengeSubmissionRow,
@@ -75,6 +76,11 @@ export function ChallengesManager({
 
   return (
     <div className="space-y-6">
+      <LoadingModal
+        open={isPending || isMutating}
+        title={isPending ? "Saving Challenge..." : "Updating Challenge Review..."}
+        description="Syncing challenge updates and participant points."
+      />
       <Card>
         <CardHeader>
           <CardTitle>

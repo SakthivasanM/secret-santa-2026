@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { LoadingModal } from "@/components/ui/loading-modal";
 import type { EventParticipant, SecretSantaEvent } from "@/lib/types/database";
 import Link from "next/link";
 
@@ -86,6 +87,11 @@ export function JoinEventForm({
 
   return (
     <Card className="max-w-xl mx-auto">
+      <LoadingModal
+        open={isPending}
+        title="Joining Secret Santa 2026..."
+        description="Validating your invitation code and submitting your registration request."
+      />
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
           <CardTitle>Redeem Team Invitation Code</CardTitle>

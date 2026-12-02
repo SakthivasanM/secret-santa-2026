@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { LoadingModal } from "@/components/ui/loading-modal";
 import { formatISTDateTime } from "@/lib/utils";
 import type { InvitationCodeSummary } from "@/lib/types/database";
 
@@ -72,6 +73,19 @@ export function InvitationsManager({
 
   return (
     <div className="space-y-6">
+      <LoadingModal
+        open={isPending || isToggling}
+        title={
+          isPending
+            ? "Generating Invitation Codes..."
+            : "Updating Invitation Code..."
+        }
+        description={
+          isPending
+            ? "Creating single-use SHA-256 hashed invite codes inside PostgreSQL."
+            : "Saving the updated invitation code status."
+        }
+      />
       <Card>
         <CardHeader>
           <CardTitle>Generate Single-Use Invitation Codes</CardTitle>
