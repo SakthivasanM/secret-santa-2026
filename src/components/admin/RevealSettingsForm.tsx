@@ -83,7 +83,7 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
             <div>
               <CardTitle>Schedule &amp; Reveal Configuration (IST)</CardTitle>
               <CardDescription>
-                Vercel Cron checks this schedule daily and you can trigger the
+                Automated scheduling checks this daily and you can trigger the
                 secure admin reveal backup at any exact time.
               </CardDescription>
             </div>
@@ -207,12 +207,12 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
                 <Clock className="h-4 w-4 shrink-0 text-[#B91C31] mt-0.5" />
                 <div className="space-y-1">
                   <p className="font-semibold text-[#101827]">
-                    Vercel Cron Endpoint: <code className="font-mono">/api/cron/reveal</code>
+                    Scheduled Reveal Endpoint: <code className="font-mono">/api/cron/reveal</code>
                   </p>
                   <p>
                     Runs automatically once daily at <code className="font-mono">0 0 * * *</code>{" "}
-                    UTC (<strong>05:30 AM IST</strong>) via <code className="font-mono">vercel.json</code>{" "}
-                    and validates <code className="font-mono">Authorization: Bearer CRON_SECRET</code>.
+                    UTC (<strong>05:30 AM IST</strong>) and validates{" "}
+                    <code className="font-mono">Authorization: Bearer CRON_SECRET</code>.
                   </p>
                   {isAfterDailyCronWindowIST(event.reveal_at) ? (
                     <p className="text-amber-800">

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Shuffle } from "lucide-react";
 import { getActiveEvent, requireAdminUser } from "@/lib/auth";
+import { fetchAdminAssignments } from "@/lib/admin-assignments";
 import { createClient } from "@/lib/supabase/server";
 import { AllocationControls } from "@/components/admin/AllocationControls";
 import { EmptyState } from "@/components/layout/EmptyState";
@@ -9,6 +10,8 @@ import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
 import {
   hasEventAssignments,
+  isEventRevealed,
+  type AdminAssignmentRow,
   type AdminEventStats,
 } from "@/lib/types/database";
 
@@ -49,6 +52,14 @@ async function AdminAllocationContent() {
   const assignmentsGenerated =
     (stats.assignments_count ?? 0) > 0 || hasEventAssignments(activeEvent);
 
+  let assignments: AdminAssignmentRow[] = [];
+  let assignmentsError: string | null = null;
+  if (assignmentsGenerated) {
+    const res = await fetchAdminAssignments(activeEvent.id);
+    assignments = res.assignments;
+    assignmentsError = res.error;
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -59,7 +70,7 @@ async function AdminAllocationContent() {
           Secret Santa Allocation
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
-          Close registrations and execute the atomic server-side pairing for{" "}
+          Manage pairings and execute the Secret Santa draw for{" "}
           <span className="font-semibold text-[#101827]">
             {activeEvent.name}
           </span>
@@ -67,10 +78,10 @@ async function AdminAllocationContent() {
         </p>
       </div>
 
-      {error ? (
+      {error || assignmentsError ? (
         <QueryErrorAlert
-          title="Unable to Load Allocation Counts"
-          message={error.message}
+          title="Unable to Load Allocation Data"
+          message={error?.message || assignmentsError || "Unknown error"}
         />
       ) : null}
 
@@ -80,6 +91,8 @@ async function AdminAllocationContent() {
         pendingCount={stats.pending_participants ?? 0}
         participantsLocked={!activeEvent.registration_open}
         assignmentsGenerated={assignmentsGenerated}
+        isRevealed={isEventRevealed(activeEvent)}
+        assignments={assignments}
       />
     </div>
   );

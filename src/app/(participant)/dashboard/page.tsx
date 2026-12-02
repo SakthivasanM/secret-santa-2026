@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   XCircle,
   ShieldAlert,
+  BellRing,
 } from "lucide-react";
 import {
   getActiveEvent,
@@ -209,9 +210,42 @@ async function ParticipantDashboardContent({
       ? Math.round((completedCount / totalChallenges) * 100)
       : 0;
 
+  const revealAlertBanner = revealed ? (
+    <div
+      role="alert"
+      className="flex flex-col gap-4 rounded-2xl border-2 border-[#D6A84B] bg-gradient-to-r from-[#FFFBEB] via-[#FEF3C7]/60 to-[#FFF1F2] p-4 shadow-md sm:flex-row sm:items-center sm:justify-between sm:p-5"
+    >
+      <div className="flex items-start gap-3.5">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#B91C31] text-white shadow-sm">
+          <BellRing className="h-5 w-5" />
+        </div>
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-bold text-[#101827] sm:text-base">
+              Your Secret Santa Is Ready to Reveal!
+            </p>
+            <Badge variant="gold">Reveal Live</Badge>
+          </div>
+          <p className="text-xs text-[#4B5563] sm:text-sm">
+            The big reveal is unlocked. Open your gift box on the Santa Reveal
+            page to discover who your Secret Santa was!
+          </p>
+        </div>
+      </div>
+      <Button asChild size="lg" className="shrink-0 shadow-sm">
+        <Link href="/reveal">
+          <Gift className="h-4 w-4" />
+          Reveal My Santa
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      </Button>
+    </div>
+  ) : null;
+
   return (
     <div className="space-y-7">
       {forbiddenBanner}
+      {revealAlertBanner}
 
       {/* Festive Welcome Hero Banner */}
       <div className="relative overflow-hidden rounded-3xl border border-[#D6A84B]/30 bg-gradient-to-br from-[#101827] via-[#172136] to-[#2B1220] p-6 text-white shadow-xl sm:p-8">
@@ -253,12 +287,32 @@ async function ParticipantDashboardContent({
           </div>
 
           <div className="lg:col-span-5 rounded-2xl border border-[#D6A84B]/30 bg-white/[0.08] p-4 backdrop-blur-xs">
-            <CountdownTimer
-              targetIso={revealed ? null : activeEvent.reveal_at}
-              label="Reveal Countdown (IST)"
-              completedText="Santa Reveal is Live!"
-              variant="dark"
-            />
+            {revealed ? (
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-start">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#D6A84B]">
+                    <Sparkles className="h-4 w-4" />
+                    <span>Santa Reveal is Live!</span>
+                  </div>
+                  <p className="text-xs text-gray-200">
+                    Your gift box is unlocked and waiting to be unwrapped.
+                  </p>
+                </div>
+                <Button asChild variant="gold" size="sm" className="w-full sm:w-auto lg:w-full">
+                  <Link href="/reveal">
+                    Unwrap My Secret Santa
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+              </div>
+            ) : (
+              <CountdownTimer
+                targetIso={activeEvent.reveal_at}
+                label="Reveal Countdown (IST)"
+                completedText="Santa Reveal is Live!"
+                variant="dark"
+              />
+            )}
           </div>
         </div>
       </div>
@@ -326,6 +380,15 @@ async function ParticipantDashboardContent({
               <p className="mt-1.5 text-xl font-bold text-[#101827]">
                 {revealed ? "Revealed!" : "Locked"}
               </p>
+              {revealed ? (
+                <Link
+                  href="/reveal"
+                  className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#B91C31] hover:underline"
+                >
+                  Open Reveal
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              ) : null}
             </div>
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#101827]/[0.06] text-[#101827]">
               <Sparkles className="h-5 w-5 text-[#D6A84B]" />

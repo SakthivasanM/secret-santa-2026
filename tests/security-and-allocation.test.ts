@@ -41,15 +41,36 @@ describe("Secret Santa Derangement Algorithm", () => {
     expect(() => generateDerangementPairs(["dup", "dup"])).toThrow();
   });
 
-  it("detects invalid self-assignments in validation", () => {
-    const check = validateAssignments(
+  it("detects invalid self-assignments and duplicate recipients in validation", () => {
+    const selfCheck = validateAssignments(
       ["a", "b"],
       [
         { santaId: "a", recipientId: "a" },
         { santaId: "b", recipientId: "b" },
       ]
     );
-    expect(check.valid).toBe(false);
+    expect(selfCheck.valid).toBe(false);
+
+    const dupCheck = validateAssignments(
+      ["a", "b", "c"],
+      [
+        { santaId: "a", recipientId: "b" },
+        { santaId: "b", recipientId: "c" },
+        { santaId: "c", recipientId: "c" },
+      ]
+    );
+    expect(dupCheck.valid).toBe(false);
+
+    const swappedCheck = validateAssignments(
+      ["a", "b", "c", "d"],
+      [
+        { santaId: "a", recipientId: "c" },
+        { santaId: "b", recipientId: "d" },
+        { santaId: "c", recipientId: "a" },
+        { santaId: "d", recipientId: "b" },
+      ]
+    );
+    expect(swappedCheck.valid).toBe(true);
   });
 });
 

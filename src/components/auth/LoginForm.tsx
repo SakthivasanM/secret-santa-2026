@@ -43,16 +43,10 @@ export function LoginForm({
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 flex gap-2.5">
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
           <div>
-            <p className="font-semibold">Supabase Not Configured Yet</p>
+            <p className="font-semibold">Portal Authentication Not Configured Yet</p>
             <p className="mt-0.5">
-              Set a valid API URL in{" "}
-              <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> (e.g.{" "}
-              <code className="font-mono">https://&lt;ref&gt;.supabase.co</code>)
-              and{" "}
-              <code className="font-mono">
-                NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-              </code>{" "}
-              in <code className="font-mono">.env.local</code>.
+              Configure the required authentication API URL and public key in{" "}
+              <code className="font-mono">.env.local</code> to activate sign-in.
             </p>
           </div>
         </div>
@@ -63,9 +57,9 @@ export function LoginForm({
           {initialError === "auth_callback_failed"
             ? "Authentication link expired or invalid. Please sign in again."
             : initialError === "profile_unavailable"
-            ? "Your account authenticated, but your profile record could not be loaded from public.profiles. Ensure the Supabase SQL migrations and table GRANT permissions have been applied."
+            ? "Your account authenticated, but your profile record could not be loaded from public.profiles. Ensure the database SQL migrations and table GRANT permissions have been applied."
             : initialError === "supabase_unconfigured"
-            ? "Supabase API URL or public key is missing/invalid in environment configuration."
+            ? "Authentication API URL or public key is missing/invalid in environment configuration."
             : initialError}
         </div>
       )}

@@ -83,7 +83,7 @@ const SECURITY_PILLARS = [
   },
   {
     icon: PartyPopper,
-    title: "Vercel Cron Automatic Reveal",
+    title: "Scheduled Automatic Reveal",
     description:
       "Scheduled in Asia/Kolkata (IST), an authenticated cron job unlocks Santa identities atomically.",
   },
@@ -330,8 +330,7 @@ export default function LandingPage() {
       <footer className="border-t border-[#101827]/10 bg-white py-6 text-center text-xs text-[#4B5563]">
         <div className="mx-auto max-w-7xl px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <p>
-            Secret Santa 2026 • Built for our Development Team with Next.js &amp;
-            Supabase
+            Secret Santa 2026 • Built for our Development Team
           </p>
           <p className="text-[#B91C31] font-medium">
             Gift Budget: ₹300–₹500 • Timezone: Asia/Kolkata (IST)

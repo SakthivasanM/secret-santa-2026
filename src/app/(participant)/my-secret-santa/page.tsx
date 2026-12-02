@@ -86,8 +86,7 @@ async function MySecretSantaContent() {
           Your Secret Receiver
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
-          Visible strictly to you via Supabase Row Level Security. Keep this a
-          festive secret!
+          Visible strictly to you only. Keep this a festive secret!
         </p>
       </div>
 

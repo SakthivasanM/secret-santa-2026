@@ -15,17 +15,17 @@ export function AuthCardShell({
   children,
 }: AuthCardShellProps) {
   return (
-    <div className="relative min-h-screen flex flex-col justify-center bg-gradient-to-br from-[#101827] via-[#172136] to-[#2B1220] px-4 py-12">
+    <div className="relative min-h-dvh flex flex-col justify-center overflow-x-hidden bg-gradient-to-br from-[#101827] via-[#172136] to-[#2B1220] px-4 py-4 sm:py-6">
       <Snowfall count={18} />
-      <div className="relative z-20 mx-auto w-full max-w-md space-y-6">
+      <div className="relative z-20 mx-auto w-full max-w-md space-y-3.5 sm:space-y-4">
         <div className="text-center">
           <Link
             href="/"
             className="inline-flex items-center gap-3 group focus:outline-none"
           >
-            <SantaCrestLogo className="h-11 w-11 transition-transform group-hover:scale-105" />
+            <SantaCrestLogo className="h-9 w-9 sm:h-10 sm:w-10 transition-transform group-hover:scale-105" />
             <div className="text-left">
-              <p className="text-lg font-bold text-white leading-tight">
+              <p className="text-base sm:text-lg font-bold text-white leading-tight">
                 Secret Santa 2026
               </p>
               <p className="text-xs text-[#D6A84B]">
@@ -36,22 +36,22 @@ export function AuthCardShell({
         </div>
 
         <Card className="border-[#D6A84B]/30 bg-white shadow-2xl">
-          <CardContent className="p-6 sm:p-8">
-            <div className="mb-6 space-y-1">
+          <CardContent className="p-5 sm:p-6">
+            <div className="mb-4 space-y-0.5">
               <h1
                 className="text-2xl font-bold text-[#101827]"
                 style={{ fontFamily: "var(--font-display)" }}
               >
                 {title}
               </h1>
-              <p className="text-sm text-[#4B5563]">{subtitle}</p>
+              <p className="text-xs sm:text-sm text-[#4B5563]">{subtitle}</p>
             </div>
             {children}
           </CardContent>
         </Card>
 
         <p className="text-center text-xs text-gray-400">
-          Protected by Supabase Auth &amp; Row Level Security
+          Private &amp; Secure Team Portal
         </p>
       </div>
     </div>

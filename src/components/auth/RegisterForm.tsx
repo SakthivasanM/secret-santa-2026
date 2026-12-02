@@ -49,19 +49,19 @@ export function RegisterForm({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <LoadingModal
         open={isPending}
         title="Creating Your Account..."
         description="Setting up your participant profile and preparing your portal."
       />
       {!supabaseConfigured && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 flex gap-2.5">
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 flex gap-2.5">
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
           <div>
-            <p className="font-semibold">Supabase Not Configured Yet</p>
+            <p className="font-semibold">Registration Not Configured Yet</p>
             <p className="mt-0.5">
-              Set Supabase credentials in <code className="font-mono">.env.local</code>{" "}
+              Set authentication credentials in <code className="font-mono">.env.local</code>{" "}
               to activate participant registration.
             </p>
           </div>
@@ -69,13 +69,13 @@ export function RegisterForm({
       )}
 
       {state.error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800">
+        <div className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs font-medium text-red-800">
           {state.error}
         </div>
       )}
 
-      <form action={formAction} className="space-y-4">
-        <div className="space-y-1.5">
+      <form action={formAction} className="space-y-3">
+        <div className="space-y-1">
           <Label htmlFor="fullName">Full Name</Label>
           <Input
             id="fullName"
@@ -83,11 +83,12 @@ export function RegisterForm({
             type="text"
             placeholder="Enter your full name"
             autoComplete="name"
+            className="h-9"
             required
           />
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <Label htmlFor="email">Work Email</Label>
           <Input
             id="email"
@@ -95,11 +96,12 @@ export function RegisterForm({
             type="email"
             placeholder="Enter your work email"
             autoComplete="email"
+            className="h-9"
             required
           />
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <Label htmlFor="password">Password</Label>
           <Input
             id="password"
@@ -107,11 +109,12 @@ export function RegisterForm({
             type="password"
             placeholder="Min 8 chars, include a number"
             autoComplete="new-password"
+            className="h-9"
             required
           />
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <Label htmlFor="confirmPassword">Confirm Password</Label>
           <Input
             id="confirmPassword"
@@ -119,14 +122,14 @@ export function RegisterForm({
             type="password"
             placeholder="Repeat your password"
             autoComplete="new-password"
+            className="h-9"
             required
           />
         </div>
 
         <Button
           type="submit"
-          className="w-full"
-          size="lg"
+          className="w-full h-10"
           disabled={isPending || !supabaseConfigured}
         >
           {isPending ? (

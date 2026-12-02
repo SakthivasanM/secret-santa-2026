@@ -11,7 +11,10 @@ import {
   Lock,
 } from "lucide-react";
 import { toast } from "sonner";
-import { updateParticipantStatusAction } from "@/lib/actions/admin";
+import {
+  bulkUpdateParticipantStatusAction,
+  updateParticipantStatusAction,
+} from "@/lib/actions/admin";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +41,7 @@ export function ParticipantsManager({
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
   const [selected, setSelected] = useState<AdminParticipantRow | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isPending, startTransition] = useTransition();
 
   const filtered = useMemo(() => {
@@ -53,6 +57,40 @@ export function ParticipantsManager({
     });
   }, [participants, filter, search]);
 
+  const validParticipantIdSet = useMemo(
+    () => new Set(participants.map((p) => p.id)),
+    [participants]
+  );
+
+  const selectedIdSet = useMemo(
+    () => new Set(selectedIds.filter((id) => validParticipantIdSet.has(id))),
+    [selectedIds, validParticipantIdSet]
+  );
+
+  const visibleSelectedCount = useMemo(
+    () => filtered.filter((p) => selectedIdSet.has(p.id)).length,
+    [filtered, selectedIdSet]
+  );
+
+  const allVisibleSelected =
+    filtered.length > 0 && visibleSelectedCount === filtered.length;
+
+  function toggleSelect(id: string) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }
+
+  function toggleSelectAllVisible() {
+    const visibleIds = filtered.map((p) => p.id);
+    if (allVisibleSelected) {
+      const visibleSet = new Set(visibleIds);
+      setSelectedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+      return;
+    }
+    setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+  }
+
   function handleDecision(id: string, status: "approved" | "rejected") {
     startTransition(async () => {
       const res = await updateParticipantStatusAction(id, status);
@@ -60,6 +98,20 @@ export function ParticipantsManager({
         toast.success(res.message);
       } else {
         toast.error(res.error || "Action failed.");
+      }
+    });
+  }
+
+  function handleBulkDecision(status: "approved" | "rejected") {
+    const ids = Array.from(selectedIdSet);
+    if (ids.length === 0) return;
+    startTransition(async () => {
+      const res = await bulkUpdateParticipantStatusAction(ids, status);
+      if (res.ok) {
+        toast.success(res.message);
+        setSelectedIds([]);
+      } else {
+        toast.error(res.error || "Bulk action failed.");
       }
     });
   }
@@ -107,6 +159,65 @@ export function ParticipantsManager({
         </div>
       </div>
 
+      {!isLocked && filtered.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-xs">
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-2 text-sm font-medium text-[#101827] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={allVisibleSelected}
+                onChange={toggleSelectAllVisible}
+                disabled={isPending}
+                aria-label="Select all visible participants"
+                className="h-4 w-4 rounded border-gray-300 accent-[#B91C31] cursor-pointer disabled:cursor-not-allowed"
+              />
+              <span>Select all ({filtered.length})</span>
+            </label>
+            {selectedIdSet.size > 0 ? (
+              <span className="text-xs font-medium text-[#4B5563]">
+                {selectedIdSet.size} selected
+              </span>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedIdSet.size > 0 ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isPending}
+                onClick={() => setSelectedIds([])}
+              >
+                Clear
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="default"
+              disabled={isPending || selectedIdSet.size === 0}
+              onClick={() => handleBulkDecision("approved")}
+            >
+              {isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Check className="h-3.5 w-3.5" />
+              )}
+              Approve Selected ({selectedIdSet.size})
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-red-700 border-red-200 hover:bg-red-50"
+              disabled={isPending || selectedIdSet.size === 0}
+              onClick={() => handleBulkDecision("rejected")}
+            >
+              <X className="h-3.5 w-3.5" />
+              Reject Selected ({selectedIdSet.size})
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       {filtered.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
@@ -125,6 +236,16 @@ export function ParticipantsManager({
             <Card key={item.id}>
               <CardContent className="p-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3.5 min-w-0">
+                  {!isLocked ? (
+                    <input
+                      type="checkbox"
+                      checked={selectedIdSet.has(item.id)}
+                      onChange={() => toggleSelect(item.id)}
+                      disabled={isPending}
+                      aria-label={`Select ${item.display_name}`}
+                      className="h-4 w-4 shrink-0 rounded border-gray-300 accent-[#B91C31] cursor-pointer disabled:cursor-not-allowed"
+                    />
+                  ) : null}
                   <Avatar className="h-11 w-11">
                     <AvatarImage
                       src={getAvatarUrl(item.avatar_url, item.display_name)}

@@ -78,6 +78,20 @@ export interface MyAssignmentProfile {
   gift_preferences: string | null;
 }
 
+export interface AdminAssignmentRow {
+  assignment_id: string;
+  santa_id: string;
+  santa_name: string;
+  santa_email: string | null;
+  santa_department: string | null;
+  santa_avatar_url: string | null;
+  recipient_id: string;
+  recipient_name: string;
+  recipient_email: string | null;
+  recipient_department: string | null;
+  recipient_avatar_url: string | null;
+}
+
 export interface Challenge {
   id: string;
   event_id: string;

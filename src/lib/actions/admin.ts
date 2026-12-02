@@ -6,6 +6,10 @@ import { requireAdminUser } from "@/lib/auth";
 import { parseTimestampInIST } from "@/lib/cron-reveal";
 import { createClient } from "@/lib/supabase/server";
 import {
+  reshuffleAdminAssignments,
+  saveAdminAssignments,
+} from "@/lib/admin-assignments";
+import {
   createEventSchema,
   updateRevealSettingsSchema,
 } from "@/lib/validations/event";
@@ -17,10 +21,25 @@ const participantDecisionSchema = z.object({
   participantId: uuidSchema,
   status: z.enum(["approved", "rejected"]),
 });
+const bulkParticipantDecisionSchema = z.object({
+  participantIds: z.array(uuidSchema).min(1, "Select at least one participant.").max(200),
+  status: z.enum(["approved", "rejected"]),
+});
 const reviewSubmissionSchema = z.object({
   submissionId: uuidSchema,
   status: z.enum(["approved", "rejected"]),
   pointsAwarded: z.number().int().min(0).max(500),
+});
+const updateAssignmentsSchema = z.object({
+  eventId: uuidSchema,
+  pairs: z
+    .array(
+      z.object({
+        santaId: uuidSchema,
+        recipientId: uuidSchema,
+      })
+    )
+    .min(2, "At least 2 pairings are required."),
 });
 
 export interface SimpleActionResult {
@@ -136,6 +155,38 @@ export async function updateEventRegistrationAction(
   };
 }
 
+function revalidateParticipantViews() {
+  revalidatePath("/admin/participants");
+  revalidatePath("/admin/allocation");
+  revalidatePath("/admin/dashboard");
+  revalidatePath("/dashboard");
+}
+
+async function applyParticipantStatus(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  participantId: string,
+  status: "approved" | "rejected"
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { data, error } = await supabase.rpc("admin_update_participant_status", {
+    p_participant_id: participantId,
+    p_status: status,
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  const result = data as { ok?: boolean; error?: string } | null;
+  if (!result?.ok) {
+    return {
+      ok: false,
+      error: result?.error || "Failed to update participant status.",
+    };
+  }
+
+  return { ok: true };
+}
+
 export async function updateParticipantStatusAction(
   participantId: string,
   status: "approved" | "rejected"
@@ -154,30 +205,66 @@ export async function updateParticipantStatusAction(
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_update_participant_status", {
-    p_participant_id: parsed.data.participantId,
-    p_status: parsed.data.status,
-  });
+  const outcome = await applyParticipantStatus(
+    supabase,
+    parsed.data.participantId,
+    parsed.data.status
+  );
 
-  if (error) {
-    return { ok: false, error: error.message };
+  if (!outcome.ok) {
+    return { ok: false, error: outcome.error };
   }
 
-  const result = data as { ok?: boolean; error?: string } | null;
-  if (!result?.ok) {
-    return {
-      ok: false,
-      error: result?.error || "Failed to update participant status.",
-    };
-  }
-
-  revalidatePath("/admin/participants");
-  revalidatePath("/admin/allocation");
-  revalidatePath("/admin/dashboard");
-  revalidatePath("/dashboard");
+  revalidateParticipantViews();
   return {
     ok: true,
     message: `Participant ${parsed.data.status}.`,
+  };
+}
+
+export async function bulkUpdateParticipantStatusAction(
+  participantIds: string[],
+  status: "approved" | "rejected"
+): Promise<SimpleActionResult> {
+  await requireAdminUser();
+
+  const uniqueIds = Array.from(new Set(participantIds));
+  const parsed = bulkParticipantDecisionSchema.safeParse({
+    participantIds: uniqueIds,
+    status,
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid bulk participant decision.",
+    };
+  }
+
+  const supabase = await createClient();
+  const outcomes = await Promise.all(
+    parsed.data.participantIds.map((id) =>
+      applyParticipantStatus(supabase, id, parsed.data.status)
+    )
+  );
+
+  const succeeded = outcomes.filter((o) => o.ok).length;
+  const failed = outcomes.filter((o) => !o.ok);
+
+  if (succeeded === 0) {
+    return {
+      ok: false,
+      error: failed[0]?.error || "Failed to update selected participants.",
+    };
+  }
+
+  revalidateParticipantViews();
+  const label = succeeded === 1 ? "participant" : "participants";
+  return {
+    ok: true,
+    message:
+      failed.length > 0
+        ? `${succeeded} ${label} ${parsed.data.status}; ${failed.length} failed.`
+        : `${succeeded} ${label} ${parsed.data.status}.`,
   };
 }
 
@@ -237,6 +324,17 @@ export async function toggleParticipantsLockAction(
   };
 }
 
+function revalidateAssignmentViews() {
+  revalidatePath("/admin/allocation");
+  revalidatePath("/admin/dashboard");
+  revalidatePath("/admin/events");
+  revalidatePath("/dashboard");
+  revalidatePath("/my-secret-santa");
+  revalidatePath("/gifts");
+  revalidatePath("/messages");
+  revalidatePath("/reveal");
+}
+
 export async function generateAssignmentsAction(
   eventId: string
 ): Promise<SimpleActionResult> {
@@ -269,16 +367,65 @@ export async function generateAssignmentsAction(
     };
   }
 
-  revalidatePath("/admin/allocation");
-  revalidatePath("/admin/dashboard");
-  revalidatePath("/admin/events");
-  revalidatePath("/dashboard");
-  revalidatePath("/my-secret-santa");
+  revalidateAssignmentViews();
   return {
     ok: true,
-    message:
-      result.message ||
-      "Secret Santa assignments generated! Pairings remain strictly hidden.",
+    message: result.message || "Secret Santa assignments generated!",
+  };
+}
+
+export async function updateAssignmentsAction(
+  eventId: string,
+  pairs: Array<{ santaId: string; recipientId: string }>
+): Promise<SimpleActionResult> {
+  await requireAdminUser();
+  const parsed = updateAssignmentsSchema.safeParse({ eventId, pairs });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid Secret Santa pairings.",
+    };
+  }
+
+  const result = await saveAdminAssignments(
+    parsed.data.eventId,
+    parsed.data.pairs
+  );
+  if (!result.ok) {
+    return {
+      ok: false,
+      error: result.error || "Failed to update Secret Santa pairings.",
+    };
+  }
+
+  revalidateAssignmentViews();
+  return {
+    ok: true,
+    message: result.message || "Secret Santa pairings updated.",
+  };
+}
+
+export async function reshuffleAssignmentsAction(
+  eventId: string
+): Promise<SimpleActionResult> {
+  await requireAdminUser();
+  const parsedId = uuidSchema.safeParse(eventId);
+  if (!parsedId.success) {
+    return { ok: false, error: "Invalid event ID." };
+  }
+
+  const result = await reshuffleAdminAssignments(parsedId.data);
+  if (!result.ok) {
+    return {
+      ok: false,
+      error: result.error || "Failed to reshuffle Secret Santa pairings.",
+    };
+  }
+
+  revalidateAssignmentViews();
+  return {
+    ok: true,
+    message: result.message || "Secret Santa pairings reshuffled.",
   };
 }
 
