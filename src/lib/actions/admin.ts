@@ -11,9 +11,11 @@ import {
   saveAdminAssignments,
 } from "@/lib/admin-assignments";
 import {
-  buildParticipantInviteEmailText,
-  deriveFirstNameFromEmail,
-} from "@/lib/utils";
+  createSmtpTransporter,
+  getSmtpConfig,
+  sendParticipantWelcomeEmail,
+} from "@/lib/email";
+import { deriveFirstNameFromEmail } from "@/lib/utils";
 import {
   createEventSchema,
   updateRevealSettingsSchema,
@@ -677,49 +679,6 @@ export async function triggerManualRevealAction(
   };
 }
 
-async function trySendParticipantWelcomeEmail(params: {
-  toEmail: string;
-  fullName: string;
-  defaultPassword: string;
-  inviteCode: string | null;
-  loginUrl: string;
-  eventName: string;
-}): Promise<boolean> {
-  const apiKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.EMAIL_FROM;
-  if (!apiKey || !fromEmail) {
-    return false;
-  }
-
-  const text = buildParticipantInviteEmailText({
-    fullName: params.fullName,
-    email: params.toEmail,
-    password: params.defaultPassword,
-    inviteCode: params.inviteCode,
-    loginUrl: params.loginUrl,
-    eventName: params.eventName,
-  });
-
-  try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: [params.toEmail],
-        subject: `${params.eventName} — Your Login Details & Invite Ticket`,
-        text,
-      }),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
-
 export async function adminCreateParticipantsAction(input: {
   eventId: string;
   defaultPassword: string;
@@ -814,62 +773,71 @@ export async function adminCreateParticipantsAction(input: {
   const adminClient = createServiceRoleClient();
   const loginUrl = `${getAppUrl()}/login`;
   const results: CreatedParticipantEntry[] = [];
+  const smtpConfig = getSmtpConfig();
+  const smtpTransporter = smtpConfig ? createSmtpTransporter(smtpConfig) : null;
 
-  for (let i = 0; i < parsed.data.entries.length; i++) {
-    const entry = parsed.data.entries[i];
-    const fullName =
-      entry.fullName && entry.fullName.length >= 2
-        ? entry.fullName
-        : deriveFirstNameFromEmail(entry.email);
-    const inviteCode = inviteCodes[i] ?? null;
+  try {
+    for (let i = 0; i < parsed.data.entries.length; i++) {
+      const entry = parsed.data.entries[i];
+      const fullName =
+        entry.fullName && entry.fullName.length >= 2
+          ? entry.fullName
+          : deriveFirstNameFromEmail(entry.email);
+      const inviteCode = inviteCodes[i] ?? null;
 
-    const { data: created, error: createErr } =
-      await adminClient.auth.admin.createUser({
-        email: entry.email,
-        password: parsed.data.defaultPassword,
-        email_confirm: true,
-        user_metadata: {
-          full_name: fullName,
-          display_name: fullName,
-          must_change_password: true,
+      const { data: created, error: createErr } =
+        await adminClient.auth.admin.createUser({
+          email: entry.email,
+          password: parsed.data.defaultPassword,
+          email_confirm: true,
+          user_metadata: {
+            full_name: fullName,
+            display_name: fullName,
+            must_change_password: true,
+          },
+        });
+
+      if (createErr || !created.user) {
+        results.push({
+          email: entry.email,
+          fullName,
+          password: parsed.data.defaultPassword,
+          inviteCode,
+          mailSent: false,
+          ok: false,
+          error: createErr?.message || "Failed to create account.",
+        });
+        continue;
+      }
+
+      await adminClient
+        .from("profiles")
+        .update({ display_name: fullName })
+        .eq("id", created.user.id);
+
+      const mailSent = await sendParticipantWelcomeEmail(
+        {
+          toEmail: entry.email,
+          fullName,
+          defaultPassword: parsed.data.defaultPassword,
+          inviteCode,
+          loginUrl,
+          eventName: eventRow.name,
         },
-      });
+        { config: smtpConfig, transporter: smtpTransporter }
+      );
 
-    if (createErr || !created.user) {
       results.push({
         email: entry.email,
         fullName,
         password: parsed.data.defaultPassword,
         inviteCode,
-        mailSent: false,
-        ok: false,
-        error: createErr?.message || "Failed to create account.",
+        mailSent,
+        ok: true,
       });
-      continue;
     }
-
-    await adminClient
-      .from("profiles")
-      .update({ display_name: fullName })
-      .eq("id", created.user.id);
-
-    const mailSent = await trySendParticipantWelcomeEmail({
-      toEmail: entry.email,
-      fullName,
-      defaultPassword: parsed.data.defaultPassword,
-      inviteCode,
-      loginUrl,
-      eventName: eventRow.name,
-    });
-
-    results.push({
-      email: entry.email,
-      fullName,
-      password: parsed.data.defaultPassword,
-      inviteCode,
-      mailSent,
-      ok: true,
-    });
+  } finally {
+    smtpTransporter?.close();
   }
 
   const createdCount = results.filter((r) => r.ok).length;

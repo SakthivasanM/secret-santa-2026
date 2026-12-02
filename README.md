@@ -72,6 +72,10 @@ Copy `.env.example` to `.env.local` and populate all values:
 | `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`) | Server-only | Supabase secret / service role key (used ONLY by `/api/cron/reveal`) |
 | `INVITE_CODE_PEPPER` | Server-only | Random 32+ char secret for HMAC-SHA256 invitation hashing |
 | `CRON_SECRET` | Server-only | Random 32+ char secret sent by Vercel Cron in `Authorization: Bearer ...` |
+| `SMTP_USER` *(optional)* | Server-only | Gmail or SMTP username (e.g. `yourname@gmail.com`) for auto-sending participant invite emails |
+| `SMTP_PASS` *(optional)* | Server-only | Gmail 16-char App Password or SMTP password |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` *(optional)* | Server-only | SMTP server overrides (default: `smtp.gmail.com`, `465`, `true`) |
+| `EMAIL_FROM` *(optional)* | Server-only | Custom sender header (default: `Secret Santa 2026 <SMTP_USER>`) |
 
 ---
 
