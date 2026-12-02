@@ -9,7 +9,7 @@ import {
   type SimpleActionResult,
 } from "@/lib/actions/admin";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -84,22 +84,33 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
 
             <div className="space-y-1.5">
               <Label htmlFor="startAt">Event Start Date &amp; Time (IST)</Label>
-              <Input
+              <DateTimePicker
                 id="startAt"
                 name="startAt"
-                type="datetime-local"
                 defaultValue={toISTDatetimeLocal(event.start_at, "2026-12-21T09:00")}
+                presets={[
+                  { label: "09:00 AM", time24: "09:00" },
+                  { label: "10:00 AM", time24: "10:00" },
+                  { label: "12:00 PM", time24: "12:00" },
+                  { label: "06:00 PM", time24: "18:00" },
+                ]}
                 required
               />
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="revealAt">Reveal Date &amp; Time (IST)</Label>
-              <Input
+              <DateTimePicker
                 id="revealAt"
                 name="revealAt"
-                type="datetime-local"
                 defaultValue={toISTDatetimeLocal(event.reveal_at, "2026-12-25T05:30")}
+                align="right"
+                presets={[
+                  { label: "05:30 AM (Cron)", time24: "05:30" },
+                  { label: "12:00 PM", time24: "12:00" },
+                  { label: "06:00 PM", time24: "18:00" },
+                  { label: "08:00 PM", time24: "20:00" },
+                ]}
                 required
               />
             </div>

@@ -9,6 +9,7 @@ import {
   type InviteCreateResult,
 } from "@/lib/actions/invitations";
 import { Button } from "@/components/ui/button";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -157,11 +158,17 @@ export function InvitationsManager({
 
             <div className="space-y-1.5">
               <Label htmlFor="expiresAt">Expiration Date &amp; Time (IST)</Label>
-              <Input
+              <DateTimePicker
                 id="expiresAt"
                 name="expiresAt"
-                type="datetime-local"
                 defaultValue={toDefaultExpiryIST(startAtIso)}
+                align="right"
+                presets={[
+                  { label: "08:00 AM", time24: "08:00" },
+                  { label: "12:00 PM", time24: "12:00" },
+                  { label: "06:00 PM", time24: "18:00" },
+                  { label: "11:59 PM", time24: "23:59" },
+                ]}
                 required
               />
             </div>
