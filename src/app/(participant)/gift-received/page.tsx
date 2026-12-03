@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth";
 import { fetchParticipantGameFlowData } from "@/lib/game-flow";
 import { GiftReceivedPanel } from "@/components/participant/GiftReceivedPanel";
+import { ParticipantSectionTabs } from "@/components/participant/ParticipantSectionTabs";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 
@@ -57,6 +58,13 @@ async function GiftReceivedContent() {
           Track your incoming gift and confirm receipt once delivered.
         </p>
       </div>
+
+      <ParticipantSectionTabs
+        tabs={[
+          { href: "/my-gift", label: "Gift I'm Giving" },
+          { href: "/gift-received", label: "Gift Received & Board" },
+        ]}
+      />
 
       <GiftReceivedPanel
         key={activeEvent.id}

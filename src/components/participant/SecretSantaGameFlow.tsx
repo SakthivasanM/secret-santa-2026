@@ -42,6 +42,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadingModal } from "@/components/ui/loading-modal";
+import { TeammateGuessSelect } from "@/components/participant/TeammateGuessSelect";
 import { formatISTDateTime, getAvatarUrl, getInitials } from "@/lib/utils";
 import {
   computeReceiverGameStage,
@@ -391,23 +392,15 @@ export function SecretSantaGameFlow({
                       <Label htmlFor="guessedSantaId">
                         Who do you think is your Secret Santa?
                       </Label>
-                      <select
+                      <TeammateGuessSelect
                         id="guessedSantaId"
                         name="guessedSantaId"
                         value={selectedGuessId}
-                        onChange={(e) => setSelectedGuessId(e.target.value)}
-                        required
+                        onValueChange={setSelectedGuessId}
+                        candidates={candidates}
                         disabled={isGuessPending}
-                        className="flex h-10 w-full rounded-xl border border-[#101827]/15 bg-white px-3 py-2 text-sm text-[#101827] focus:outline-none focus:ring-2 focus:ring-[#D6A84B]"
-                      >
-                        <option value="">Select a teammate...</option>
-                        {candidates.map((c) => (
-                          <option key={c.user_id} value={c.user_id}>
-                            {c.display_name}
-                            {c.department ? ` (${c.department})` : ""}
-                          </option>
-                        ))}
-                      </select>
+                        placeholder="Select a teammate..."
+                      />
                     </div>
 
                     <div className="space-y-1.5">

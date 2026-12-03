@@ -22,15 +22,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { LoadingModal } from "@/components/ui/loading-modal";
-import { formatISTDateTime } from "@/lib/utils";
+import { TeammateGuessSelect } from "@/components/participant/TeammateGuessSelect";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { formatISTDateTime, getAvatarUrl, getInitials } from "@/lib/utils";
 import type { GuessCandidate, ReceiverGameState } from "@/lib/types/database";
 
 const initialState: SimpleActionResult = { ok: false };
@@ -126,10 +121,26 @@ export function FindYourSantaForm({
                 <CheckCircle2 className="h-5 w-5 text-emerald-700" />
                 Challenge 1 Completed!
               </div>
-              <p className="text-sm text-[#101827]">
-                Your recorded guess:{" "}
-                <strong>{receiverState.guessed_santa_name || "Submitted"}</strong>
-              </p>
+              <div className="flex flex-wrap items-center gap-2 text-sm text-[#101827]">
+                <span>Your recorded guess:</span>
+                <span className="inline-flex items-center gap-2 rounded-full bg-white px-2.5 py-1 border border-emerald-200 font-semibold">
+                  <Avatar className="h-5 w-5 border border-[#D6A84B]/40">
+                    <AvatarImage
+                      src={getAvatarUrl(
+                        candidates.find(
+                          (c) => c.user_id === receiverState.guessed_santa_id
+                        )?.avatar_url,
+                        receiverState.guessed_santa_name || "Teammate"
+                      )}
+                      alt={receiverState.guessed_santa_name || "Teammate"}
+                    />
+                    <AvatarFallback className="text-[9px]">
+                      {getInitials(receiverState.guessed_santa_name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span>{receiverState.guessed_santa_name || "Submitted"}</span>
+                </span>
+              </div>
               {receiverState.guess_message ? (
                 <p className="text-xs text-[#4B5563]">
                   Your explanation: &ldquo;{receiverState.guess_message}&rdquo;
@@ -165,33 +176,19 @@ export function FindYourSantaForm({
         ) : (
           <form action={formAction} className="space-y-4">
             <input type="hidden" name="eventId" value={eventId} />
-            <input
-              type="hidden"
-              name="guessedSantaId"
-              value={selectedGuessId}
-            />
 
             <div className="space-y-1.5">
               <Label htmlFor="guessSelect">
                 Who do you think your Secret Santa is?
               </Label>
-              <Select
+              <TeammateGuessSelect
+                id="guessSelect"
+                name="guessedSantaId"
                 value={selectedGuessId}
                 onValueChange={setSelectedGuessId}
+                candidates={candidates}
                 disabled={isPending}
-              >
-                <SelectTrigger id="guessSelect">
-                  <SelectValue placeholder="Choose a teammate..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {candidates.map((c) => (
-                    <SelectItem key={c.user_id} value={c.user_id}>
-                      {c.display_name}
-                      {c.department ? ` — ${c.department}` : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              />
             </div>
 
             <div className="space-y-1.5">

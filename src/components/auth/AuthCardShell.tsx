@@ -26,10 +26,10 @@ export function AuthCardShell({
             <SantaCrestLogo className="h-9 w-9 sm:h-10 sm:w-10 transition-transform group-hover:scale-105" />
             <div className="text-left">
               <p className="text-base sm:text-lg font-bold text-white leading-tight">
-                Secret Santa 2026
+                Kryptos Secret Santa 2026
               </p>
               <p className="text-xs text-[#D6A84B]">
-                Development Team Portal
+                Kryptos Company Portal
               </p>
             </div>
           </Link>
@@ -51,7 +51,7 @@ export function AuthCardShell({
         </Card>
 
         <p className="text-center text-xs text-gray-400">
-          Private &amp; Secure Team Portal
+          Private &amp; Secure Kryptos Team Portal
         </p>
       </div>
     </div>

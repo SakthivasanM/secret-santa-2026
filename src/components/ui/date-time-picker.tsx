@@ -60,7 +60,7 @@ const SHORT_MONTHS = [
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
 const DEFAULT_PRESETS: TimePreset[] = [
-  { label: "05:30 AM (Cron)", time24: "05:30" },
+  { label: "05:30 AM", time24: "05:30" },
   { label: "09:00 AM", time24: "09:00" },
   { label: "12:00 PM", time24: "12:00" },
   { label: "06:00 PM", time24: "18:00" },

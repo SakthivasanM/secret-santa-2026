@@ -5,6 +5,7 @@ import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { fetchAdminGameFlow } from "@/lib/game-flow";
 import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { AdminDaresConsole } from "@/components/admin/AdminDaresConsole";
+import { SectionTabs } from "@/components/layout/SectionTabs";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
@@ -46,6 +47,13 @@ async function AdminDaresContent() {
           Approving a dare unlocks the Gift Delivery stage for that pair.
         </p>
       </div>
+
+      <SectionTabs
+        tabs={[
+          { href: "/admin/dares", label: "Dare Management" },
+          { href: "/admin/gifts", label: "Gift Progress" },
+        ]}
+      />
 
       <AdminEventSwitcher
         events={events}

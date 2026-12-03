@@ -39,14 +39,6 @@ function toISTDatetimeLocal(iso: string | null, fallback: string): string {
   return new Date(istMs).toISOString().slice(0, 16);
 }
 
-function isAfterDailyCronWindowIST(iso: string | null): boolean {
-  if (!iso) return false;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return false;
-  const istTime = toISTDatetimeLocal(iso, "2026-12-25T05:30").slice(11, 16);
-  return istTime > "05:30";
-}
-
 export function RevealSettingsForm({
   event,
   allocationLocked = false,
@@ -110,8 +102,9 @@ export function RevealSettingsForm({
             <div>
               <CardTitle>Schedule &amp; Reveal Configuration (IST)</CardTitle>
               <CardDescription>
-                Automated scheduling checks this daily and you can trigger the
-                secure admin reveal backup at any exact time.
+                Configure your event schedule in IST. Official Secret Santa
+                reveal is strictly Admin-triggered once 100% of approved
+                participants complete Challenge 1.
               </CardDescription>
             </div>
             <Badge variant={revealed ? "success" : "gold"}>
@@ -147,7 +140,7 @@ export function RevealSettingsForm({
                 defaultValue={toISTDatetimeLocal(event.reveal_at, "2026-12-25T05:30")}
                 align="right"
                 presets={[
-                  { label: "05:30 AM (Cron)", time24: "05:30" },
+                  { label: "05:30 AM", time24: "05:30" },
                   { label: "12:00 PM", time24: "12:00" },
                   { label: "06:00 PM", time24: "18:00" },
                   { label: "08:00 PM", time24: "20:00" },
@@ -209,7 +202,7 @@ export function RevealSettingsForm({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-[#B91C31]" />
-            Automatic Cron &amp; Admin Reveal Backup
+            Admin-Controlled Global Reveal
           </CardTitle>
           <CardDescription>
             Current target reveal time:{" "}
@@ -259,12 +252,6 @@ export function RevealSettingsForm({
                       Click Reveal All Secret Santas when you are ready.
                     </p>
                   )}
-                  {isAfterDailyCronWindowIST(event.reveal_at) ? (
-                    <p className="text-amber-800">
-                      Scheduled time is after 05:30 AM IST — use the Admin
-                      reveal control below once Challenge 1 reaches 100%.
-                    </p>
-                  ) : null}
                 </div>
               </div>
 

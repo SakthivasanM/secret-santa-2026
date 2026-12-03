@@ -12,6 +12,7 @@ import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { fetchEventGiftReceivedBoard } from "@/lib/game-flow";
 import { createClient } from "@/lib/supabase/server";
 import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
+import { SectionTabs } from "@/components/layout/SectionTabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -80,6 +81,13 @@ async function AdminGiftsContent() {
           without exposing private gift notes.
         </p>
       </div>
+
+      <SectionTabs
+        tabs={[
+          { href: "/admin/dares", label: "Dare Management" },
+          { href: "/admin/gifts", label: "Gift Progress" },
+        ]}
+      />
 
       <AdminEventSwitcher
         events={events}

@@ -37,10 +37,10 @@ export default function RootError({
             <SantaCrestLogo className="h-10 w-10 transition-transform group-hover:scale-105" />
             <div className="text-left">
               <p className="text-base font-bold text-white leading-tight">
-                Secret Santa 2026
+                Kryptos Secret Santa 2026
               </p>
               <p className="text-xs text-[#D6A84B]">
-                Development Team Portal
+                Kryptos Company Portal
               </p>
             </div>
           </Link>

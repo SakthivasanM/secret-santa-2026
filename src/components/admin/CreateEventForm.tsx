@@ -56,7 +56,7 @@ export function CreateEventForm() {
             <Input
               id="name"
               name="name"
-              defaultValue="Development Team Secret Santa 2026"
+              defaultValue="Kryptos Secret Santa 2026"
               required
             />
           </div>
@@ -66,7 +66,7 @@ export function CreateEventForm() {
             <Textarea
               id="description"
               name="description"
-              defaultValue="Development Team Secret Santa 2026 — guess your Secret Santa, celebrate the Admin-controlled reveal, complete a workplace dare, and exchange a ₹300–₹500 gift!"
+              defaultValue="Kryptos Secret Santa 2026 — guess your Secret Santa, celebrate the Admin-controlled reveal, complete a workplace dare, and exchange a ₹300–₹500 gift!"
             />
           </div>
 

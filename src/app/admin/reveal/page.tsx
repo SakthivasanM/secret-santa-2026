@@ -6,6 +6,7 @@ import { fetchAdminChallenge1Progress } from "@/lib/game-flow";
 import { createClient } from "@/lib/supabase/server";
 import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { AdminRevealConsole } from "@/components/admin/AdminRevealConsole";
+import { SectionTabs } from "@/components/layout/SectionTabs";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import {
@@ -63,6 +64,14 @@ async function AdminRevealContent() {
           everyone completes Challenge 1.
         </p>
       </div>
+
+      <SectionTabs
+        tabs={[
+          { href: "/admin/allocation", label: "1. Pairs & Lock" },
+          { href: "/admin/find-your-santa", label: "2. Challenge 1 Progress" },
+          { href: "/admin/reveal", label: "3. Global Reveal" },
+        ]}
+      />
 
       <AdminEventSwitcher
         events={events}

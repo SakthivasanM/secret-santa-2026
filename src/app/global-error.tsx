@@ -25,7 +25,7 @@ export default function GlobalError({
   return (
     <html lang="en">
       <body className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-[#101827] via-[#172136] to-[#2B1220] px-4 py-8 text-[#101827]">
-        <title>Something Went Wrong | Secret Santa 2026</title>
+        <title>Something Went Wrong | Kryptos Secret Santa 2026</title>
         <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[#D6A84B]/40 bg-white shadow-2xl">
           <div className="h-1.5 w-full bg-gradient-to-r from-[#B91C31] via-[#D6A84B] to-[#101827]" />
           <div className="p-8 text-center space-y-4">

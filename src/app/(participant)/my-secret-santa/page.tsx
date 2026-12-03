@@ -18,6 +18,7 @@ import {
 import { fetchParticipantGameFlowData } from "@/lib/game-flow";
 import { createClient } from "@/lib/supabase/server";
 import { GiftBoxReveal } from "@/components/christmas/GiftBoxReveal";
+import { ParticipantSectionTabs } from "@/components/participant/ParticipantSectionTabs";
 import {
   Card,
   CardContent,
@@ -110,6 +111,13 @@ async function MySecretSantaContent() {
           and manage your assigned Receiver&apos;s gift preferences.
         </p>
       </div>
+
+      <ParticipantSectionTabs
+        tabs={[
+          { href: "/my-secret-santa", label: "Reveal & My Receiver" },
+          { href: "/find-your-santa", label: "Challenge 1: Find Your Santa" },
+        ]}
+      />
 
       {/* Section A: Who Your Secret Santa Is */}
       {revealed && revealedSanta ? (
@@ -225,7 +233,7 @@ async function MySecretSantaContent() {
                     {recipient.display_name}
                   </CardTitle>
                   <CardDescription>
-                    {recipient.department || "Development Team"}
+                    {recipient.department || "Kryptos"}
                     {recipient.designation ? ` • ${recipient.designation}` : ""}
                   </CardDescription>
                 </div>

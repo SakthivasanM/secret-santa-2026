@@ -58,7 +58,7 @@ export function LoadingModal({
 
           <div className="inline-flex items-center gap-2 rounded-full border border-[#D6A84B]/30 bg-[#F3F4F6] px-3 py-1 text-[11px] font-semibold text-[#101827]">
             <Loader2 className="h-3.5 w-3.5 animate-spin text-[#B91C31]" />
-            <span>Secret Santa 2026</span>
+            <span>Kryptos Secret Santa 2026</span>
           </div>
         </div>
       </div>

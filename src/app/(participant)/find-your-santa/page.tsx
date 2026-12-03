@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth";
 import { fetchParticipantGameFlowData } from "@/lib/game-flow";
 import { FindYourSantaForm } from "@/components/participant/FindYourSantaForm";
+import { ParticipantSectionTabs } from "@/components/participant/ParticipantSectionTabs";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
@@ -58,6 +59,13 @@ async function FindYourSantaContent() {
           Guess who your Secret Santa is for <strong>{activeEvent.name}</strong>.
         </p>
       </div>
+
+      <ParticipantSectionTabs
+        tabs={[
+          { href: "/my-secret-santa", label: "Reveal & My Receiver" },
+          { href: "/find-your-santa", label: "Challenge 1: Find Your Santa" },
+        ]}
+      />
 
       {gameFlow.error ? (
         <QueryErrorAlert

@@ -12,15 +12,15 @@ export function PublicNavbar() {
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-bold tracking-tight text-white">
-                Secret Santa 2026
+                Kryptos Secret Santa
               </span>
               <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-[#D6A84B]/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#D6A84B]">
                 <Sparkles className="h-2.5 w-2.5" />
-                Dev Team
+                2026
               </span>
             </div>
             <p className="text-[11px] text-gray-400 hidden sm:block">
-              5-Day Christmas Exchange Portal
+              Kryptos Christmas Gift Exchange Portal
             </p>
           </div>
         </Link>

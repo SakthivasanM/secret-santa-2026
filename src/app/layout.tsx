@@ -26,24 +26,24 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-const APP_TITLE = "Secret Santa 2026 | Dev Team Christmas Portal";
+const APP_TITLE = "Kryptos Secret Santa 2026 | Company Christmas Portal";
 const APP_DESCRIPTION =
-  "A secure, festive 5-day Secret Santa game portal for our Development Team — private assignments, daily challenges, anonymous clues, gift tracking, and live automatic reveal.";
+  "A secure, festive Secret Santa game portal for Kryptos — Secret Santa guessing, Admin-gated global reveal, workplace dares, gift tracking, and live receipt celebration.";
 const OG_IMAGE_ALT =
-  "Secret Santa 2026 — Development Team 5-Day Christmas Exchange Portal";
+  "Kryptos Secret Santa 2026 — Company Christmas Gift Exchange Portal";
 
 export const metadata: Metadata = {
   metadataBase: new URL(getAppUrl()),
   title: {
     default: APP_TITLE,
-    template: "%s | Secret Santa 2026",
+    template: "%s | Kryptos Secret Santa 2026",
   },
   description: APP_DESCRIPTION,
   openGraph: {
     type: "website",
     locale: "en_IN",
     url: "/",
-    siteName: "Secret Santa 2026",
+    siteName: "Kryptos Secret Santa 2026",
     title: APP_TITLE,
     description: APP_DESCRIPTION,
     images: [

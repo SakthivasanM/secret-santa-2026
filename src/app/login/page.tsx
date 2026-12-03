@@ -32,7 +32,7 @@ export default function LoginPage({
   return (
     <AuthCardShell
       title="Welcome Back, Elf"
-      subtitle="Sign in to view your Secret Receiver, daily challenges, and clues."
+      subtitle="Sign in to follow your Secret Santa journey, dares, and gift status."
     >
       <Suspense fallback={<Skeleton className="h-72 w-full" />}>
         <LoginContent searchParams={searchParams} />

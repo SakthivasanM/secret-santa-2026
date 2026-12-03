@@ -5,6 +5,7 @@ import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { fetchAdminChallenge1Progress } from "@/lib/game-flow";
 import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { RevealSettingsForm } from "@/components/admin/RevealSettingsForm";
+import { SectionTabs } from "@/components/layout/SectionTabs";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { isAllocationLocked } from "@/lib/types/database";
@@ -46,6 +47,14 @@ async function AdminSettingsContent() {
           <strong className="text-[#101827]">{activeEvent.name}</strong>.
         </p>
       </div>
+
+      <SectionTabs
+        tabs={[
+          { href: "/admin/events", label: "Events" },
+          { href: "/admin/settings", label: "Schedule & Settings" },
+          { href: "/admin/notifications", label: "Broadcasts & Logs" },
+        ]}
+      />
 
       <AdminEventSwitcher
         events={events}

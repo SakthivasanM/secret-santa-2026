@@ -7,6 +7,7 @@ import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { ParticipantsManager } from "@/components/admin/ParticipantsManager";
 import { CreateParticipantsCard } from "@/components/admin/CreateParticipantsCard";
+import { SectionTabs } from "@/components/layout/SectionTabs";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
@@ -85,6 +86,13 @@ async function AdminParticipantsContent() {
           .
         </p>
       </div>
+
+      <SectionTabs
+        tabs={[
+          { href: "/admin/participants", label: "Participants" },
+          { href: "/admin/invitations", label: "Invite Codes" },
+        ]}
+      />
 
       <AdminEventSwitcher
         events={events}

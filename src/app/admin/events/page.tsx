@@ -6,6 +6,7 @@ import { CreateEventForm } from "@/components/admin/CreateEventForm";
 import { EditEventButton } from "@/components/admin/EditEventCard";
 import { EventStatusControls } from "@/components/admin/EventStatusControls";
 import { SelectEventButton } from "@/components/admin/AdminEventSwitcher";
+import { SectionTabs } from "@/components/layout/SectionTabs";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -51,6 +52,14 @@ async function AdminEventsContent() {
           registration dates, and Asia/Kolkata (IST) schedules.
         </p>
       </div>
+
+      <SectionTabs
+        tabs={[
+          { href: "/admin/events", label: "Events" },
+          { href: "/admin/settings", label: "Schedule & Settings" },
+          { href: "/admin/notifications", label: "Broadcasts & Logs" },
+        ]}
+      />
 
       {error ? (
         <QueryErrorAlert

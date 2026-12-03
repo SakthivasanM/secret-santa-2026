@@ -8,17 +8,11 @@ import {
   KeyRound,
   Gift,
   Flame,
-  Bell,
   Sparkles,
-  UserCircle,
   CalendarCog,
   Users,
-  Ticket,
   Shuffle,
-  SearchCheck,
-  SlidersHorizontal,
-  PackageCheck,
-  CheckCircle2,
+  Mail,
   LogOut,
   Menu,
   X,
@@ -44,13 +38,19 @@ import { FormPendingModal } from "@/components/ui/loading-modal";
 import { logoutAction } from "@/lib/actions/auth";
 import { selectAdminEventAction } from "@/lib/actions/admin";
 import { selectParticipantEventAction } from "@/lib/actions/participant";
-import type { Profile } from "@/lib/types/database";
+import {
+  BottomRightNotificationCard,
+  HeaderNotificationBell,
+  useLiveNotifications,
+} from "@/components/layout/NotificationsDock";
+import type { NotificationItem, Profile } from "@/lib/types/database";
 
 interface NavItem {
   href: string;
   label: string;
   icon: typeof LayoutDashboard;
   badge?: string;
+  matchPaths?: string[];
 }
 
 const PARTICIPANT_ROUTE_TITLES: Array<{ href: string; label: string }> = [
@@ -68,13 +68,7 @@ const PARTICIPANT_ROUTE_TITLES: Array<{ href: string; label: string }> = [
 function getParticipantNavItems(options: {
   participantStatus: "none" | "pending" | "approved" | "rejected";
   isRevealed: boolean;
-  unreadNotifications: number;
 }): NavItem[] {
-  const notifBadge =
-    options.unreadNotifications > 0
-      ? String(options.unreadNotifications)
-      : undefined;
-
   if (options.participantStatus !== "approved") {
     return [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -84,70 +78,79 @@ function getParticipantNavItems(options: {
         icon: KeyRound,
         badge: options.participantStatus === "pending" ? "Pending" : undefined,
       },
-      { href: "/profile", label: "My Profile", icon: UserCircle },
-      {
-        href: "/notifications",
-        label: "Notifications",
-        icon: Bell,
-        badge: notifBadge,
-      },
     ];
   }
 
   return [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/profile", label: "My Profile", icon: UserCircle },
-    { href: "/find-your-santa", label: "Find Your Santa", icon: SearchCheck },
     {
       href: "/my-secret-santa",
-      label: "My Secret Santa",
+      label: "Secret Santa",
       icon: Sparkles,
       badge: options.isRevealed ? "Live" : undefined,
+      matchPaths: ["/my-secret-santa", "/find-your-santa"],
     },
     { href: "/dare-challenge", label: "Dare Challenge", icon: Flame },
-    { href: "/my-gift", label: "My Gift", icon: Gift },
-    { href: "/gift-received", label: "Gift Received", icon: CheckCircle2 },
     {
-      href: "/notifications",
-      label: "Notifications",
-      icon: Bell,
-      badge: notifBadge,
+      href: "/my-gift",
+      label: "Gifts",
+      icon: Gift,
+      matchPaths: ["/my-gift", "/gift-received"],
     },
   ];
 }
 
-function getAdminNavItems(unreadNotifications: number): NavItem[] {
-  const notifBadge =
-    unreadNotifications > 0 ? String(unreadNotifications) : undefined;
+const ADMIN_ROUTE_TITLES: Array<{ href: string; label: string }> = [
+  { href: "/admin/dashboard", label: "Dashboard" },
+  { href: "/admin/events", label: "Event Management" },
+  { href: "/admin/settings", label: "Schedule & Settings" },
+  { href: "/admin/notifications", label: "Broadcasts & Audit Logs" },
+  { href: "/admin/participants", label: "Participants" },
+  { href: "/admin/invitations", label: "Invite Codes" },
+  { href: "/admin/allocation", label: "Pairs & Lock" },
+  { href: "/admin/find-your-santa", label: "Challenge 1 Progress" },
+  { href: "/admin/reveal", label: "Global Reveal" },
+  { href: "/admin/dares", label: "Dare Management" },
+  { href: "/admin/gifts", label: "Gift Progress" },
+  { href: "/admin/mail-drafts", label: "Manual Mail Drafts" },
+];
+
+function getAdminNavItems(): NavItem[] {
   return [
     { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/admin/events", label: "Event Management", icon: CalendarCog },
-    { href: "/admin/participants", label: "Participants", icon: Users },
-    { href: "/admin/invitations", label: "Invitation Management", icon: Ticket },
+    {
+      href: "/admin/events",
+      label: "Events & Settings",
+      icon: CalendarCog,
+      matchPaths: ["/admin/events", "/admin/settings", "/admin/notifications"],
+    },
+    {
+      href: "/admin/participants",
+      label: "Team & Invites",
+      icon: Users,
+      matchPaths: ["/admin/participants", "/admin/invitations"],
+    },
     {
       href: "/admin/allocation",
-      label: "Secret Santa Allocation",
+      label: "Pairs & Reveal",
       icon: Shuffle,
+      matchPaths: [
+        "/admin/allocation",
+        "/admin/find-your-santa",
+        "/admin/reveal",
+      ],
     },
     {
-      href: "/admin/find-your-santa",
-      label: "Find Your Santa Progress",
-      icon: SearchCheck,
+      href: "/admin/dares",
+      label: "Dares & Gifts",
+      icon: Flame,
+      matchPaths: ["/admin/dares", "/admin/gifts"],
     },
     {
-      href: "/admin/reveal",
-      label: "Secret Santa Reveal",
-      icon: Sparkles,
+      href: "/admin/mail-drafts",
+      label: "Mail Drafts",
+      icon: Mail,
     },
-    { href: "/admin/dares", label: "Dare Management", icon: Flame },
-    { href: "/admin/gifts", label: "Gift Management", icon: PackageCheck },
-    {
-      href: "/admin/notifications",
-      label: "Notifications",
-      icon: Bell,
-      badge: notifBadge,
-    },
-    { href: "/admin/settings", label: "Settings", icon: SlidersHorizontal },
   ];
 }
 
@@ -166,6 +169,7 @@ interface DashboardShellProps {
   participantStatus?: "none" | "pending" | "approved" | "rejected";
   isRevealed?: boolean;
   unreadNotifications?: number;
+  notifications?: NotificationItem[];
   canJoinAnotherEvent?: boolean;
   children: React.ReactNode;
 }
@@ -180,6 +184,7 @@ export function DashboardShell({
   participantStatus = "approved",
   isRevealed = false,
   unreadNotifications = 0,
+  notifications: initialNotifications = [],
   canJoinAnotherEvent = false,
   children,
 }: DashboardShellProps) {
@@ -187,6 +192,18 @@ export function DashboardShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isSwitchingEvent, startSwitchTransition] = useTransition();
+
+  const {
+    notifications,
+    unreadCount,
+    isPending: isNotifPending,
+    markOneRead,
+    markAllRead,
+  } = useLiveNotifications({
+    initialNotifications,
+    initialUnreadCount: unreadNotifications,
+    eventId: selectedEventId ?? null,
+  });
 
   function handleSwitchEvent(nextEventId: string) {
     if (!nextEventId || nextEventId === selectedEventId) return;
@@ -205,14 +222,14 @@ export function DashboardShell({
 
   const navItems =
     mode === "admin"
-      ? getAdminNavItems(unreadNotifications)
+      ? getAdminNavItems()
       : getParticipantNavItems({
           participantStatus,
           isRevealed,
-          unreadNotifications,
         });
 
-  const titleLookup = mode === "admin" ? navItems : PARTICIPANT_ROUTE_TITLES;
+  const titleLookup =
+    mode === "admin" ? ADMIN_ROUTE_TITLES : PARTICIPANT_ROUTE_TITLES;
   const activeNavItem =
     titleLookup.find(
       (item) =>
@@ -230,7 +247,7 @@ export function DashboardShell({
           <SantaCrestLogo className="h-9 w-9 transition-transform duration-200 group-hover:scale-105" />
           <div>
             <p className="text-sm font-bold tracking-tight leading-tight text-white">
-              Secret Santa
+              Kryptos Santa
             </p>
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D6A84B]">
               {mode === "admin" ? "Admin Console" : "2026 Portal"}
@@ -316,11 +333,14 @@ export function DashboardShell({
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Primary navigation">
         {navItems.map((item) => {
           const Icon = item.icon;
-          const active =
-            pathname === item.href ||
-            (item.href !== "/dashboard" &&
-              item.href !== "/admin/dashboard" &&
-              pathname.startsWith(item.href));
+          const matchTargets = item.matchPaths ?? [item.href];
+          const active = matchTargets.some(
+            (target) =>
+              pathname === target ||
+              (target !== "/dashboard" &&
+                target !== "/admin/dashboard" &&
+                pathname.startsWith(target))
+          );
           return (
             <Link
               key={item.href}
@@ -476,11 +496,58 @@ export function DashboardShell({
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <span className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-[#101827]/5 px-3 py-1 text-xs font-medium text-[#4B5563]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#D6A84B]" />
-                Asia/Kolkata (IST)
-              </span>
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              {events.length > 1 && selectedEventId ? (
+                <div className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 pl-3 pr-1.5 py-0.5 text-xs">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="font-semibold text-emerald-800 shrink-0">
+                    Active Event:
+                  </span>
+                  <Select
+                    value={selectedEventId}
+                    onValueChange={handleSwitchEvent}
+                    disabled={isSwitchingEvent}
+                  >
+                    <SelectTrigger
+                      aria-label="Select active event"
+                      className="h-7 w-auto border-0 bg-transparent px-1.5 text-xs font-semibold text-[#101827] shadow-none focus:ring-0 whitespace-nowrap"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {events.map((ev) => (
+                        <SelectItem key={ev.id} value={ev.id}>
+                          {ev.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : eventTitle ? (
+                <span
+                  title={`Active Event: ${eventTitle}`}
+                  className="hidden md:inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/80 px-3 py-1 text-xs font-semibold text-[#101827] whitespace-nowrap"
+                >
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="text-emerald-800 shrink-0">Active:</span>
+                  <span>{eventTitle}</span>
+                </span>
+              ) : (
+                <span className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-[#101827]/5 px-3 py-1 text-xs font-medium text-[#4B5563]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-gray-400" />
+                  No Active Event
+                </span>
+              )}
+              <HeaderNotificationBell
+                notifications={notifications}
+                unreadCount={unreadCount}
+                isPending={isNotifPending}
+                allNotificationsHref={
+                  mode === "admin" ? "/admin/notifications" : "/notifications"
+                }
+                onMarkOneRead={markOneRead}
+                onMarkAllRead={markAllRead}
+              />
               <Link
                 href="/profile"
                 className="flex items-center gap-2.5 rounded-full p-1 pr-2 hover:bg-[#F3F4F6] transition-colors"
@@ -495,7 +562,7 @@ export function DashboardShell({
                     {getInitials(profile.display_name)}
                   </AvatarFallback>
                 </Avatar>
-                <span className="hidden sm:inline text-xs font-semibold text-[#101827] max-w-[120px] truncate">
+                <span className="hidden sm:inline text-xs font-semibold text-[#101827] whitespace-nowrap">
                   {profile.display_name}
                 </span>
               </Link>
@@ -507,6 +574,12 @@ export function DashboardShell({
           <div className="mx-auto max-w-6xl animate-fade-up">{children}</div>
         </main>
       </div>
+
+      <BottomRightNotificationCard
+        notifications={notifications}
+        isPending={isNotifPending}
+        onMarkOneRead={markOneRead}
+      />
     </div>
   );
 }

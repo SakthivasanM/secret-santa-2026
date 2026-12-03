@@ -6,6 +6,7 @@ import { fetchAdminNotificationsAndAudit } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/server";
 import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { AdminNotificationsConsole } from "@/components/admin/AdminNotificationsConsole";
+import { SectionTabs } from "@/components/layout/SectionTabs";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import type { AdminParticipantRow } from "@/lib/types/database";
@@ -54,6 +55,14 @@ async function AdminNotificationsContent() {
           <strong className="text-[#101827]">{activeEvent.name}</strong>.
         </p>
       </div>
+
+      <SectionTabs
+        tabs={[
+          { href: "/admin/events", label: "Events" },
+          { href: "/admin/settings", label: "Schedule & Settings" },
+          { href: "/admin/notifications", label: "Broadcasts & Logs" },
+        ]}
+      />
 
       <AdminEventSwitcher
         events={events}

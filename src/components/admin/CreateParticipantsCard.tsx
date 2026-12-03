@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   UserPlus,
   Mail,
@@ -14,13 +15,11 @@ import {
   ChevronUp,
   Ticket,
   Users,
-  RefreshCw,
   ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   adminCreateParticipantsAction,
-  adminResendParticipantInviteAction,
   selectAdminEventAction,
   type CreatedParticipantEntry,
 } from "@/lib/actions/admin";
@@ -114,9 +113,7 @@ export function CreateParticipantsCard({
     []
   );
   const [loginUrl, setLoginUrl] = useState<string>("");
-  const [warning, setWarning] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [resendingEmail, setResendingEmail] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [isSwitchingEvent, startSwitchTransition] = useTransition();
 
@@ -132,7 +129,6 @@ export function CreateParticipantsCard({
       if (res.ok) {
         setCreatedResults([]);
         setErrorMessage(null);
-        setWarning(null);
         router.refresh();
       } else {
         toast.error(res.error || "Unable to switch event.");
@@ -195,7 +191,6 @@ export function CreateParticipantsCard({
       if (res.loginUrl) {
         setLoginUrl(res.loginUrl);
       }
-      setWarning(res.warning ?? null);
 
       if (res.ok) {
         toast.success(res.message || "Participant invitations prepared!");
@@ -239,52 +234,21 @@ export function CreateParticipantsCard({
     });
   }
 
-  function getMailtoHref(item: CreatedParticipantEntry) {
-    const subject = encodeURIComponent(
-      `${eventName} — Event Invitation & Activation`
-    );
-    const body = encodeURIComponent(getMailBody(item));
-    return `mailto:${encodeURIComponent(item.email)}?subject=${subject}&body=${body}`;
+  function getMailDraftHref(item: CreatedParticipantEntry) {
+    const query = new URLSearchParams();
+    query.set("to", item.email);
+    query.set("name", item.fullName);
+    if (item.inviteCode) query.set("inviteCode", item.inviteCode);
+    if (item.activationUrl) query.set("activationUrl", item.activationUrl);
+    return `/admin/mail-drafts?${query.toString()}`;
   }
 
   async function handleCopyMail(item: CreatedParticipantEntry) {
     try {
       await navigator.clipboard.writeText(getMailBody(item));
-      toast.success(`Copied secure invite details for ${item.fullName}`);
+      toast.success(`Copied invite details for ${item.fullName}`);
     } catch {
       toast.error("Unable to copy to clipboard.");
-    }
-  }
-
-  async function handleResendMail(item: CreatedParticipantEntry) {
-    setResendingEmail(item.email);
-    try {
-      const res = await adminResendParticipantInviteAction({
-        toEmail: item.email,
-        fullName: item.fullName,
-        activationUrl: item.activationUrl ?? null,
-        inviteCode: item.inviteCode,
-        eventName,
-        existingAccount: item.existingAccount,
-      });
-      setCreatedResults((prev) =>
-        prev.map((row) =>
-          row.email === item.email
-            ? {
-                ...row,
-                mailSent: res.ok,
-                mailError: res.ok ? undefined : res.error,
-              }
-            : row
-        )
-      );
-      if (res.ok) {
-        toast.success(res.message || `Invite email sent to ${item.email}`);
-      } else {
-        toast.error(res.error || "Could not resend invite email.");
-      }
-    } finally {
-      setResendingEmail(null);
     }
   }
 
@@ -331,8 +295,8 @@ export function CreateParticipantsCard({
     <Card className="border-[#D6A84B]/35">
       <LoadingModal
         open={isPending}
-        title="Provisioning Participant Invites..."
-        description="Generating individual activation links and emailing onboarding details."
+        title="Provisioning Participant Accounts..."
+        description="Generating individual activation links and preparing manual invite drafts."
       />
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -613,7 +577,7 @@ export function CreateParticipantsCard({
               ) : (
                 <>
                   <UserPlus className="h-4 w-4" />
-                  Create Participants &amp; Send Invites
+                  Create Participants
                 </>
               )}
             </Button>
@@ -623,13 +587,6 @@ export function CreateParticipantsCard({
             <div className="flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-900">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{errorMessage}</span>
-            </div>
-          ) : null}
-
-          {warning ? (
-            <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
-              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>{warning}</span>
             </div>
           ) : null}
 
@@ -669,9 +626,6 @@ export function CreateParticipantsCard({
                         {item.enrolledDirectly ? (
                           <Badge variant="gold">Approved</Badge>
                         ) : null}
-                        {item.mailSent ? (
-                          <Badge variant="outline">Mail Sent</Badge>
-                        ) : null}
                       </div>
                       <p className="text-xs text-[#4B5563] break-all">
                         {item.email}
@@ -679,11 +633,6 @@ export function CreateParticipantsCard({
                       </p>
                       {item.error ? (
                         <p className="text-xs text-red-700">{item.error}</p>
-                      ) : null}
-                      {item.mailError ? (
-                        <p className="text-xs text-amber-800">
-                          SMTP: {item.mailError}
-                        </p>
                       ) : null}
                     </div>
 
@@ -698,25 +647,11 @@ export function CreateParticipantsCard({
                           <Copy className="h-3.5 w-3.5" />
                           Copy Invite
                         </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={resendingEmail === item.email}
-                          onClick={() => handleResendMail(item)}
-                        >
-                          {resendingEmail === item.email ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <RefreshCw className="h-3.5 w-3.5" />
-                          )}
-                          Send Mail
-                        </Button>
-                        <Button asChild size="sm" variant="ghost">
-                          <a href={getMailtoHref(item)}>
+                        <Button asChild size="sm" variant="outline">
+                          <Link href={getMailDraftHref(item)}>
                             <Mail className="h-3.5 w-3.5" />
-                            Mail App
-                          </a>
+                            Draft Mail
+                          </Link>
                         </Button>
                       </div>
                     ) : null}

@@ -1,14 +1,15 @@
 import { Suspense } from "react";
 import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
-import { fetchUnreadNotificationCount } from "@/lib/notifications";
+import { fetchMyNotifications } from "@/lib/notifications";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 
 async function AdminLayoutInner({ children }: { children: React.ReactNode }) {
   const admin = await requireAdminUser();
   const { selectedEvent, events } = await getAdminSelectedEvent();
-  const unreadNotifications = await fetchUnreadNotificationCount(
-    selectedEvent?.id ?? null
+  const { notifications, unreadCount } = await fetchMyNotifications(
+    selectedEvent?.id ?? null,
+    15
   );
 
   return (
@@ -19,7 +20,8 @@ async function AdminLayoutInner({ children }: { children: React.ReactNode }) {
       eventTitle={selectedEvent?.name ?? null}
       events={events.map((ev) => ({ id: ev.id, name: ev.name }))}
       selectedEventId={selectedEvent?.id ?? null}
-      unreadNotifications={unreadNotifications}
+      unreadNotifications={unreadCount}
+      notifications={notifications}
     >
       {children}
     </DashboardShell>

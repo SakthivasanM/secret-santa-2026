@@ -6,6 +6,7 @@ import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { fetchAdminChallenge1Progress } from "@/lib/game-flow";
 import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { AdminChallenge1Dashboard } from "@/components/admin/AdminChallenge1Dashboard";
+import { SectionTabs } from "@/components/layout/SectionTabs";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
@@ -73,6 +74,14 @@ async function AdminFindYourSantaContent() {
           </Button>
         </div>
       </div>
+
+      <SectionTabs
+        tabs={[
+          { href: "/admin/allocation", label: "1. Pairs & Lock" },
+          { href: "/admin/find-your-santa", label: "2. Challenge 1 Progress" },
+          { href: "/admin/reveal", label: "3. Global Reveal" },
+        ]}
+      />
 
       <AdminEventSwitcher
         events={events}

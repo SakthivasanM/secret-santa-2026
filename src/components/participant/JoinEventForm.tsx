@@ -74,7 +74,7 @@ export function JoinEventForm({
         badge: <Badge variant="success">Approved Participant</Badge>,
         title: `You Are In ${primaryMembership.event.name}!`,
         description:
-          "Your registration is approved. Head to your dashboard to check your assignment, daily challenges, and gift status.",
+          "Your registration is approved. Head to your dashboard to follow your 5-stage Secret Santa journey.",
       },
       rejected: {
         icon: XCircle,

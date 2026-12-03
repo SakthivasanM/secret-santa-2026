@@ -15,10 +15,6 @@ import {
   saveAdminAssignments,
 } from "@/lib/admin-assignments";
 import {
-  getSmtpConfig,
-  sendParticipantWelcomeEmailDetailed,
-} from "@/lib/email";
-import {
   computeInviteCodeExpiry,
   deriveFirstNameFromEmail,
 } from "@/lib/utils";
@@ -89,8 +85,6 @@ export interface CreatedParticipantEntry {
   inviteCode: string | null;
   enrolledDirectly?: boolean;
   existingAccount?: boolean;
-  mailSent: boolean;
-  mailError?: string;
   ok: boolean;
   error?: string;
 }
@@ -98,7 +92,6 @@ export interface CreatedParticipantEntry {
 export interface CreateParticipantsResult {
   ok: boolean;
   error?: string;
-  warning?: string;
   message?: string;
   loginUrl?: string;
   eventName?: string;
@@ -1312,7 +1305,6 @@ export async function adminCreateParticipantsAction(input: {
 
   let inviteCodes: string[] = [];
   let sharedCodeNormalized: string | null = null;
-  let warning: string | undefined;
 
   if (resolvedMode === "shared") {
     if (!eventRow.registration_open || eventRow.event_status !== "registration") {
@@ -1423,7 +1415,7 @@ export async function adminCreateParticipantsAction(input: {
         ok: false,
         error: isPastStartErr
           ? "Invite tickets could not be generated because the event Start Date & Time has already passed. Update Start Date & Time to a future date in Event Management (or run migration 0011_allow_invite_codes_after_start_when_open.sql in Supabase) and try again."
-          : `Invite tickets could not be generated (${msg}). No accounts were created and no emails were sent.`,
+          : `Invite tickets could not be generated (${msg}). No accounts were created.`,
       };
     }
 
@@ -1441,7 +1433,7 @@ export async function adminCreateParticipantsAction(input: {
       return {
         ok: false,
         error:
-          "Invite tickets could not be generated for every participant. No accounts were created and no emails were sent.",
+          "Invite tickets could not be generated for every participant. No accounts were created.",
       };
     }
   }
@@ -1453,7 +1445,6 @@ export async function adminCreateParticipantsAction(input: {
       ? `${baseAppUrl}/dashboard`
       : `${baseAppUrl}/join-event`;
   const results: CreatedParticipantEntry[] = new Array(parsed.data.entries.length);
-  const smtpConfig = getSmtpConfig();
   let existingUsersByEmail: Map<string, string> | null = null;
 
   async function findExistingUserIdByEmail(email: string): Promise<string | null> {
@@ -1471,18 +1462,6 @@ export async function adminCreateParticipantsAction(input: {
     }
     return existingUsersByEmail.get(email.toLowerCase()) ?? null;
   }
-
-  const pendingMails: Array<{
-    resultIndex: number;
-    fullName: string;
-    email: string;
-    department?: string;
-    designation?: string;
-    activationUrl: string | null;
-    inviteCode: string | null;
-    enrolledDirectly: boolean;
-    existingAccount: boolean;
-  }> = [];
 
   for (let i = 0; i < parsed.data.entries.length; i++) {
     const entry = parsed.data.entries[i];
@@ -1535,7 +1514,6 @@ export async function adminCreateParticipantsAction(input: {
           designation: entry.designation,
           activationUrl: null,
           inviteCode,
-          mailSent: false,
           ok: false,
           error: inviteErr?.message || "Failed to generate invite link.",
         };
@@ -1591,7 +1569,6 @@ export async function adminCreateParticipantsAction(input: {
               designation: entry.designation,
               activationUrl,
               inviteCode,
-              mailSent: false,
               ok: false,
               error: upsertErr.message,
             };
@@ -1605,7 +1582,6 @@ export async function adminCreateParticipantsAction(input: {
             designation: entry.designation,
             activationUrl,
             inviteCode,
-            mailSent: false,
             ok: false,
             error: enrollErr.message,
           };
@@ -1621,7 +1597,6 @@ export async function adminCreateParticipantsAction(input: {
             designation: entry.designation,
             activationUrl,
             inviteCode,
-            mailSent: false,
             ok: false,
             error: enrollRes.error || "Failed to enroll participant in event.",
           };
@@ -1630,76 +1605,33 @@ export async function adminCreateParticipantsAction(input: {
       }
     }
 
-    pendingMails.push({
-      resultIndex: i,
-      fullName,
+    results[i] = {
       email: entry.email,
+      fullName,
       department: entry.department,
       designation: entry.designation,
       activationUrl,
       inviteCode,
       enrolledDirectly: enrollDirectly,
       existingAccount,
-    });
-  }
-
-  // Send invite emails in small concurrent chunks so production batches finish well inside serverless timeouts.
-  const MAIL_CONCURRENCY = 4;
-  for (let start = 0; start < pendingMails.length; start += MAIL_CONCURRENCY) {
-    const chunk = pendingMails.slice(start, start + MAIL_CONCURRENCY);
-    await Promise.all(
-      chunk.map(async (item) => {
-        const mailOutcome = await sendParticipantWelcomeEmailDetailed(
-          {
-            toEmail: item.email,
-            fullName: item.fullName,
-            activationUrl: item.activationUrl,
-            inviteCode: item.inviteCode,
-            loginUrl,
-            eventName: eventRow.name,
-            existingAccount: item.existingAccount,
-          },
-          { config: smtpConfig }
-        );
-
-        results[item.resultIndex] = {
-          email: item.email,
-          fullName: item.fullName,
-          department: item.department,
-          designation: item.designation,
-          activationUrl: item.activationUrl,
-          inviteCode: item.inviteCode,
-          enrolledDirectly: item.enrolledDirectly,
-          existingAccount: item.existingAccount,
-          mailSent: mailOutcome.ok,
-          mailError: mailOutcome.error,
-          ok: true,
-        };
-      })
-    );
+      ok: true,
+    };
   }
 
   const createdCount = results.filter((r) => r.ok).length;
   const failedCount = results.length - createdCount;
-  const unsentEntry = results.find((r) => r.ok && !r.mailSent);
-
-  if (unsentEntry) {
-    warning = !smtpConfig
-      ? "Accounts were prepared, but automatic email is disabled because SMTP_USER and SMTP_PASS are not set on this server. Use 'Send Mail' or 'Copy Invite' below."
-      : `Accounts were prepared, but automatic email delivery failed (${unsentEntry.mailError || "SMTP error"}). Check your SMTP_USER / Gmail App Password (16 chars) and use 'Send Mail' or 'Copy Invite' below.`;
-  }
 
   revalidatePath("/admin/participants");
   revalidatePath("/admin/allocation");
   revalidatePath("/admin/invitations");
   revalidatePath("/admin/notifications");
+  revalidatePath("/admin/mail-drafts");
   revalidatePath("/admin/dashboard");
 
   if (createdCount === 0) {
     return {
       ok: false,
       error: results[0]?.error || "Could not create any participant accounts.",
-      warning,
       results,
     };
   }
@@ -1714,66 +1646,12 @@ export async function adminCreateParticipantsAction(input: {
     : "";
   return {
     ok: true,
-    warning,
     loginUrl,
     eventName: eventRow.name,
     results,
     message:
       failedCount > 0
         ? `Prepared ${createdCount} ${label} for ${eventRow.name}${inviteSuffix}; ${failedCount} failed.`
-        : `Prepared ${createdCount} ${label} for ${eventRow.name}${inviteSuffix}.`,
-  };
-}
-
-const resendInviteSchema = z.object({
-  toEmail: z.string().trim().email("Enter a valid recipient email."),
-  fullName: z.string().trim().min(1).max(80),
-  activationUrl: z.string().max(1500).nullable().optional(),
-  inviteCode: z.string().trim().max(40).nullable(),
-  eventName: z.string().trim().min(1).max(120),
-  existingAccount: z.boolean().optional(),
-});
-
-export async function adminResendParticipantInviteAction(input: {
-  toEmail: string;
-  fullName: string;
-  activationUrl?: string | null;
-  inviteCode: string | null;
-  eventName: string;
-  existingAccount?: boolean;
-}): Promise<{ ok: boolean; error?: string; message?: string }> {
-  await requireAdminUser();
-
-  const parsed = resendInviteSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      error: parsed.error.issues[0]?.message ?? "Invalid email details.",
-    };
-  }
-
-  const loginUrl = `${await getServerAppUrl()}/join-event`;
-  const outcome = await sendParticipantWelcomeEmailDetailed({
-    toEmail: parsed.data.toEmail,
-    fullName: parsed.data.fullName,
-    activationUrl: parsed.data.activationUrl ?? null,
-    inviteCode: parsed.data.inviteCode,
-    loginUrl,
-    eventName: parsed.data.eventName,
-    existingAccount: parsed.data.existingAccount,
-  });
-
-  if (!outcome.ok) {
-    return {
-      ok: false,
-      error: outcome.error || "Could not send invite email.",
-    };
-  }
-
-  return {
-    ok: true,
-    message: outcome.via
-      ? `Invite email sent to ${parsed.data.toEmail} from ${outcome.via}.`
-      : `Invite email sent to ${parsed.data.toEmail}.`,
+        : `Prepared ${createdCount} ${label} for ${eventRow.name}${inviteSuffix}. Use Mail Drafts to prepare and copy invites manually.`,
   };
 }

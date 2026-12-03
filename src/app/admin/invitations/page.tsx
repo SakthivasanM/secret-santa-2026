@@ -5,6 +5,7 @@ import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { InvitationsManager } from "@/components/admin/InvitationsManager";
+import { SectionTabs } from "@/components/layout/SectionTabs";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
@@ -54,6 +55,13 @@ async function AdminInvitationsContent() {
           .
         </p>
       </div>
+
+      <SectionTabs
+        tabs={[
+          { href: "/admin/participants", label: "Participants" },
+          { href: "/admin/invitations", label: "Invite Codes" },
+        ]}
+      />
 
       <AdminEventSwitcher
         events={events}

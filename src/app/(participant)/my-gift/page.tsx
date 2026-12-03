@@ -9,6 +9,7 @@ import {
 import { fetchParticipantGameFlowData } from "@/lib/game-flow";
 import { createClient } from "@/lib/supabase/server";
 import { GiftTrackerForm } from "@/components/participant/GiftTrackerForm";
+import { ParticipantSectionTabs } from "@/components/participant/ParticipantSectionTabs";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { Button } from "@/components/ui/button";
@@ -68,13 +69,21 @@ async function MyGiftContent() {
 
   if (!recipient) {
     return (
-      <EmptyState
-        icon={Sparkles}
-        title="Secret Santa Matching Pending"
-        description="Once registration closes, Secret Santa pairings are matched, and your Receiver's Dare is verified, you can track gift delivery here."
-        actionLabel="Back to Dashboard"
-        actionHref="/dashboard"
-      />
+      <div className="space-y-6">
+        <ParticipantSectionTabs
+          tabs={[
+            { href: "/my-gift", label: "Gift I'm Giving" },
+            { href: "/gift-received", label: "Gift Received & Board" },
+          ]}
+        />
+        <EmptyState
+          icon={Sparkles}
+          title="Secret Santa Matching Pending"
+          description="Once registration closes, Secret Santa pairings are matched, and your Receiver's Dare is verified, you can track gift delivery here."
+          actionLabel="Back to Dashboard"
+          actionHref="/dashboard"
+        />
+      </div>
     );
   }
 
@@ -100,6 +109,13 @@ async function MyGiftContent() {
           <Link href="/dare-challenge">Check Dare Status</Link>
         </Button>
       </div>
+
+      <ParticipantSectionTabs
+        tabs={[
+          { href: "/my-gift", label: "Gift I'm Giving" },
+          { href: "/gift-received", label: "Gift Received & Board" },
+        ]}
+      />
 
       <GiftTrackerForm
         key={`${activeEvent.id}-${gift?.id ?? "new"}`}
