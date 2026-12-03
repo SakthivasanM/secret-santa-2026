@@ -9,14 +9,19 @@ import {
   Loader2,
   Users,
   Lock,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  adminRemoveParticipantAction,
+  adminUpdateParticipantProfileAction,
   bulkUpdateParticipantStatusAction,
   updateParticipantStatusAction,
 } from "@/lib/actions/admin";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -39,8 +44,15 @@ export function ParticipantsManager({
   isLocked: boolean;
 }) {
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
+  const [filter, setFilter] = useState<
+    "all" | "pending" | "approved" | "rejected"
+  >("all");
   const [selected, setSelected] = useState<AdminParticipantRow | null>(null);
+  const [editing, setEditing] = useState<AdminParticipantRow | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDepartment, setEditDepartment] = useState("");
+  const [editDesignation, setEditDesignation] = useState("");
+  const [removing, setRemoving] = useState<AdminParticipantRow | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isPending, startTransition] = useTransition();
 
@@ -52,7 +64,8 @@ export function ParticipantsManager({
       return (
         p.display_name.toLowerCase().includes(q) ||
         (p.email ?? "").toLowerCase().includes(q) ||
-        (p.department ?? "").toLowerCase().includes(q)
+        (p.department ?? "").toLowerCase().includes(q) ||
+        (p.designation ?? "").toLowerCase().includes(q)
       );
     });
   }, [participants, filter, search]);
@@ -103,15 +116,59 @@ export function ParticipantsManager({
   }
 
   function handleBulkDecision(status: "approved" | "rejected") {
-    const ids = Array.from(selectedIdSet);
-    if (ids.length === 0) return;
+    const targetIds = Array.from(selectedIdSet);
+    if (targetIds.length === 0) return;
+
     startTransition(async () => {
-      const res = await bulkUpdateParticipantStatusAction(ids, status);
+      const res = await bulkUpdateParticipantStatusAction(targetIds, status);
       if (res.ok) {
         toast.success(res.message);
         setSelectedIds([]);
       } else {
-        toast.error(res.error || "Bulk action failed.");
+        toast.error(res.error || "Bulk update failed.");
+      }
+    });
+  }
+
+  function openEditModal(item: AdminParticipantRow) {
+    setEditing(item);
+    setEditName(item.display_name);
+    setEditDepartment(item.department ?? "");
+    setEditDesignation(item.designation ?? "");
+  }
+
+  function handleSaveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editing) return;
+    startTransition(async () => {
+      const res = await adminUpdateParticipantProfileAction({
+        eventId: editing.event_id,
+        userId: editing.user_id,
+        displayName: editName,
+        department: editDepartment,
+        designation: editDesignation,
+      });
+      if (res.ok) {
+        toast.success(res.message || "Participant updated.");
+        setEditing(null);
+      } else {
+        toast.error(res.error || "Failed to update participant.");
+      }
+    });
+  }
+
+  function handleConfirmRemove() {
+    if (!removing) return;
+    startTransition(async () => {
+      const res = await adminRemoveParticipantAction({
+        eventId: removing.event_id,
+        userId: removing.user_id,
+      });
+      if (res.ok) {
+        toast.success(res.message || "Participant removed.");
+        setRemoving(null);
+      } else {
+        toast.error(res.error || "Could not remove participant.");
       }
     });
   }
@@ -120,36 +177,36 @@ export function ParticipantsManager({
     <div className="space-y-4">
       <LoadingModal
         open={isPending}
-        title="Updating Participant Status..."
-        description="Applying your approval decision securely."
+        title="Updating Participant Records..."
+        description="Syncing participant directory, approvals, and event eligibility."
       />
       {isLocked ? (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-medium text-amber-900">
+        <div className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           <Lock className="h-4 w-4 shrink-0" />
           <span>
-            Secret Santa assignments have already been generated, so participant
-            approvals are permanently locked.
+            Registration is closed or final allocation is locked. Participant
+            additions, removals, and status approvals are frozen so pairings
+            stay valid.
           </span>
         </div>
       ) : null}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3.5 top-3 h-4 w-4 text-gray-400" />
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
           <Input
+            placeholder="Search by name, email, department, designation..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, email, or team..."
-            className="pl-10"
+            className="pl-9"
           />
         </div>
-
         <div className="flex flex-wrap gap-1.5">
           {(["all", "pending", "approved", "rejected"] as const).map((tab) => (
             <Button
               key={tab}
               size="sm"
-              variant={filter === tab ? "navy" : "outline"}
+              variant={filter === tab ? "default" : "outline"}
               onClick={() => setFilter(tab)}
               className="capitalize"
             >
@@ -159,94 +216,80 @@ export function ParticipantsManager({
         </div>
       </div>
 
-      {!isLocked && filtered.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-xs">
-          <div className="flex items-center gap-3">
-            <label className="flex items-center gap-2 text-sm font-medium text-[#101827] cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={allVisibleSelected}
-                onChange={toggleSelectAllVisible}
-                disabled={isPending}
-                aria-label="Select all visible participants"
-                className="h-4 w-4 rounded border-gray-300 accent-[#B91C31] cursor-pointer disabled:cursor-not-allowed"
-              />
-              <span>Select all ({filtered.length})</span>
-            </label>
-            {selectedIdSet.size > 0 ? (
-              <span className="text-xs font-medium text-[#4B5563]">
-                {selectedIdSet.size} selected
-              </span>
-            ) : null}
-          </div>
+      {filtered.length > 0 && !isLocked ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 py-2.5">
+          <label className="flex items-center gap-2.5 text-sm font-medium text-[#101827] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={allVisibleSelected}
+              onChange={toggleSelectAllVisible}
+              className="h-4 w-4 rounded border-gray-300 text-[#B91C31] focus:ring-[#B91C31]"
+            />
+            <span>
+              Select all visible ({filtered.length})
+              {selectedIdSet.size > 0
+                ? ` • ${selectedIdSet.size} selected`
+                : ""}
+            </span>
+          </label>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {selectedIdSet.size > 0 ? (
+          {selectedIdSet.size > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="default"
+                disabled={isPending}
+                onClick={() => handleBulkDecision("approved")}
+              >
+                <Check className="h-3.5 w-3.5" />
+                Approve Selected ({selectedIdSet.size})
+              </Button>
               <Button
                 size="sm"
                 variant="outline"
+                className="text-red-700 border-red-200 hover:bg-red-50"
+                disabled={isPending}
+                onClick={() => handleBulkDecision("rejected")}
+              >
+                <X className="h-3.5 w-3.5" />
+                Reject Selected ({selectedIdSet.size})
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
                 disabled={isPending}
                 onClick={() => setSelectedIds([])}
               >
                 Clear
               </Button>
-            ) : null}
-            <Button
-              size="sm"
-              variant="default"
-              disabled={isPending || selectedIdSet.size === 0}
-              onClick={() => handleBulkDecision("approved")}
-            >
-              {isPending ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Check className="h-3.5 w-3.5" />
-              )}
-              Approve Selected ({selectedIdSet.size})
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="text-red-700 border-red-200 hover:bg-red-50"
-              disabled={isPending || selectedIdSet.size === 0}
-              onClick={() => handleBulkDecision("rejected")}
-            >
-              <X className="h-3.5 w-3.5" />
-              Reject Selected ({selectedIdSet.size})
-            </Button>
-          </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
       {filtered.length === 0 ? (
         <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <Users className="h-9 w-9 text-gray-400 mb-2" />
-            <p className="font-semibold text-[#101827]">
-              No matching participants found
-            </p>
-            <p className="text-xs text-[#4B5563] mt-1">
-              Share invitation codes so team members can register and join.
-            </p>
+          <CardContent className="py-10 text-center text-sm text-[#4B5563]">
+            <Users className="mx-auto h-8 w-8 text-gray-300 mb-2" />
+            No participants match the current filter.
           </CardContent>
         </Card>
       ) : (
         <div className="grid gap-3">
           {filtered.map((item) => (
             <Card key={item.id}>
-              <CardContent className="p-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-3.5 min-w-0">
+              <CardContent className="p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3 min-w-0">
                   {!isLocked ? (
                     <input
                       type="checkbox"
+                      aria-label={`Select ${item.display_name}`}
                       checked={selectedIdSet.has(item.id)}
                       onChange={() => toggleSelect(item.id)}
-                      disabled={isPending}
-                      aria-label={`Select ${item.display_name}`}
-                      className="h-4 w-4 shrink-0 rounded border-gray-300 accent-[#B91C31] cursor-pointer disabled:cursor-not-allowed"
+                      className="h-4 w-4 shrink-0 rounded border-gray-300 text-[#B91C31] focus:ring-[#B91C31] cursor-pointer"
                     />
                   ) : null}
-                  <Avatar className="h-11 w-11">
+                  <Avatar className="h-10 w-10">
                     <AvatarImage
                       src={getAvatarUrl(item.avatar_url, item.display_name)}
                       alt={item.display_name}
@@ -265,8 +308,8 @@ export function ParticipantsManager({
                           item.approval_status === "approved"
                             ? "success"
                             : item.approval_status === "rejected"
-                            ? "danger"
-                            : "warning"
+                              ? "danger"
+                              : "warning"
                         }
                       >
                         {item.approval_status}
@@ -274,7 +317,8 @@ export function ParticipantsManager({
                     </div>
                     <p className="text-xs text-[#4B5563] truncate">
                       {item.email ? `${item.email} • ` : ""}
-                      {item.department || "Engineering"} • Points: {item.total_points}
+                      {item.department || "Engineering"}
+                      {item.designation ? ` (${item.designation})` : ""}
                     </p>
                   </div>
                 </div>
@@ -287,6 +331,14 @@ export function ParticipantsManager({
                   >
                     <Eye className="h-3.5 w-3.5" />
                     Details
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openEditModal(item)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit
                   </Button>
                   {item.approval_status !== "approved" ? (
                     <Button
@@ -307,12 +359,24 @@ export function ParticipantsManager({
                     <Button
                       size="sm"
                       variant="outline"
-                      className="text-red-700 border-red-200 hover:bg-red-50"
+                      className="text-amber-700 border-amber-200 hover:bg-amber-50"
                       disabled={isPending || isLocked}
                       onClick={() => handleDecision(item.id, "rejected")}
                     >
                       <X className="h-3.5 w-3.5" />
                       Reject
+                    </Button>
+                  ) : null}
+                  {!isLocked ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-red-700 border-red-200 hover:bg-red-50"
+                      disabled={isPending}
+                      onClick={() => setRemoving(item)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Remove
                     </Button>
                   ) : null}
                 </div>
@@ -322,6 +386,7 @@ export function ParticipantsManager({
         </div>
       )}
 
+      {/* Details Modal */}
       <Dialog open={Boolean(selected)} onOpenChange={() => setSelected(null)}>
         <DialogContent>
           {selected ? (
@@ -341,18 +406,128 @@ export function ParticipantsManager({
                     {selected.email || "Not available"}
                   </span>
                 </div>
-                <div className="rounded-xl bg-[#F3F4F6] p-3">
-                  <span className="text-xs font-semibold text-gray-500 block">
-                    Department / Team
-                  </span>
-                  <span className="font-medium text-[#101827]">
-                    {selected.department || "Engineering"}
-                  </span>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-[#F3F4F6] p-3">
+                    <span className="text-xs font-semibold text-gray-500 block">
+                      Department / Team
+                    </span>
+                    <span className="font-medium text-[#101827]">
+                      {selected.department || "Engineering"}
+                    </span>
+                  </div>
+                  <div className="rounded-xl bg-[#F3F4F6] p-3">
+                    <span className="text-xs font-semibold text-gray-500 block">
+                      Designation
+                    </span>
+                    <span className="font-medium text-[#101827]">
+                      {selected.designation || "Not specified"}
+                    </span>
+                  </div>
                 </div>
                 <div className="flex items-center justify-between text-xs text-gray-500 pt-1">
-                  <span>Points: {selected.total_points}</span>
-                  <span>Joined: {formatISTDateTime(selected.joined_at)}</span>
+                  <span>
+                    Joined: {formatISTDateTime(selected.joined_at)}
+                  </span>
+                  {selected.approved_at ? (
+                    <span>
+                      Approved: {formatISTDateTime(selected.approved_at)}
+                    </span>
+                  ) : null}
                 </div>
+              </div>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Modal */}
+      <Dialog open={Boolean(editing)} onOpenChange={() => setEditing(null)}>
+        <DialogContent>
+          {editing ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>Edit Participant Info</DialogTitle>
+                <DialogDescription>
+                  Update display name, department, or designation for{" "}
+                  {editing.display_name}.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleSaveEdit} className="space-y-4 pt-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-p-name">Display Name</Label>
+                  <Input
+                    id="edit-p-name"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-p-dept">Department</Label>
+                  <Input
+                    id="edit-p-dept"
+                    value={editDepartment}
+                    onChange={(e) => setEditDepartment(e.target.value)}
+                    placeholder="Engineering"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-p-desig">Designation</Label>
+                  <Input
+                    id="edit-p-desig"
+                    value={editDesignation}
+                    onChange={(e) => setEditDesignation(e.target.value)}
+                    placeholder="Senior Developer"
+                  />
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setEditing(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={isPending}>
+                    Save Changes
+                  </Button>
+                </div>
+              </form>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Remove Confirmation Modal */}
+      <Dialog open={Boolean(removing)} onOpenChange={() => setRemoving(null)}>
+        <DialogContent>
+          {removing ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>Remove Participant?</DialogTitle>
+                <DialogDescription>
+                  Are you sure you want to remove{" "}
+                  <strong>{removing.display_name}</strong> from this event? Any
+                  unconfirmed pairs generated earlier will also be cleared so
+                  you can generate fresh pairs.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="flex justify-end gap-2 pt-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setRemoving(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={isPending}
+                  onClick={handleConfirmRemove}
+                >
+                  Confirm Remove
+                </Button>
               </div>
             </>
           ) : null}

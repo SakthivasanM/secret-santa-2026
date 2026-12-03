@@ -10,8 +10,13 @@ export const updateGiftSchema = z.object({
 });
 
 export const updateProfileSchema = z.object({
-  displayName: z.string().trim().min(2, "Display name must be at least 2 characters.").max(80),
+  displayName: z
+    .string()
+    .trim()
+    .min(2, "Display name must be at least 2 characters.")
+    .max(80),
   department: z.string().trim().max(80).optional().default(""),
+  designation: z.string().trim().max(80).optional().default(""),
   wishlist: z.string().trim().max(600).optional().default(""),
   giftPreferences: z.string().trim().max(600).optional().default(""),
   avatarUrl: z
@@ -24,4 +29,16 @@ export const updateProfileSchema = z.object({
     )
     .optional()
     .default(""),
+});
+
+export const adminUpdateParticipantProfileSchema = z.object({
+  eventId: z.string().uuid(),
+  userId: z.string().uuid(),
+  displayName: z
+    .string()
+    .trim()
+    .min(2, "Display name must be at least 2 characters.")
+    .max(80),
+  department: z.string().trim().max(80).optional().default(""),
+  designation: z.string().trim().max(80).optional().default(""),
 });

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { CreateEventForm } from "@/components/admin/CreateEventForm";
+import { EditEventButton } from "@/components/admin/EditEventCard";
 import { EventStatusControls } from "@/components/admin/EventStatusControls";
 import { SelectEventButton } from "@/components/admin/AdminEventSwitcher";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
@@ -15,7 +16,7 @@ import {
 } from "@/lib/utils";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import {
-  hasEventAssignments,
+  isAllocationLocked,
   isEventRevealed,
   type SecretSantaEvent,
 } from "@/lib/types/database";
@@ -46,8 +47,8 @@ async function AdminEventsContent() {
           Event Management
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
-          Manage your 5-day Secret Santa events, budget bounds, and IST reveal
-          schedules.
+          Create and edit Secret Santa events, ₹300–₹500 budget bounds,
+          registration dates, and Asia/Kolkata (IST) schedules.
         </p>
       </div>
 
@@ -75,7 +76,7 @@ async function AdminEventsContent() {
           <div className="grid gap-4 md:grid-cols-2">
             {events.map((ev) => {
               const revealed = isEventRevealed(ev);
-              const allocated = hasEventAssignments(ev);
+              const locked = isAllocationLocked(ev);
               return (
                 <Card key={ev.id}>
                   <CardHeader>
@@ -118,16 +119,19 @@ async function AdminEventsContent() {
                     </div>
                     <div className="pt-1 flex flex-wrap justify-end gap-2">
                       {ev.event_status !== "cancelled" ? (
-                        <SelectEventButton
-                          eventId={ev.id}
-                          eventName={ev.name}
-                          isSelected={selectedEvent?.id === ev.id}
-                        />
+                        <>
+                          <EditEventButton event={ev} />
+                          <SelectEventButton
+                            eventId={ev.id}
+                            eventName={ev.name}
+                            isSelected={selectedEvent?.id === ev.id}
+                          />
+                        </>
                       ) : null}
                       <EventStatusControls
                         eventId={ev.id}
                         registrationOpen={ev.registration_open}
-                        disabled={allocated || ev.event_status === "cancelled"}
+                        disabled={locked || ev.event_status === "cancelled"}
                       />
                     </div>
                   </CardContent>

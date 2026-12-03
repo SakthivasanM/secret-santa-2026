@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useEffect } from "react";
-import { Loader2, Send, MessageSquareHeart, ShieldCheck, Sparkles } from "lucide-react";
+import { Loader2, Send, MessageSquareHeart, ShieldCheck, Sparkles, Flame, HelpCircle } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { sendAnonymousMessageAction } from "@/lib/actions/participant";
 import type { SimpleActionResult } from "@/lib/actions/admin";
@@ -15,6 +16,7 @@ import { LoadingModal } from "@/components/ui/loading-modal";
 import { formatISTDateTime } from "@/lib/utils";
 import type {
   ReceivedSantaMessage,
+  SantaDutyState,
   SentSantaMessage,
 } from "@/lib/types/database";
 
@@ -26,12 +28,14 @@ export function AnonymousMessagesView({
   recipientName,
   receivedMessages,
   sentMessages,
+  santaDuty = null,
 }: {
   eventId: string;
   hasAssignment: boolean;
   recipientName: string | null;
   receivedMessages: ReceivedSantaMessage[];
   sentMessages: SentSantaMessage[];
+  santaDuty?: SantaDutyState | null;
 }) {
   const [state, formAction, isPending] = useActionState(
     sendAnonymousMessageAction,
@@ -56,6 +60,9 @@ export function AnonymousMessagesView({
         </TabsTrigger>
         <TabsTrigger value="to-receiver">
           To My Secret Receiver ({sentMessages.length})
+        </TabsTrigger>
+        <TabsTrigger value="from-receiver">
+          From My Receiver (Guess &amp; Dare)
         </TabsTrigger>
       </TabsList>
 
@@ -106,8 +113,8 @@ export function AnonymousMessagesView({
         {!hasAssignment ? (
           <Card>
             <CardContent className="py-10 text-center text-sm text-[#4B5563]">
-              You can send anonymous messages as soon as the admin runs the
-              Secret Santa assignment draw.
+              You can send anonymous messages as soon as registration closes and
+              Secret Santa matching is ready.
             </CardContent>
           </Card>
         ) : (
@@ -174,6 +181,112 @@ export function AnonymousMessagesView({
               ))}
             </div>
           </>
+        )}
+      </TabsContent>
+
+      <TabsContent value="from-receiver" className="space-y-4">
+        {!santaDuty ? (
+          <Card>
+            <CardContent className="py-10 text-center text-sm text-[#4B5563]">
+              Receiver Dare updates will appear here once pairings are ready and
+              Secret Santas are revealed.
+            </CardContent>
+          </Card>
+        ) : santaDuty.game_stage !== "SANTA_REVEALED" &&
+          santaDuty.game_stage !== "COMPLETED" ? (
+          <Card>
+            <CardContent className="py-10 text-center text-sm text-[#4B5563]">
+              Guesses and Challenge 2 (Dares) stay hidden until everyone
+              completes Challenge 1 and Secret Santas are officially revealed.
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            <Card className="border-[#D6A84B]/30">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <HelpCircle className="h-4 w-4 text-[#B91C31]" />
+                  {santaDuty.receiver_name}&apos;s Challenge 1 Guess
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {santaDuty.guessed_at ? (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant={
+                          santaDuty.guess_is_correct ? "success" : "gold"
+                        }
+                      >
+                        {santaDuty.guess_is_correct
+                          ? "Guessed You Correctly!"
+                          : `Guessed: ${santaDuty.guessed_santa_name ?? "Teammate"}`}
+                      </Badge>
+                      <span className="text-xs text-gray-500">
+                        {formatISTDateTime(santaDuty.guessed_at)}
+                      </span>
+                    </div>
+                    {santaDuty.guess_message ? (
+                      <p className="rounded-xl bg-[#F3F4F6] p-3 text-sm text-[#101827]">
+                        &ldquo;{santaDuty.guess_message}&rdquo;
+                      </p>
+                    ) : null}
+                  </>
+                ) : (
+                  <p className="text-xs text-[#4B5563]">
+                    No guess recorded.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="border-amber-200">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Flame className="h-4 w-4 text-amber-600" />
+                  Dare for {santaDuty.receiver_name}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {santaDuty.dare_text ? (
+                  <>
+                    <Badge
+                      variant={
+                        santaDuty.dare_status === "approved"
+                          ? "success"
+                          : santaDuty.dare_status === "rejected"
+                          ? "danger"
+                          : "warning"
+                      }
+                    >
+                      {santaDuty.dare_status}
+                    </Badge>
+                    <p className="rounded-xl bg-amber-50 p-3 text-sm font-medium text-[#101827]">
+                      &ldquo;{santaDuty.dare_text}&rdquo;
+                    </p>
+                    {santaDuty.dare_proof_text ? (
+                      <p className="text-xs text-[#4B5563]">
+                        Receiver proof: &ldquo;{santaDuty.dare_proof_text}&rdquo;
+                      </p>
+                    ) : null}
+                    <Button asChild size="sm" variant="navy">
+                      <Link href="/dashboard">Open Game Flow</Link>
+                    </Button>
+                  </>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-xs text-[#4B5563]">
+                      Secret Santas are revealed! Send a Dare to{" "}
+                      {santaDuty.receiver_name} from the Dashboard.
+                    </p>
+                    <Button asChild size="sm" variant="navy">
+                      <Link href="/dashboard">Give Dare on Dashboard</Link>
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         )}
       </TabsContent>
     </Tabs>

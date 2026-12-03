@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getParticipantEventContext, requireAuthenticatedUser } from "@/lib/auth";
+import { fetchUnreadNotificationCount } from "@/lib/notifications";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { isEventRevealed } from "@/lib/types/database";
@@ -16,6 +17,9 @@ async function ParticipantLayoutInner({
   }
   const { activeEvent, participant, memberships, openEvents } =
     await getParticipantEventContext(auth.userId);
+  const unreadNotifications = await fetchUnreadNotificationCount(
+    memberships.length > 0 ? activeEvent?.id ?? null : null
+  );
 
   const joinedEventIds = new Set(memberships.map((m) => m.event.id));
   const canJoinAnotherEvent = openEvents.some((ev) => !joinedEventIds.has(ev.id));
@@ -33,6 +37,7 @@ async function ParticipantLayoutInner({
       selectedEventId={memberships.length > 0 ? activeEvent?.id ?? null : null}
       participantStatus={participant?.approval_status ?? "none"}
       isRevealed={Boolean(activeEvent && isEventRevealed(activeEvent))}
+      unreadNotifications={unreadNotifications}
       canJoinAnotherEvent={canJoinAnotherEvent}
     >
       {children}

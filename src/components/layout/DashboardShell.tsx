@@ -7,16 +7,18 @@ import {
   LayoutDashboard,
   KeyRound,
   Gift,
-  Trophy,
-  MessageSquareHeart,
+  Flame,
+  Bell,
   Sparkles,
   UserCircle,
   CalendarCog,
   Users,
   Ticket,
   Shuffle,
+  SearchCheck,
   SlidersHorizontal,
   PackageCheck,
+  CheckCircle2,
   LogOut,
   Menu,
   X,
@@ -52,23 +54,30 @@ interface NavItem {
 }
 
 const PARTICIPANT_ROUTE_TITLES: Array<{ href: string; label: string }> = [
-  { href: "/dashboard", label: "Home" },
+  { href: "/dashboard", label: "Dashboard" },
   { href: "/join-event", label: "Join Event" },
-  { href: "/my-secret-santa", label: "My Receiver" },
-  { href: "/challenges", label: "Challenges" },
-  { href: "/messages", label: "Messages" },
-  { href: "/gifts", label: "Gift Tracker" },
-  { href: "/reveal", label: "Santa Reveal" },
-  { href: "/profile", label: "My Profile & Wishlist" },
+  { href: "/profile", label: "My Profile" },
+  { href: "/find-your-santa", label: "Find Your Santa" },
+  { href: "/my-secret-santa", label: "My Secret Santa" },
+  { href: "/dare-challenge", label: "Dare Challenge" },
+  { href: "/my-gift", label: "My Gift" },
+  { href: "/gift-received", label: "Gift Received" },
+  { href: "/notifications", label: "Notifications" },
 ];
 
 function getParticipantNavItems(options: {
   participantStatus: "none" | "pending" | "approved" | "rejected";
   isRevealed: boolean;
+  unreadNotifications: number;
 }): NavItem[] {
+  const notifBadge =
+    options.unreadNotifications > 0
+      ? String(options.unreadNotifications)
+      : undefined;
+
   if (options.participantStatus !== "approved") {
     return [
-      { href: "/dashboard", label: "Home", icon: LayoutDashboard },
+      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       {
         href: "/join-event",
         label: "Join Event",
@@ -76,39 +85,71 @@ function getParticipantNavItems(options: {
         badge: options.participantStatus === "pending" ? "Pending" : undefined,
       },
       { href: "/profile", label: "My Profile", icon: UserCircle },
+      {
+        href: "/notifications",
+        label: "Notifications",
+        icon: Bell,
+        badge: notifBadge,
+      },
     ];
   }
 
-  const items: NavItem[] = [
-    { href: "/dashboard", label: "Home", icon: LayoutDashboard },
-    { href: "/my-secret-santa", label: "My Receiver", icon: Gift },
-    { href: "/messages", label: "Messages", icon: MessageSquareHeart },
-    { href: "/challenges", label: "Challenges", icon: Trophy },
-    { href: "/gifts", label: "Gifts", icon: PackageCheck },
-  ];
-
-  if (options.isRevealed) {
-    items.push({
-      href: "/reveal",
-      label: "Santa Reveal",
+  return [
+    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/profile", label: "My Profile", icon: UserCircle },
+    { href: "/find-your-santa", label: "Find Your Santa", icon: SearchCheck },
+    {
+      href: "/my-secret-santa",
+      label: "My Secret Santa",
       icon: Sparkles,
-      badge: "Live",
-    });
-  }
-
-  return items;
+      badge: options.isRevealed ? "Live" : undefined,
+    },
+    { href: "/dare-challenge", label: "Dare Challenge", icon: Flame },
+    { href: "/my-gift", label: "My Gift", icon: Gift },
+    { href: "/gift-received", label: "Gift Received", icon: CheckCircle2 },
+    {
+      href: "/notifications",
+      label: "Notifications",
+      icon: Bell,
+      badge: notifBadge,
+    },
+  ];
 }
 
-const ADMIN_NAV: NavItem[] = [
-  { href: "/admin/dashboard", label: "Admin Overview", icon: LayoutDashboard },
-  { href: "/admin/events", label: "Event Management", icon: CalendarCog },
-  { href: "/admin/participants", label: "Participants", icon: Users },
-  { href: "/admin/invitations", label: "Invitation Codes", icon: Ticket },
-  { href: "/admin/allocation", label: "Santa Allocation", icon: Shuffle },
-  { href: "/admin/challenges", label: "Daily Challenges", icon: Trophy },
-  { href: "/admin/gifts", label: "Gift Progress", icon: PackageCheck },
-  { href: "/admin/settings", label: "Reveal & Settings", icon: SlidersHorizontal },
-];
+function getAdminNavItems(unreadNotifications: number): NavItem[] {
+  const notifBadge =
+    unreadNotifications > 0 ? String(unreadNotifications) : undefined;
+  return [
+    { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/admin/events", label: "Event Management", icon: CalendarCog },
+    { href: "/admin/participants", label: "Participants", icon: Users },
+    { href: "/admin/invitations", label: "Invitation Management", icon: Ticket },
+    {
+      href: "/admin/allocation",
+      label: "Secret Santa Allocation",
+      icon: Shuffle,
+    },
+    {
+      href: "/admin/find-your-santa",
+      label: "Find Your Santa Progress",
+      icon: SearchCheck,
+    },
+    {
+      href: "/admin/reveal",
+      label: "Secret Santa Reveal",
+      icon: Sparkles,
+    },
+    { href: "/admin/dares", label: "Dare Management", icon: Flame },
+    { href: "/admin/gifts", label: "Gift Management", icon: PackageCheck },
+    {
+      href: "/admin/notifications",
+      label: "Notifications",
+      icon: Bell,
+      badge: notifBadge,
+    },
+    { href: "/admin/settings", label: "Settings", icon: SlidersHorizontal },
+  ];
+}
 
 export interface ShellEventOption {
   id: string;
@@ -124,6 +165,7 @@ interface DashboardShellProps {
   selectedEventId?: string | null;
   participantStatus?: "none" | "pending" | "approved" | "rejected";
   isRevealed?: boolean;
+  unreadNotifications?: number;
   canJoinAnotherEvent?: boolean;
   children: React.ReactNode;
 }
@@ -137,6 +179,7 @@ export function DashboardShell({
   selectedEventId,
   participantStatus = "approved",
   isRevealed = false,
+  unreadNotifications = 0,
   canJoinAnotherEvent = false,
   children,
 }: DashboardShellProps) {
@@ -162,13 +205,14 @@ export function DashboardShell({
 
   const navItems =
     mode === "admin"
-      ? ADMIN_NAV
+      ? getAdminNavItems(unreadNotifications)
       : getParticipantNavItems({
           participantStatus,
           isRevealed,
+          unreadNotifications,
         });
 
-  const titleLookup = mode === "admin" ? ADMIN_NAV : PARTICIPANT_ROUTE_TITLES;
+  const titleLookup = mode === "admin" ? navItems : PARTICIPANT_ROUTE_TITLES;
   const activeNavItem =
     titleLookup.find(
       (item) =>

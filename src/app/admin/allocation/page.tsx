@@ -3,6 +3,10 @@ import type { Metadata } from "next";
 import { Shuffle } from "lucide-react";
 import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { fetchAdminAssignments } from "@/lib/admin-assignments";
+import {
+  fetchAdminChallenge1Progress,
+  fetchAdminGameFlow,
+} from "@/lib/game-flow";
 import { createClient } from "@/lib/supabase/server";
 import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { AllocationControls } from "@/components/admin/AllocationControls";
@@ -10,10 +14,12 @@ import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
 import {
-  hasEventAssignments,
+  isAllocationLocked,
   isEventRevealed,
   type AdminAssignmentRow,
+  type AdminChallenge1Row,
   type AdminEventStats,
+  type AdminGameFlowRow,
 } from "@/lib/types/database";
 
 export const metadata: Metadata = {
@@ -50,16 +56,31 @@ async function AdminAllocationContent() {
     assignments_count: 0,
   };
 
-  const assignmentsGenerated =
-    (stats.assignments_count ?? 0) > 0 || hasEventAssignments(activeEvent);
+  const [res, ch1Res] = await Promise.all([
+    fetchAdminAssignments(activeEvent.id),
+    fetchAdminChallenge1Progress(activeEvent.id),
+  ]);
 
-  let assignments: AdminAssignmentRow[] = [];
-  let assignmentsError: string | null = null;
+  const assignments: AdminAssignmentRow[] = res.assignments;
+  const assignmentsGenerated = assignments.length > 0;
+
+  let gameFlowRows: AdminGameFlowRow[] = [];
+  let assignmentsError: string | null = res.error || ch1Res.error;
   if (assignmentsGenerated) {
-    const res = await fetchAdminAssignments(activeEvent.id);
-    assignments = res.assignments;
-    assignmentsError = res.error;
+    const flowRes = await fetchAdminGameFlow(activeEvent.id);
+    assignmentsError = assignmentsError || flowRes.error;
+    gameFlowRows = flowRes.rows;
   }
+
+  const challenge1Rows: AdminChallenge1Row[] = ch1Res.rows;
+  const challenge1Stats = {
+    totalApproved: ch1Res.totalApproved || stats.approved_participants || 0,
+    completedCount: ch1Res.completedCount,
+    pendingCount: ch1Res.pendingCount,
+    completionPct: ch1Res.completionPct,
+    allCompleted: ch1Res.allCompleted,
+  };
+  const migrationRequired = ch1Res.migrationRequired;
 
   return (
     <div className="space-y-6">
@@ -93,14 +114,22 @@ async function AdminAllocationContent() {
       ) : null}
 
       <AllocationControls
-        key={activeEvent.id}
+        key={`${activeEvent.id}-${assignments.length}-${activeEvent.allocation_version ?? 0}`}
         eventId={activeEvent.id}
+        eventName={activeEvent.name}
         approvedCount={stats.approved_participants ?? 0}
         pendingCount={stats.pending_participants ?? 0}
         participantsLocked={!activeEvent.registration_open}
         assignmentsGenerated={assignmentsGenerated}
+        allocationLocked={isAllocationLocked(activeEvent)}
+        allocationVersion={activeEvent.allocation_version ?? 0}
         isRevealed={isEventRevealed(activeEvent)}
+        revealedAt={activeEvent.revealed_at}
         assignments={assignments}
+        gameFlowRows={gameFlowRows}
+        challenge1Rows={challenge1Rows}
+        challenge1Stats={challenge1Stats}
+        migrationRequired={migrationRequired}
       />
     </div>
   );

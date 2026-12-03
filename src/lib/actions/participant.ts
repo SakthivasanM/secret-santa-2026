@@ -16,6 +16,7 @@ import type { SimpleActionResult } from "@/lib/actions/admin";
 import type {
   MyAssignmentProfile,
   RevealedSantaIdentity,
+  SantaDutyState,
 } from "@/lib/types/database";
 import { getDefaultAvatarUrl } from "@/lib/utils";
 
@@ -56,6 +57,7 @@ export async function updateProfileAction(
   const parsed = updateProfileSchema.safeParse({
     displayName: formData.get("displayName"),
     department: formData.get("department") ?? "",
+    designation: formData.get("designation") ?? "",
     wishlist: formData.get("wishlist") ?? "",
     giftPreferences: formData.get("giftPreferences") ?? "",
     avatarUrl: formData.get("avatarUrl") ?? "",
@@ -74,6 +76,7 @@ export async function updateProfileAction(
     .update({
       display_name: parsed.data.displayName,
       department: parsed.data.department || null,
+      designation: parsed.data.designation || null,
       wishlist: parsed.data.wishlist || null,
       gift_preferences: parsed.data.giftPreferences || null,
       avatar_url: getDefaultAvatarUrl(parsed.data.displayName),
@@ -222,7 +225,7 @@ export async function sendAnonymousMessageAction(
       return {
         ok: false,
         error:
-          "Your Secret Receiver has not been assigned yet. Wait for admin allocation.",
+          "Your Secret Receiver has not been assigned yet. Pairings unlock once registration closes.",
       };
     }
     receiverId = assignment.receiver_id;
@@ -302,14 +305,54 @@ export async function updateGiftStatusAction(
     };
   }
 
+  if (parsed.data.giftStatus !== "planning") {
+    const { data: dutyRows, error: dutyErr } = await supabase.rpc(
+      "get_my_santa_duty_state",
+      { p_event_id: parsed.data.eventId }
+    );
+    if (!dutyErr) {
+      const duty = (Array.isArray(dutyRows) ? dutyRows[0] : null) as
+        | SantaDutyState
+        | null;
+      if (duty) {
+        if (
+          duty.game_stage !== "SANTA_REVEALED" &&
+          duty.game_stage !== "COMPLETED"
+        ) {
+          return {
+            ok: false,
+            error:
+              "The Gift stage is locked until Secret Santas are revealed and your Receiver's Dare is verified.",
+          };
+        }
+        if (duty.dare_status !== "approved") {
+          return {
+            ok: false,
+            error:
+              duty.dare_status === "submitted"
+                ? "Your Receiver submitted their Dare proof — waiting for verification to unlock the Gift stage."
+                : duty.dare_status === "assigned"
+                ? "Waiting for your Receiver to complete the Dare and get verified before updating gift progress."
+                : duty.dare_status === "rejected"
+                ? "Your Receiver's Dare proof needs an update — waiting for them to resubmit and get verified."
+                : duty.dare_status === "change_requested"
+                ? "Your Receiver requested a different dare — assign a new dare on Dare Challenge first."
+                : "Send a Dare to your Receiver first; the Gift stage unlocks once their completed Dare is verified.",
+          };
+        }
+      }
+    }
+  }
+
   const { data: existingGift } = await supabase
     .from("gifts")
-    .select("id, purchased_at, delivered_at")
+    .select("id, purchased_at, wrapped_at, delivered_at")
     .eq("event_id", parsed.data.eventId)
     .eq("santa_id", auth.userId)
     .maybeSingle<{
       id: string;
       purchased_at: string | null;
+      wrapped_at?: string | null;
       delivered_at: string | null;
     }>();
 
@@ -318,6 +361,10 @@ export async function updateGiftStatusAction(
     parsed.data.giftStatus === "planning"
       ? null
       : existingGift?.purchased_at ?? nowIso;
+  const nextWrappedAt =
+    parsed.data.giftStatus === "wrapped" || parsed.data.giftStatus === "delivered"
+      ? existingGift?.wrapped_at ?? nowIso
+      : null;
   const nextDeliveredAt =
     parsed.data.giftStatus === "delivered"
       ? existingGift?.delivered_at ?? nowIso
@@ -330,6 +377,7 @@ export async function updateGiftStatusAction(
           gift_status: parsed.data.giftStatus,
           gift_description: parsed.data.giftDescription || null,
           purchased_at: nextPurchasedAt,
+          wrapped_at: nextWrappedAt,
           delivered_at: nextDeliveredAt,
         })
         .eq("id", existingGift.id)
@@ -340,6 +388,7 @@ export async function updateGiftStatusAction(
         gift_status: parsed.data.giftStatus,
         gift_description: parsed.data.giftDescription || null,
         purchased_at: nextPurchasedAt,
+        wrapped_at: nextWrappedAt,
         delivered_at: nextDeliveredAt,
       });
 
@@ -348,6 +397,9 @@ export async function updateGiftStatusAction(
   }
 
   revalidatePath("/gifts");
+  revalidatePath("/my-gift");
+  revalidatePath("/gift-received");
+  revalidatePath("/notifications");
   revalidatePath("/dashboard");
   revalidatePath("/admin/gifts");
   revalidatePath("/admin/dashboard");

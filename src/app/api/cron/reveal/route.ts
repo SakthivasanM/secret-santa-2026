@@ -12,36 +12,10 @@ const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
 };
 
-interface RevealRpcResponse {
-  ok?: boolean;
-  already_revealed?: boolean;
-  not_yet_due?: boolean;
-  revealed_at?: string | null;
-  assignment_count?: number;
-  error?: string;
-}
-
-function sanitizeRpcResult(data: unknown): RevealRpcResponse {
-  if (!data || typeof data !== "object" || Array.isArray(data)) {
-    return { ok: false, error: "Invalid reveal RPC response." };
-  }
-  const res = data as Record<string, unknown>;
-  return {
-    ok: typeof res.ok === "boolean" ? res.ok : false,
-    already_revealed:
-      typeof res.already_revealed === "boolean"
-        ? res.already_revealed
-        : undefined,
-    not_yet_due:
-      typeof res.not_yet_due === "boolean" ? res.not_yet_due : undefined,
-    revealed_at:
-      typeof res.revealed_at === "string" ? res.revealed_at : undefined,
-    assignment_count:
-      typeof res.assignment_count === "number"
-        ? res.assignment_count
-        : undefined,
-    error: typeof res.error === "string" ? res.error : undefined,
-  };
+interface CronCheckResult {
+  ok: boolean;
+  awaitingAdminReveal: boolean;
+  message: string;
 }
 
 async function handleRevealCron(request: Request) {
@@ -92,7 +66,7 @@ async function handleRevealCron(request: Request) {
     const results: Array<{
       eventId: string;
       name: string;
-      result: RevealRpcResponse;
+      result: CronCheckResult;
     }> = [];
     const skipped: Array<{
       eventId: string | null;
@@ -113,20 +87,17 @@ async function handleRevealCron(request: Request) {
         continue;
       }
 
-      const { data: revealRes, error: rpcErr } = await supabase.rpc(
-        "reveal_event_santa",
-        {
-          p_event_id: evaluation.eventId,
-          p_force: false,
-        }
-      );
-
+      // CRITICAL SECURITY REQUIREMENT: Never auto-reveal Secret Santas from cron.
+      // Only the Admin can initiate the official global reveal after 100% Challenge 1 completion.
       results.push({
         eventId: evaluation.eventId,
         name: evaluation.name,
-        result: rpcErr
-          ? { ok: false, error: rpcErr.message }
-          : sanitizeRpcResult(revealRes),
+        result: {
+          ok: true,
+          awaitingAdminReveal: true,
+          message:
+            "Reveal timestamp reached; awaiting explicit Admin global reveal on /admin/reveal.",
+        },
       });
     }
 

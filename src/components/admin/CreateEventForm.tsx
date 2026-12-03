@@ -12,7 +12,13 @@ import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { LoadingModal } from "@/components/ui/loading-modal";
 
 const initialState: SimpleActionResult = { ok: false };
@@ -33,13 +39,14 @@ export function CreateEventForm() {
       <LoadingModal
         open={isPending}
         title="Creating Secret Santa Event..."
-        description="Saving your event schedule and seeding the 5 daily challenges."
+        description="Configuring event details, ₹300–₹500 gift budget, and Asia/Kolkata (IST) schedule."
       />
       <CardHeader>
         <CardTitle>Create Secret Santa Event</CardTitle>
         <CardDescription>
-          Creating an event automatically seeds the 5 default daily challenges
-          and configures Asia/Kolkata (IST) reveal timing.
+          Launch a Secret Santa event with ₹300–₹500 gift budget and
+          Asia/Kolkata (IST) schedule. Global Reveal remains strictly under
+          Admin control after 100% Challenge 1 completion.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -59,7 +66,7 @@ export function CreateEventForm() {
             <Textarea
               id="description"
               name="description"
-              defaultValue="Five days of anonymous clues, daily challenges, and a ₹300–₹500 gift exchange for our Engineering Team."
+              defaultValue="Development Team Secret Santa 2026 — guess your Secret Santa, celebrate the Admin-controlled reveal, complete a workplace dare, and exchange a ₹300–₹500 gift!"
             />
           </div>
 
@@ -88,6 +95,29 @@ export function CreateEventForm() {
           </div>
 
           <div className="space-y-1.5">
+            <Label htmlFor="registrationStartAt">
+              Registration Opens (IST, Optional)
+            </Label>
+            <DateTimePicker
+              id="registrationStartAt"
+              name="registrationStartAt"
+              defaultValue="2026-12-15T09:00"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="registrationEndAt">
+              Registration Closes (IST, Optional)
+            </Label>
+            <DateTimePicker
+              id="registrationEndAt"
+              name="registrationEndAt"
+              defaultValue="2026-12-20T20:00"
+              align="right"
+            />
+          </div>
+
+          <div className="space-y-1.5">
             <Label htmlFor="startAt">Event Start Date &amp; Time (IST)</Label>
             <DateTimePicker
               id="startAt"
@@ -104,23 +134,23 @@ export function CreateEventForm() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="revealAt">Automatic Reveal Date &amp; Time (IST)</Label>
+            <Label htmlFor="revealAt">Target Reveal Date &amp; Time (IST)</Label>
             <DateTimePicker
               id="revealAt"
               name="revealAt"
-              defaultValue="2026-12-25T05:30"
+              defaultValue="2026-12-25T16:00"
               align="right"
               presets={[
-                { label: "05:30 AM (Cron)", time24: "05:30" },
-                { label: "12:00 PM", time24: "12:00" },
+                { label: "11:00 AM", time24: "11:00" },
+                { label: "04:00 PM", time24: "16:00" },
                 { label: "06:00 PM", time24: "18:00" },
                 { label: "08:00 PM", time24: "20:00" },
               ]}
               required
             />
             <p className="text-xs text-[#4B5563]">
-              Daily Hobby cron runs at 05:30 AM IST (00:00 UTC). Set 05:30 AM IST
-              or earlier on the final day for automatic same-day reveal.
+              Displayed as target ceremony time; Admin triggers the official
+              reveal once 100% of team members submit Challenge 1.
             </p>
           </div>
 
@@ -134,7 +164,7 @@ export function CreateEventForm() {
               ) : (
                 <>
                   <PlusCircle className="h-4 w-4" />
-                  Create Event &amp; Seed Challenges
+                  Create Secret Santa Event
                 </>
               )}
             </Button>

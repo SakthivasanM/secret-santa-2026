@@ -1,18 +1,19 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  CalendarDays,
-  Ticket,
-  Sparkles,
-  Shuffle,
-} from "lucide-react";
+import { CalendarDays, Ticket, Sparkles, Shuffle } from "lucide-react";
 import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
+import {
+  fetchAdminChallenge1Progress,
+  fetchAdminGameFlow,
+} from "@/lib/game-flow";
 import { createClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { AdminDashboardInteractive } from "@/components/admin/AdminDashboardInteractive";
+import { AdminChallenge1Dashboard } from "@/components/admin/AdminChallenge1Dashboard";
+import { AdminGameFlowPanel } from "@/components/admin/AdminGameFlowPanel";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
@@ -20,12 +21,13 @@ import { ChristmasTreeIllustration } from "@/components/christmas/ChristmasIllus
 import { formatEventStatus, formatINR, formatISTDateTime } from "@/lib/utils";
 import {
   hasEventAssignments,
+  isAllocationLocked,
   isEventRevealed,
   type AdminEventStats,
 } from "@/lib/types/database";
 
 export const metadata: Metadata = {
-  title: "Admin Overview",
+  title: "Admin Dashboard",
 };
 
 async function AdminDashboardContent() {
@@ -37,7 +39,7 @@ async function AdminDashboardContent() {
       <EmptyState
         icon={CalendarDays}
         title="No Active Secret Santa Event"
-        description="Create your first Secret Santa 2026 event to generate invitation codes, seed the 5 daily challenges, and onboard your team."
+        description="Create your first Secret Santa 2026 event to onboard participants, generate random pairs, and orchestrate the reveal."
         actionLabel="Create Event"
         actionHref="/admin/events"
       />
@@ -68,8 +70,47 @@ async function AdminDashboardContent() {
 
   const assignmentsGenerated =
     stats.assignments_count > 0 || hasEventAssignments(activeEvent);
+  const allocationLocked = isAllocationLocked(activeEvent);
   const revealed = isEventRevealed(activeEvent);
   const registrationLocked = !activeEvent.registration_open;
+  const gameStage =
+    activeEvent.game_stage ??
+    (revealed
+      ? "SANTA_REVEALED"
+      : allocationLocked
+        ? "ALLOCATION_LOCKED"
+        : assignmentsGenerated
+          ? "PAIRS_GENERATED"
+          : "SETUP");
+
+  const [gameFlowRes, ch1Res] = assignmentsGenerated
+    ? await Promise.all([
+        fetchAdminGameFlow(activeEvent.id),
+        fetchAdminChallenge1Progress(activeEvent.id),
+      ])
+    : [
+        { rows: [], migrationRequired: false, error: null },
+        {
+          rows: [],
+          totalApproved: stats.approved_participants,
+          completedCount: 0,
+          pendingCount: stats.approved_participants,
+          completionPct: 0,
+          allCompleted: false,
+          migrationRequired: false,
+          error: null,
+        },
+      ];
+
+  const dareApprovedCount = gameFlowRes.rows.filter(
+    (r) => r.dare_status === "approved"
+  ).length;
+  const darePendingApprovalCount = gameFlowRes.rows.filter(
+    (r) => r.dare_status === "submitted"
+  ).length;
+  const giftReceivedCount = gameFlowRes.rows.filter(
+    (r) => r.gift_received
+  ).length;
 
   return (
     <div className="space-y-7">
@@ -101,7 +142,7 @@ async function AdminDashboardContent() {
                 variant="outline"
                 className="border-white/20 bg-white/10 text-white"
               >
-                Status: {formatEventStatus(activeEvent.event_status)}
+                Stage: {gameStage}
               </Badge>
               <Badge
                 variant="outline"
@@ -118,23 +159,24 @@ async function AdminDashboardContent() {
               {activeEvent.name}
             </h1>
             <p className="text-sm text-gray-300 leading-relaxed">
-              Automatic reveal scheduled for{" "}
+              Target Reveal Ceremony:{" "}
               <span className="font-semibold text-[#D6A84B]">
                 {formatISTDateTime(activeEvent.reveal_at)}
-              </span>
-              . Manage invite codes, approvals, challenges, and gift readiness
-              from one place.
+              </span>{" "}
+              • Official Reveal is strictly Admin-triggered once 100% of
+              approved participants complete Find Your Secret Santa. Current
+              event status: {formatEventStatus(activeEvent.event_status)}.
             </p>
             <div className="flex flex-wrap gap-2.5 pt-1">
               <Button asChild variant="gold">
-                <Link href="/admin/invitations">
-                  <Ticket className="h-4 w-4" />
-                  Create Invite Codes
+                <Link href="/admin/participants">
+                  Manage Participants ({stats.approved_participants})
                 </Link>
               </Button>
               <Button asChild variant="default">
-                <Link href="/admin/participants">
-                  Review Requests ({stats.pending_participants})
+                <Link href="/admin/allocation">
+                  <Shuffle className="h-4 w-4" />
+                  {assignmentsGenerated ? "Pairs & Lock" : "Generate Pairs"}
                 </Link>
               </Button>
               <Button
@@ -142,9 +184,19 @@ async function AdminDashboardContent() {
                 variant="outline"
                 className="border-white/20 bg-white/10 text-white hover:bg-white/20"
               >
-                <Link href="/admin/allocation">
-                  <Shuffle className="h-4 w-4" />
-                  {assignmentsGenerated ? "Manage Pairings" : "Run Draw"}
+                <Link href="/admin/reveal">
+                  <Sparkles className="h-4 w-4" />
+                  Global Reveal
+                </Link>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                className="border-white/20 bg-white/10 text-white hover:bg-white/20"
+              >
+                <Link href="/admin/invitations">
+                  <Ticket className="h-4 w-4" />
+                  Invite Codes
                 </Link>
               </Button>
             </div>
@@ -167,10 +219,43 @@ async function AdminDashboardContent() {
         key={activeEvent.id}
         eventId={activeEvent.id}
         stats={stats}
+        gameStage={gameStage}
         assignmentsGenerated={assignmentsGenerated}
+        allocationLocked={allocationLocked}
         revealed={revealed}
         initialRegistrationLocked={registrationLocked}
+        challenge1Completed={ch1Res.completedCount}
+        challenge1Total={ch1Res.totalApproved}
+        dareApprovedCount={dareApprovedCount}
+        darePendingApprovalCount={darePendingApprovalCount}
+        giftReceivedCount={giftReceivedCount}
       />
+
+      {assignmentsGenerated ? (
+        <AdminChallenge1Dashboard
+          eventId={activeEvent.id}
+          eventName={activeEvent.name}
+          allocationLocked={allocationLocked}
+          isRevealed={revealed}
+          revealedAt={activeEvent.revealed_at}
+          rows={ch1Res.rows}
+          totalApproved={ch1Res.totalApproved}
+          completedCount={ch1Res.completedCount}
+          pendingCount={ch1Res.pendingCount}
+          completionPct={ch1Res.completionPct}
+          allCompleted={ch1Res.allCompleted}
+          migrationRequired={ch1Res.migrationRequired}
+        />
+      ) : null}
+
+      {assignmentsGenerated ? (
+        <AdminGameFlowPanel
+          eventId={activeEvent.id}
+          rows={gameFlowRes.rows}
+          migrationRequired={gameFlowRes.migrationRequired}
+          title="Secret Santa Pairs & Live Game Flow"
+        />
+      ) : null}
     </div>
   );
 }

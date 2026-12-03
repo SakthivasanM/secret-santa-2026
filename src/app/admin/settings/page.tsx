@@ -2,10 +2,12 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { SlidersHorizontal } from "lucide-react";
 import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
+import { fetchAdminChallenge1Progress } from "@/lib/game-flow";
 import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { RevealSettingsForm } from "@/components/admin/RevealSettingsForm";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
+import { isAllocationLocked } from "@/lib/types/database";
 
 export const metadata: Metadata = {
   title: "Reveal & Settings",
@@ -20,12 +22,14 @@ async function AdminSettingsContent() {
       <EmptyState
         icon={SlidersHorizontal}
         title="No Active Event"
-        description="Create an event first to configure reveal dates and automatic cron behavior."
+        description="Create an event first to configure reveal dates and event settings."
         actionLabel="Create Event"
         actionHref="/admin/events"
       />
     );
   }
+
+  const ch1Res = await fetchAdminChallenge1Progress(activeEvent.id);
 
   return (
     <div className="space-y-6">
@@ -37,8 +41,9 @@ async function AdminSettingsContent() {
           Reveal Management &amp; Settings
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
-          Configure Asia/Kolkata reveal timing and run the secure admin reveal
-          backup for <strong className="text-[#101827]">{activeEvent.name}</strong>.
+          Configure Asia/Kolkata reveal timing and run the admin-controlled
+          global reveal for{" "}
+          <strong className="text-[#101827]">{activeEvent.name}</strong>.
         </p>
       </div>
 
@@ -48,7 +53,14 @@ async function AdminSettingsContent() {
         label="Configuring Settings For"
       />
 
-      <RevealSettingsForm key={activeEvent.id} event={activeEvent} />
+      <RevealSettingsForm
+        key={activeEvent.id}
+        event={activeEvent}
+        allocationLocked={isAllocationLocked(activeEvent)}
+        challenge1Completed={ch1Res.allCompleted}
+        challenge1PendingCount={ch1Res.pendingCount}
+        challenge1TotalCount={ch1Res.totalApproved}
+      />
     </div>
   );
 }

@@ -1,0 +1,87 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { SearchCheck, Lock } from "lucide-react";
+import {
+  getParticipantEventContext,
+  requireAuthenticatedUser,
+} from "@/lib/auth";
+import { fetchParticipantGameFlowData } from "@/lib/game-flow";
+import { FindYourSantaForm } from "@/components/participant/FindYourSantaForm";
+import { EmptyState } from "@/components/layout/EmptyState";
+import { DashboardSkeleton } from "@/components/layout/LoadingCards";
+import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
+
+export const metadata: Metadata = {
+  title: "Find Your Secret Santa",
+};
+
+async function FindYourSantaContent() {
+  const auth = await requireAuthenticatedUser();
+  const { activeEvent, participant } = await getParticipantEventContext(
+    auth.userId
+  );
+
+  if (!activeEvent) {
+    return (
+      <EmptyState
+        icon={SearchCheck}
+        title="No Active Event"
+        description="Wait for the Secret Santa 2026 event to open."
+      />
+    );
+  }
+
+  if (!participant || participant.approval_status !== "approved") {
+    return (
+      <EmptyState
+        icon={Lock}
+        title="Approval Required"
+        description="Your event membership must be approved before participating in Find Your Secret Santa."
+        actionLabel="Join Event Status"
+        actionHref="/join-event"
+      />
+    );
+  }
+
+  const gameFlow = await fetchParticipantGameFlowData(activeEvent.id);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1
+          className="text-2xl font-bold text-[#101827] sm:text-3xl"
+          style={{ fontFamily: "var(--font-display)" }}
+        >
+          Challenge 1: Find Your Secret Santa
+        </h1>
+        <p className="mt-1 text-sm text-[#4B5563]">
+          Guess who your Secret Santa is for <strong>{activeEvent.name}</strong>.
+        </p>
+      </div>
+
+      {gameFlow.error ? (
+        <QueryErrorAlert
+          title="Unable to Load Challenge 1"
+          message={gameFlow.error}
+        />
+      ) : null}
+
+      <FindYourSantaForm
+        key={activeEvent.id}
+        eventId={activeEvent.id}
+        eventName={activeEvent.name}
+        receiverState={gameFlow.receiverState}
+        candidates={gameFlow.candidates}
+        migrationRequired={gameFlow.migrationRequired}
+      />
+    </div>
+  );
+}
+
+export default function FindYourSantaPage() {
+  return (
+    <Suspense fallback={<DashboardSkeleton />}>
+      <FindYourSantaContent />
+    </Suspense>
+  );
+}

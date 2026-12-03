@@ -185,7 +185,7 @@ describe("/api/cron/reveal Route Handler", () => {
     expect(resWrongAuth.status).toBe(401);
   });
 
-  it("reveals due events once, stays idempotent on repeat calls, and skips invalid events", async () => {
+  it("never auto-reveals due events without Admin initiation and skips invalid events", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-25T00:00:05.000Z"));
 
@@ -213,16 +213,6 @@ describe("/api/cron/reveal Route Handler", () => {
       error: null,
     });
 
-    mockRpc.mockResolvedValueOnce({
-      data: {
-        ok: true,
-        already_revealed: false,
-        revealed_at: "2026-12-25T00:00:05.000Z",
-        assignment_count: 10,
-      },
-      error: null,
-    });
-
     const firstRes = await cronRevealGet(
       new Request("http://localhost:3000/api/cron/reveal", {
         headers: {
@@ -237,11 +227,8 @@ describe("/api/cron/reveal Route Handler", () => {
     expect(firstBody.todayIST).toBe("2026-12-25");
     expect(firstBody.processedCount).toBe(1);
     expect(firstBody.skippedCount).toBe(1);
-    expect(mockRpc).toHaveBeenCalledTimes(1);
-    expect(mockRpc).toHaveBeenCalledWith("reveal_event_santa", {
-      p_event_id: VALID_EVENT_ID,
-      p_force: false,
-    });
+    expect(firstBody.results[0]?.result?.awaitingAdminReveal).toBe(true);
+    expect(mockRpc).not.toHaveBeenCalled();
     expect(JSON.stringify(firstBody)).not.toContain("giver_id");
     expect(JSON.stringify(firstBody)).not.toContain("receiver_id");
 
@@ -256,7 +243,7 @@ describe("/api/cron/reveal Route Handler", () => {
     expect(secondRes.status).toBe(200);
     const secondBody = await secondRes.json();
     expect(secondBody.processedCount).toBe(0);
-    expect(mockRpc).toHaveBeenCalledTimes(1);
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it("verifies vercel.json uses daily 0 0 * * * cron schedule for /api/cron/reveal", () => {

@@ -1,11 +1,19 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Loader2, Power } from "lucide-react";
 import { toast } from "sonner";
 import { updateEventRegistrationAction } from "@/lib/actions/admin";
 import { Button } from "@/components/ui/button";
 import { LoadingModal } from "@/components/ui/loading-modal";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export function EventStatusControls({
   eventId,
@@ -16,17 +24,23 @@ export function EventStatusControls({
   registrationOpen: boolean;
   disabled?: boolean;
 }) {
+  const router = useRouter();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  function handleToggle() {
+  function handleConfirmToggle() {
     startTransition(async () => {
       const res = await updateEventRegistrationAction(
         eventId,
-        !registrationOpen,
-        !registrationOpen ? "registration" : "allocation"
+        !registrationOpen
       );
-      if (res.ok) toast.success(res.message);
-      else toast.error(res.error || "Unable to update event registration.");
+      if (res.ok) {
+        toast.success(res.message);
+        setConfirmOpen(false);
+        router.refresh();
+      } else {
+        toast.error(res.error || "Unable to update event registration.");
+      }
     });
   }
 
@@ -34,23 +48,67 @@ export function EventStatusControls({
     <>
       <LoadingModal
         open={isPending}
-        title="Updating Registration..."
-        description="Applying your event registration status change."
+        title={
+          registrationOpen
+            ? "Closing Registration & Generating Final Pairs..."
+            : "Reopening Registration..."
+        }
+        description="Running atomic database update & audit log."
       />
       <Button
         type="button"
         size="sm"
         variant={registrationOpen ? "outline" : "navy"}
         disabled={isPending || disabled}
-        onClick={handleToggle}
+        onClick={() => setConfirmOpen(true)}
       >
         {isPending ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
         ) : (
           <Power className="h-3.5 w-3.5" />
         )}
-        <span>{registrationOpen ? "Close Registration" : "Open Registration"}</span>
+        <span>{registrationOpen ? "Close Registration" : "Reopen Registration"}</span>
       </Button>
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {registrationOpen
+                ? "Close Registration & Generate Final Pairs?"
+                : "Reopen Registration?"}
+            </DialogTitle>
+            <DialogDescription>
+              {registrationOpen
+                ? "Closing registration stops new participant signups/approvals and generates fresh final Secret Santa pairs from the final approved participant list for review before locking."
+                : "Reopening registration invalidates the previous closed-state unstarted pairs so you can add or approve more participants. You will need to close registration again to generate a fresh final allocation."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isPending}
+              onClick={() => setConfirmOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant={registrationOpen ? "default" : "destructive"}
+              disabled={isPending}
+              onClick={handleConfirmToggle}
+            >
+              {isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : null}
+              {registrationOpen
+                ? "Close Registration"
+                : "Reopen & Invalidate Pairs"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useEffect, useTransition } from "react";
-import { Loader2, Save, Sparkles, Clock, CheckCircle2 } from "lucide-react";
+import { useActionState, useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Loader2, Save, Sparkles, CheckCircle2, Lock } from "lucide-react";
 import { toast } from "sonner";
 import {
   triggerManualRevealAction,
@@ -13,6 +14,13 @@ import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { LoadingModal } from "@/components/ui/loading-modal";
 import { formatISTDateTime } from "@/lib/utils";
 import {
@@ -39,11 +47,25 @@ function isAfterDailyCronWindowIST(iso: string | null): boolean {
   return istTime > "05:30";
 }
 
-export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
+export function RevealSettingsForm({
+  event,
+  allocationLocked = false,
+  challenge1Completed = false,
+  challenge1PendingCount = 0,
+  challenge1TotalCount = 0,
+}: {
+  event: SecretSantaEvent;
+  allocationLocked?: boolean;
+  challenge1Completed?: boolean;
+  challenge1PendingCount?: number;
+  challenge1TotalCount?: number;
+}) {
+  const router = useRouter();
   const [state, formAction, isPending] = useActionState(
     updateRevealSettingsAction,
     initialState
   );
+  const [confirmRevealOpen, setConfirmRevealOpen] = useState(false);
   const [isRevealing, startTransition] = useTransition();
 
   useEffect(() => {
@@ -54,8 +76,13 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
   function handleReveal(force: boolean) {
     startTransition(async () => {
       const res = await triggerManualRevealAction(event.id, force);
-      if (res.ok) toast.success(res.message);
-      else toast.error(res.error || "Unable to reveal event.");
+      if (res.ok) {
+        toast.success(res.message);
+        setConfirmRevealOpen(false);
+        router.refresh();
+      } else {
+        toast.error(res.error || "Unable to reveal event.");
+      }
     });
   }
 
@@ -204,22 +231,38 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
           ) : (
             <div className="space-y-4">
               <div className="flex items-start gap-3 rounded-xl bg-[#F3F4F6] p-4 text-xs text-[#4B5563]">
-                <Clock className="h-4 w-4 shrink-0 text-[#B91C31] mt-0.5" />
+                {challenge1Completed && allocationLocked ? (
+                  <Sparkles className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
+                ) : (
+                  <Lock className="h-4 w-4 shrink-0 text-[#B91C31] mt-0.5" />
+                )}
                 <div className="space-y-1">
                   <p className="font-semibold text-[#101827]">
-                    Scheduled Reveal Endpoint: <code className="font-mono">/api/cron/reveal</code>
+                    Admin-Controlled Global Reveal Gate
                   </p>
-                  <p>
-                    Runs automatically once daily at <code className="font-mono">0 0 * * *</code>{" "}
-                    UTC (<strong>05:30 AM IST</strong>) and validates{" "}
-                    <code className="font-mono">Authorization: Bearer CRON_SECRET</code>.
-                  </p>
+                  {!allocationLocked ? (
+                    <p>
+                      Confirm and lock your Secret Santa allocation first so
+                      participants can complete Challenge 1 (Find Your Secret
+                      Santa).
+                    </p>
+                  ) : !challenge1Completed ? (
+                    <p>
+                      <strong>Reveal All Secret Santas</strong> stays disabled
+                      until all {challenge1PendingCount} remaining approved
+                      participant(s) complete Challenge 1 ({challenge1TotalCount - challenge1PendingCount}/
+                      {challenge1TotalCount} done).
+                    </p>
+                  ) : (
+                    <p className="text-emerald-800 font-medium">
+                      100% of approved participants have completed Challenge 1!
+                      Click Reveal All Secret Santas when you are ready.
+                    </p>
+                  )}
                   {isAfterDailyCronWindowIST(event.reveal_at) ? (
                     <p className="text-amber-800">
-                      Heads up: your reveal time is after 05:30 AM IST, so the
-                      daily Hobby cron will auto-reveal on the following day&apos;s
-                      05:30 AM IST run unless set to 05:30 AM IST or earlier (or
-                      triggered with the backup button below).
+                      Scheduled time is after 05:30 AM IST — use the Admin
+                      reveal control below once Challenge 1 reaches 100%.
                     </p>
                   ) : null}
                 </div>
@@ -228,32 +271,66 @@ export function RevealSettingsForm({ event }: { event: SecretSantaEvent }) {
               <div className="flex flex-wrap gap-3">
                 <Button
                   type="button"
-                  variant="navy"
-                  disabled={isRevealing || !allocated}
-                  onClick={() => handleReveal(false)}
-                >
-                  {isRevealing ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Clock className="h-4 w-4" />
-                  )}
-                  Run Reveal Check (Respect Schedule)
-                </Button>
-
-                <Button
-                  type="button"
                   variant="default"
-                  disabled={isRevealing || !allocated}
-                  onClick={() => handleReveal(true)}
+                  disabled={
+                    isRevealing ||
+                    !allocated ||
+                    !allocationLocked ||
+                    !challenge1Completed
+                  }
+                  onClick={() => setConfirmRevealOpen(true)}
                 >
                   {isRevealing ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <Sparkles className="h-4 w-4" />
                   )}
-                  Trigger Immediate Reveal (Admin Backup)
+                  Reveal All Secret Santas
                 </Button>
               </div>
+
+              <Dialog
+                open={confirmRevealOpen}
+                onOpenChange={setConfirmRevealOpen}
+              >
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                      <Sparkles className="h-5 w-5 text-[#B91C31]" />
+                      Confirm Global Reveal?
+                    </DialogTitle>
+                    <DialogDescription>
+                      This will simultaneously reveal every Secret Santa to
+                      their assigned Receiver, set the game stage to{" "}
+                      <strong>SANTA_REVEALED</strong>, and unlock Challenge 2
+                      (Give a Dare).
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isRevealing}
+                      onClick={() => setConfirmRevealOpen(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="default"
+                      disabled={isRevealing}
+                      onClick={() => handleReveal(true)}
+                    >
+                      {isRevealing ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-4 w-4" />
+                      )}
+                      Confirm &amp; Reveal All
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
             </div>
           )}
         </CardContent>

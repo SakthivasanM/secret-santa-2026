@@ -5,6 +5,7 @@ import {
   getParticipantEventContext,
   requireAuthenticatedUser,
 } from "@/lib/auth";
+import { fetchParticipantGameFlowData } from "@/lib/game-flow";
 import { createClient } from "@/lib/supabase/server";
 import { AnonymousMessagesView } from "@/components/participant/AnonymousMessagesView";
 import { EmptyState } from "@/components/layout/EmptyState";
@@ -53,6 +54,7 @@ async function MessagesContent() {
     { data: assignRows, error: assignErr },
     { data: received, error: recErr },
     { data: sent, error: sentErr },
+    gameFlowData,
   ] = await Promise.all([
     supabase.rpc("get_my_assignment", { p_event_id: activeEvent.id }),
     supabase.rpc("get_received_santa_messages", {
@@ -65,6 +67,7 @@ async function MessagesContent() {
       .eq("sender_id", auth.userId)
       .order("created_at", { ascending: false })
       .returns<SentSantaMessage[]>(),
+    fetchParticipantGameFlowData(activeEvent.id),
   ]);
 
   const queryError = assignErr?.message || recErr?.message || sentErr?.message;
@@ -101,6 +104,7 @@ async function MessagesContent() {
         recipientName={assignment?.display_name ?? null}
         receivedMessages={(received ?? []) as ReceivedSantaMessage[]}
         sentMessages={sent ?? []}
+        santaDuty={gameFlowData.santaDuty}
       />
     </div>
   );

@@ -26,7 +26,7 @@ async function JoinEventContent() {
           Join Secret Santa 2026
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
-          Redeem your team invitation code and wait for admin approval.
+          Redeem your team invitation code and await spot approval.
         </p>
       </div>
       <JoinEventForm

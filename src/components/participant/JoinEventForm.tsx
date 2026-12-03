@@ -65,9 +65,9 @@ export function JoinEventForm({
     const statusMap = {
       pending: {
         icon: Clock,
-        badge: <Badge variant="warning">Pending Admin Approval</Badge>,
+        badge: <Badge variant="warning">Pending Approval</Badge>,
         title: "Your Spot Request Is Under Review",
-        description: `You have redeemed your invitation code for ${primaryMembership.event.name}! An admin will review and approve your registration shortly.`,
+        description: `You have redeemed your invitation code for ${primaryMembership.event.name}! Your registration will be reviewed and approved shortly.`,
       },
       approved: {
         icon: CheckCircle2,
@@ -179,10 +179,10 @@ export function JoinEventForm({
         </div>
         <CardDescription>
           {openEvents.length > 1
-            ? "Enter the invite code shared by your organizer — your code automatically enrolls you in your team's event."
+            ? "Enter the invite code shared with your team — your code automatically enrolls you in your team's event."
             : activeEvent
-            ? `Join "${activeEvent.name}" using the invite code shared by your admin.`
-            : "Enter the Secret Santa invitation code shared by your organizer."}
+            ? `Join "${activeEvent.name}" using the invite code shared by your coordinator.`
+            : "Enter the Secret Santa invitation code shared with your team."}
         </CardDescription>
         {openEvents.length > 1 ? (
           <div className="flex flex-wrap gap-1.5 pt-2">

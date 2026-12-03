@@ -60,12 +60,22 @@ export function ProfileForm({ profile }: { profile: Profile }) {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="department">Team / Role</Label>
+              <Label htmlFor="department">Department / Team</Label>
               <Input
                 id="department"
                 name="department"
                 defaultValue={profile.department ?? "Engineering"}
-                placeholder="Frontend / Backend / QA / DevOps"
+                placeholder="Engineering / QA / Product / Design"
+              />
+            </div>
+
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="designation">Designation / Role Title (Optional)</Label>
+              <Input
+                id="designation"
+                name="designation"
+                defaultValue={profile.designation ?? ""}
+                placeholder="e.g., Senior Frontend Engineer, QA Lead"
               />
             </div>
           </div>

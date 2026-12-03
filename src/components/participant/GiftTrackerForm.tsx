@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { Loader2, PackageCheck, IndianRupee, CheckCircle2 } from "lucide-react";
+import { Loader2, PackageCheck, IndianRupee, CheckCircle2, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { updateGiftStatusAction } from "@/lib/actions/participant";
 import type { SimpleActionResult } from "@/lib/actions/admin";
@@ -11,11 +11,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { LoadingModal } from "@/components/ui/loading-modal";
-import type { Gift, GiftStatus } from "@/lib/types/database";
+import type { DareStatus, Gift } from "@/lib/types/database";
 
 const initialState: SimpleActionResult = { ok: false };
 
-const GIFT_STEPS: { value: GiftStatus; label: string; desc: string }[] = [
+const GIFT_STEPS: {
+  value: "planning" | "purchased" | "wrapped" | "delivered";
+  label: string;
+  desc: string;
+}[] = [
   {
     value: "planning",
     label: "Planning",
@@ -44,21 +48,35 @@ export function GiftTrackerForm({
   maxBudget,
   recipientName,
   gift,
+  isRevealed = false,
+  dareStatus = "not_assigned",
+  dareText = null,
 }: {
   eventId: string;
   minBudget: number;
   maxBudget: number;
   recipientName: string;
   gift: Gift | null;
+  isRevealed?: boolean;
+  dareStatus?: DareStatus;
+  dareText?: string | null;
 }) {
-  const [giftStatus, setGiftStatus] = useState<GiftStatus>(
-    gift?.gift_status ?? "planning"
+  const alreadyConfirmedReceived = gift?.gift_status === "received";
+  const [giftStatus, setGiftStatus] = useState<
+    "planning" | "purchased" | "wrapped" | "delivered"
+  >(
+    gift?.gift_status === "received"
+      ? "delivered"
+      : (gift?.gift_status ?? "planning")
   );
   const [budgetConfirmed, setBudgetConfirmed] = useState<boolean>(true);
   const [state, formAction, isPending] = useActionState(
     updateGiftStatusAction,
     initialState
   );
+
+  const giftStageLocked =
+    alreadyConfirmedReceived || !isRevealed || dareStatus !== "approved";
 
   useEffect(() => {
     if (state.error) toast.error(state.error);
@@ -103,8 +121,9 @@ export function GiftTrackerForm({
                 <button
                   key={step.value}
                   type="button"
+                  disabled={giftStageLocked}
                   onClick={() => setGiftStatus(step.value)}
-                  className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+                  className={`rounded-2xl border p-4 text-left transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
                     selected
                       ? "border-[#B91C31] bg-[#B91C31]/5 ring-2 ring-[#B91C31]/20"
                       : "border-[#101827]/15 bg-white hover:bg-[#F3F4F6]"
@@ -116,13 +135,40 @@ export function GiftTrackerForm({
                     </span>
                     {selected ? (
                       <CheckCircle2 className="h-4 w-4 text-[#B91C31]" />
+                    ) : giftStageLocked ? (
+                      <Lock className="h-3.5 w-3.5 text-amber-600" />
                     ) : null}
                   </div>
-                  <p className="mt-1 text-xs text-[#4B5563]">{step.desc}</p>
+                  <p className="mt-1 text-xs text-[#4B5563]">
+                    {giftStageLocked
+                      ? "Locked until Dare approval"
+                      : step.desc}
+                  </p>
                 </button>
               );
             })}
           </div>
+
+          {giftStageLocked ? (
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+              <Lock className="h-4 w-4 shrink-0 text-amber-700 mt-0.5" />
+              <span>
+                {alreadyConfirmedReceived
+                  ? `${recipientName} has already confirmed they received your gift! No further changes are needed.`
+                  : !isRevealed
+                  ? "The Gift stage remains locked until all teammates complete Challenge 1, Secret Santas are revealed, and your Receiver's Dare is verified."
+                  : dareStatus === "submitted"
+                  ? `${recipientName} submitted Dare proof ("${dareText}") — waiting for verification to unlock the Gift stage.`
+                  : dareStatus === "assigned"
+                  ? `Waiting for ${recipientName} to complete the Dare ("${dareText}") and get it verified.`
+                  : dareStatus === "change_requested"
+                  ? `${recipientName} requested a different Dare. Update their Dare on Dare Challenge first.`
+                  : dareStatus === "rejected"
+                  ? `${recipientName}'s Dare submission was rejected — waiting for them to resubmit and get verified.`
+                  : `Send a Dare to ${recipientName} on Dare Challenge first; the Gift stage unlocks once their Dare is verified.`}
+              </span>
+            </div>
+          ) : null}
 
           <div className="space-y-1.5">
             <Label htmlFor="giftDescription">
@@ -149,7 +195,7 @@ export function GiftTrackerForm({
             </span>
           </label>
 
-          <Button type="submit" disabled={isPending}>
+          <Button type="submit" disabled={isPending || giftStageLocked}>
             {isPending ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />

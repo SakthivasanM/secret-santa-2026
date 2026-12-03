@@ -20,6 +20,7 @@ import {
   ChevronUp,
   Inbox,
   Clock,
+  Lock,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -42,6 +43,7 @@ import { formatISTDateTime, getAvatarUrl, getInitials } from "@/lib/utils";
 import type {
   Challenge,
   ChallengeSubmission,
+  DareStatus,
   Gift,
   GiftStatus,
   MyAssignmentProfile,
@@ -62,6 +64,7 @@ const GIFT_STEPS: Array<{
 export function ParticipantDashboardInteractive({
   eventId,
   revealed,
+  dareStatus = "not_assigned",
   totalPoints,
   recipientProfile,
   initialGift,
@@ -71,6 +74,7 @@ export function ParticipantDashboardInteractive({
 }: {
   eventId: string;
   revealed: boolean;
+  dareStatus?: DareStatus;
   totalPoints: number;
   recipientProfile: MyAssignmentProfile | null;
   initialGift: Gift | null;
@@ -123,9 +127,17 @@ export function ParticipantDashboardInteractive({
     GIFT_STEPS.findIndex((s) => s.value === giftStatus)
   );
 
+  const giftStageUnlocked = revealed && dareStatus === "approved";
+
   function handleGiftStepClick(nextStatus: GiftStatus) {
     if (!recipientProfile) {
       toast.error("Gift status unlocks after Secret Santa pairings are drawn.");
+      return;
+    }
+    if (!giftStageUnlocked) {
+      toast.error(
+        "The Gift stage remains locked until Secret Santas are revealed and your Receiver's Dare is verified."
+      );
       return;
     }
     if (nextStatus === giftStatus) return;
@@ -261,11 +273,11 @@ export function ParticipantDashboardInteractive({
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#4B5563]">
                   Who&apos;s My Santa?
                 </p>
-                <p className="mt-1.5 text-xl font-bold text-[#101827]">
+                <p className="mt-1.5 text-xl font-bold text-[#101827] truncate">
                   {revealed ? "Revealed!" : "Secret"}
                 </p>
                 <p className="mt-1 text-[11px] font-semibold text-[#B91C31]">
-                  {revealed ? "Unwrap your Santa →" : "Hidden until reveal →"}
+                  {revealed ? "Unwrap your Santa →" : "Unlocks after Challenge 1 →"}
                 </p>
               </div>
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#101827]/[0.06] text-[#101827] transition-transform group-hover:scale-110">
@@ -455,7 +467,7 @@ export function ParticipantDashboardInteractive({
                 </>
               ) : (
                 <div className="rounded-2xl bg-[#F3F4F6] p-5 text-sm text-[#4B5563] leading-relaxed">
-                  Secret Santa pairings have not been drawn by the admin yet.
+                  Secret Santa pairings will appear once registration closes.
                   Make sure your wishlist is ready on your profile!
                 </div>
               )}
@@ -471,15 +483,26 @@ export function ParticipantDashboardInteractive({
                   <HeartHandshake className="h-5 w-5 text-[#B91C31]" />
                   Interactive Gift Tracker
                 </CardTitle>
-                <Badge variant="outline" className="capitalize">
-                  {giftStatus}
+                <Badge variant={giftStageUnlocked ? "outline" : "warning"} className="capitalize">
+                  {giftStageUnlocked ? giftStatus : "Locked"}
                 </Badge>
               </div>
               <CardDescription>
-                Click any stage to update your gift progress instantly.
+                {giftStageUnlocked
+                  ? "Click any stage to update your gift progress instantly."
+                  : "Locked until Secret Santa reveal and Dare verification."}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {!giftStageUnlocked ? (
+                <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+                  <Lock className="h-4 w-4 shrink-0 text-amber-700" />
+                  <span>
+                    Gift delivery tracking unlocks once Secret Santas are
+                    revealed and your Receiver&apos;s Dare is verified.
+                  </span>
+                </div>
+              ) : null}
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {GIFT_STEPS.map((step, index) => {
                   const isActive = step.value === giftStatus;
@@ -488,7 +511,7 @@ export function ParticipantDashboardInteractive({
                     <button
                       key={step.value}
                       type="button"
-                      disabled={isGiftPending || !recipientProfile}
+                      disabled={isGiftPending || !recipientProfile || !giftStageUnlocked}
                       onClick={() => handleGiftStepClick(step.value)}
                       className={`group rounded-xl border p-3 text-left transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
                         isActive
@@ -531,7 +554,9 @@ export function ParticipantDashboardInteractive({
 
               <div className="flex items-center justify-between text-xs text-[#4B5563] pt-1">
                 <span>
-                  {initialGift?.gift_description
+                  {dareStatus !== "approved"
+                    ? "Note: Gift stage unlocks after Dare approval."
+                    : initialGift?.gift_description
                     ? `Note: ${initialGift.gift_description}`
                     : "Keep your gift between ₹300–₹500"}
                 </span>

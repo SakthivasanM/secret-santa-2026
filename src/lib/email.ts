@@ -14,7 +14,8 @@ export interface SmtpConfig {
 export interface ParticipantWelcomeEmailParams {
   toEmail: string;
   fullName: string;
-  defaultPassword: string;
+  defaultPassword?: string | null;
+  activationUrl?: string | null;
   inviteCode: string | null;
   loginUrl: string;
   eventName: string;
@@ -52,20 +53,27 @@ export function buildParticipantInviteEmailHtml(
   const fullName = escapeHtml(params.fullName);
   const eventName = escapeHtml(params.eventName);
   const toEmail = escapeHtml(params.toEmail);
-  const password = escapeHtml(params.defaultPassword);
+  const password = escapeHtml(params.defaultPassword ?? "");
   const inviteCode = params.inviteCode?.trim()
     ? escapeHtml(params.inviteCode.trim())
     : null;
-  const safeLoginUrl = escapeHtml(sanitizeHttpUrl(params.loginUrl));
+  const activationUrl = params.activationUrl?.trim()
+    ? escapeHtml(sanitizeHttpUrl(params.activationUrl.trim()))
+    : null;
+  const safeLoginUrl = escapeHtml(
+    sanitizeHttpUrl(activationUrl || params.loginUrl)
+  );
   const isExistingAccount = Boolean(params.existingAccount);
 
   const preheader = inviteCode
     ? `Invite Code: ${inviteCode} — ${eventName}`
-    : `Your login details for ${eventName}`;
+    : `Your portal invite for ${eventName}`;
 
   const passwordCell = isExistingAccount
     ? `<span style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; font-weight: 600; color: #101827;">Use your existing portal password</span>`
-    : `<code style="font-family: 'Courier New', Consolas, monospace; font-size: 14px; font-weight: 700; color: #101827; background: transparent;">${password}</code>`;
+    : activationUrl
+      ? `<span style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; font-weight: 600; color: #101827;">Set your personal password via the activation button below</span>`
+      : `<code style="font-family: 'Courier New', Consolas, monospace; font-size: 14px; font-weight: 700; color: #101827; background: transparent;">${password}</code>`;
 
   const inviteRow = inviteCode
     ? `
@@ -83,9 +91,13 @@ export function buildParticipantInviteEmailHtml(
     ? inviteCode
       ? `1. Sign in with your email and existing password.<br />2. Enter Invite Code <strong>${inviteCode}</strong> on the Join Event page.`
       : `1. Sign in with your email and existing password.`
-    : inviteCode
-      ? `1. Sign in with your email &amp; password above.<br />2. Set your own personal password.<br />3. Enter Invite Code <strong>${inviteCode}</strong> on the Join Event page.`
-      : `1. Sign in with your email &amp; password above.<br />2. Set your own personal password.`;
+    : activationUrl
+      ? inviteCode
+        ? `1. Click the button above to activate your account &amp; choose a personal password.<br />2. Enter Invite Code <strong>${inviteCode}</strong> on the Join Event page.`
+        : `1. Click the button above to activate your account &amp; choose a personal password.<br />2. Explore your Secret Santa dashboard.`
+      : inviteCode
+        ? `1. Sign in with your email &amp; password above.<br />2. Set your own personal password.<br />3. Enter Invite Code <strong>${inviteCode}</strong> on the Join Event page.`
+        : `1. Sign in with your email &amp; password above.<br />2. Set your own personal password.`;
 
   return `<!DOCTYPE html>
 <html lang="en">

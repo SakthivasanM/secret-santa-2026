@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
 import {
-  hasEventAssignments,
+  isAllocationLocked,
   type AdminParticipantRow,
 } from "@/lib/types/database";
 
@@ -105,16 +105,21 @@ async function AdminParticipantsContent() {
         eventName={activeEvent.name}
         registrationOpen={
           activeEvent.registration_open &&
-          activeEvent.event_status === "registration"
+          !isAllocationLocked(activeEvent)
         }
-        isLocked={hasEventAssignments(activeEvent)}
+        isLocked={
+          isAllocationLocked(activeEvent) || !activeEvent.registration_open
+        }
         events={events}
+        defaultOpen={participants.length < 2}
       />
 
       <ParticipantsManager
         key={`pm-${activeEvent.id}`}
         participants={participants}
-        isLocked={hasEventAssignments(activeEvent)}
+        isLocked={
+          isAllocationLocked(activeEvent) || !activeEvent.registration_open
+        }
       />
     </div>
   );

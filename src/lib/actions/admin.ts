@@ -24,8 +24,10 @@ import {
 } from "@/lib/utils";
 import {
   createEventSchema,
+  updateEventDetailsSchema,
   updateRevealSettingsSchema,
 } from "@/lib/validations/event";
+import { adminUpdateParticipantProfileSchema } from "@/lib/validations/gift";
 import { challengeFormSchema } from "@/lib/validations/challenge";
 import type { EventStatus } from "@/lib/types/database";
 
@@ -57,10 +59,7 @@ const updateAssignmentsSchema = z.object({
 
 const adminCreateParticipantsSchema = z.object({
   eventId: uuidSchema,
-  defaultPassword: z
-    .string()
-    .min(8, "Default password must be at least 8 characters.")
-    .regex(/[0-9]/, "Default password must include at least one number."),
+  enrollDirectly: z.boolean().optional(),
   generateInviteTickets: z.boolean().optional(),
   inviteMode: z.enum(["unique", "shared", "none"]).optional(),
   sharedInviteCode: z
@@ -73,6 +72,8 @@ const adminCreateParticipantsSchema = z.object({
       z.object({
         email: z.string().trim().email("Enter a valid email address."),
         fullName: z.string().trim().max(80).optional(),
+        department: z.string().trim().max(80).optional(),
+        designation: z.string().trim().max(80).optional(),
       })
     )
     .min(1, "Add at least one participant email.")
@@ -82,8 +83,11 @@ const adminCreateParticipantsSchema = z.object({
 export interface CreatedParticipantEntry {
   email: string;
   fullName: string;
-  password: string;
+  department?: string;
+  designation?: string;
+  activationUrl?: string | null;
   inviteCode: string | null;
+  enrolledDirectly?: boolean;
   existingAccount?: boolean;
   mailSent: boolean;
   mailError?: string;
@@ -151,6 +155,8 @@ export async function createEventAction(
     description: formData.get("description") ?? "",
     minBudgetInr: formData.get("minBudgetInr"),
     maxBudgetInr: formData.get("maxBudgetInr"),
+    registrationStartAt: formData.get("registrationStartAt") ?? "",
+    registrationEndAt: formData.get("registrationEndAt") ?? "",
     startAt: formData.get("startAt"),
     revealAt: formData.get("revealAt"),
   });
@@ -164,10 +170,28 @@ export async function createEventAction(
 
   const startDate = parseTimestampInIST(parsed.data.startAt);
   const revealDate = parseTimestampInIST(parsed.data.revealAt);
+  const regStartDate = parsed.data.registrationStartAt
+    ? parseTimestampInIST(parsed.data.registrationStartAt)
+    : null;
+  const regEndDate = parsed.data.registrationEndAt
+    ? parseTimestampInIST(parsed.data.registrationEndAt)
+    : null;
+
   if (!startDate || !revealDate) {
     return {
       ok: false,
       error: "Invalid start or reveal date and time.",
+    };
+  }
+
+  if (
+    regStartDate &&
+    regEndDate &&
+    regEndDate.getTime() < regStartDate.getTime()
+  ) {
+    return {
+      ok: false,
+      error: "Registration close time must be after registration open time.",
     };
   }
 
@@ -179,24 +203,46 @@ export async function createEventAction(
   }
 
   const supabase = await createClient();
-  const { data: createdEvent, error } = await supabase
+  const basePayload = {
+    name: parsed.data.name,
+    description: parsed.data.description || null,
+    gift_budget_min: parsed.data.minBudgetInr,
+    gift_budget_max: parsed.data.maxBudgetInr,
+    registration_open: true,
+    event_status: "registration" as const,
+    start_at: startDate.toISOString(),
+    reveal_at: revealDate.toISOString(),
+    timezone: "Asia/Kolkata",
+  };
+
+  let createdEvent: { id: string } | null = null;
+  let errorMsg: string | null = null;
+
+  const { data: evWithReg, error: regColErr } = await supabase
     .from("events")
     .insert({
-      name: parsed.data.name,
-      description: parsed.data.description || null,
-      gift_budget_min: parsed.data.minBudgetInr,
-      gift_budget_max: parsed.data.maxBudgetInr,
-      registration_open: true,
-      event_status: "registration",
-      start_at: startDate.toISOString(),
-      reveal_at: revealDate.toISOString(),
-      timezone: "Asia/Kolkata",
+      ...basePayload,
+      ...(regStartDate ? { registration_start_at: regStartDate.toISOString() } : {}),
+      ...(regEndDate ? { registration_end_at: regEndDate.toISOString() } : {}),
     })
     .select("id")
     .single<{ id: string }>();
 
-  if (error) {
-    return { ok: false, error: error.message };
+  if (regColErr && regColErr.message?.toLowerCase().includes("column")) {
+    const { data: evFallback, error: fbErr } = await supabase
+      .from("events")
+      .insert(basePayload)
+      .select("id")
+      .single<{ id: string }>();
+    createdEvent = evFallback;
+    errorMsg = fbErr?.message ?? null;
+  } else {
+    createdEvent = evWithReg;
+    errorMsg = regColErr?.message ?? null;
+  }
+
+  if (errorMsg) {
+    return { ok: false, error: errorMsg };
   }
 
   if (createdEvent?.id) {
@@ -212,17 +258,112 @@ export async function createEventAction(
   revalidatePath("/admin", "layout");
   revalidatePath("/admin/events");
   revalidatePath("/admin/dashboard");
-  revalidatePath("/admin/challenges");
   return {
     ok: true,
-    message: "Event created and 5 default daily challenges seeded!",
+    message: "Event created! Next step: add or approve participants.",
   };
+}
+
+export async function updateEventDetailsAction(
+  _prevState: SimpleActionResult,
+  formData: FormData
+): Promise<SimpleActionResult> {
+  await requireAdminUser();
+
+  const parsed = updateEventDetailsSchema.safeParse({
+    eventId: formData.get("eventId"),
+    name: formData.get("name"),
+    description: formData.get("description") ?? "",
+    minBudgetInr: formData.get("minBudgetInr"),
+    maxBudgetInr: formData.get("maxBudgetInr"),
+    registrationStartAt: formData.get("registrationStartAt") ?? "",
+    registrationEndAt: formData.get("registrationEndAt") ?? "",
+    startAt: formData.get("startAt"),
+    revealAt: formData.get("revealAt"),
+    registrationOpen: formData.get("registrationOpen") === "true",
+  });
+
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid event fields.",
+    };
+  }
+
+  const startDate = parseTimestampInIST(parsed.data.startAt);
+  const revealDate = parseTimestampInIST(parsed.data.revealAt);
+  const regStartDate = parsed.data.registrationStartAt
+    ? parseTimestampInIST(parsed.data.registrationStartAt)
+    : null;
+  const regEndDate = parsed.data.registrationEndAt
+    ? parseTimestampInIST(parsed.data.registrationEndAt)
+    : null;
+
+  if (!startDate || !revealDate) {
+    return {
+      ok: false,
+      error: "Invalid start or reveal date and time.",
+    };
+  }
+
+  if (revealDate.getTime() <= startDate.getTime()) {
+    return {
+      ok: false,
+      error: "Reveal time must be after the event start time.",
+    };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_update_event", {
+    p_event_id: parsed.data.eventId,
+    p_name: parsed.data.name,
+    p_description: parsed.data.description || null,
+    p_gift_budget_min: parsed.data.minBudgetInr,
+    p_gift_budget_max: parsed.data.maxBudgetInr,
+    p_registration_start_at: regStartDate ? regStartDate.toISOString() : null,
+    p_registration_end_at: regEndDate ? regEndDate.toISOString() : null,
+    p_start_at: startDate.toISOString(),
+    p_reveal_at: revealDate.toISOString(),
+    p_registration_open: parsed.data.registrationOpen,
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  const res = data as { ok?: boolean; error?: string; message?: string } | null;
+  if (!res?.ok) {
+    return { ok: false, error: res?.error || "Could not update event details." };
+  }
+
+  revalidatePath("/admin", "layout");
+  revalidatePath("/admin/events");
+  revalidatePath("/admin/dashboard");
+  revalidatePath("/admin/settings");
+  revalidatePath("/dashboard");
+  return {
+    ok: true,
+    message: res.message || "Event details updated.",
+  };
+}
+
+function isMissingFunctionRpcError(
+  error: { code?: string; message?: string } | null
+): boolean {
+  if (!error) return false;
+  const code = error.code ?? "";
+  const msg = (error.message ?? "").toLowerCase();
+  return (
+    code === "PGRST202" ||
+    code === "42883" ||
+    msg.includes("could not find the function") ||
+    msg.includes("does not exist")
+  );
 }
 
 export async function updateEventRegistrationAction(
   eventId: string,
-  registrationOpen: boolean,
-  nextStatus?: EventStatus
+  registrationOpen: boolean
 ): Promise<SimpleActionResult> {
   await requireAdminUser();
   const parsedId = uuidSchema.safeParse(eventId);
@@ -231,34 +372,70 @@ export async function updateEventRegistrationAction(
   }
 
   const supabase = await createClient();
-  const updatePayload: {
-    registration_open: boolean;
-    event_status?: EventStatus;
-  } = {
-    registration_open: registrationOpen,
-  };
-  if (nextStatus) {
-    updatePayload.event_status = nextStatus;
-  }
-
-  const { error } = await supabase
-    .from("events")
-    .update(updatePayload)
-    .eq("id", parsedId.data);
+  const rpcName = registrationOpen
+    ? "admin_reopen_registration"
+    : "admin_close_registration_and_allocate";
+  const { data, error } = await supabase.rpc(rpcName, {
+    p_event_id: parsedId.data,
+  });
 
   if (error) {
+    if (isMissingFunctionRpcError(error)) {
+      if (!registrationOpen) {
+        const pairRes = await reshuffleAdminAssignments(parsedId.data);
+        if (!pairRes.ok) {
+          return {
+            ok: false,
+            error: pairRes.error || "At least 2 approved participants are required before closing registration.",
+          };
+        }
+      }
+      const { error: evErr } = await supabase
+        .from("events")
+        .update({
+          registration_open: registrationOpen,
+          event_status: registrationOpen ? "registration" : "allocation",
+        })
+        .eq("id", parsedId.data);
+      if (evErr) {
+        return { ok: false, error: evErr.message };
+      }
+      revalidateAssignmentViews();
+      revalidatePath("/admin/events");
+      revalidatePath("/admin/participants");
+      return {
+        ok: true,
+        message: registrationOpen
+          ? "Registration reopened."
+          : "Registration closed and final random pairs generated!",
+      };
+    }
     return { ok: false, error: error.message };
   }
 
+  const res = data as { ok?: boolean; error?: string; message?: string } | null;
+  if (!res?.ok) {
+    return {
+      ok: false,
+      error:
+        res?.error ||
+        (registrationOpen
+          ? "Could not reopen registration."
+          : "Could not close registration and generate final pairs."),
+    };
+  }
+
+  revalidateAssignmentViews();
   revalidatePath("/admin/events");
-  revalidatePath("/admin/dashboard");
-  revalidatePath("/admin/allocation");
-  revalidatePath("/dashboard");
+  revalidatePath("/admin/participants");
+  revalidatePath("/admin/notifications");
   return {
     ok: true,
-    message: registrationOpen
-      ? "Event registration opened."
-      : "Event registration closed.",
+    message:
+      res.message ||
+      (registrationOpen
+        ? "Registration reopened and previous unstarted pairs invalidated."
+        : "Registration closed and final random pairs generated for review."),
   };
 }
 
@@ -266,6 +443,7 @@ function revalidateParticipantViews() {
   revalidatePath("/admin/participants");
   revalidatePath("/admin/allocation");
   revalidatePath("/admin/dashboard");
+  revalidatePath("/admin/notifications");
   revalidatePath("/dashboard");
 }
 
@@ -273,7 +451,11 @@ async function applyParticipantStatus(
   supabase: Awaited<ReturnType<typeof createClient>>,
   participantId: string,
   status: "approved" | "rejected"
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{
+  ok: true;
+  regenerated?: boolean;
+  assignedCount?: number;
+} | { ok: false; error: string }> {
   const { data, error } = await supabase.rpc("admin_update_participant_status", {
     p_participant_id: participantId,
     p_status: status,
@@ -283,15 +465,31 @@ async function applyParticipantStatus(
     return { ok: false, error: error.message };
   }
 
-  const result = data as { ok?: boolean; error?: string } | null;
-  if (!result?.ok) {
+  if (data === null || data === undefined) {
+    return { ok: true };
+  }
+
+  const result = data as {
+    ok?: boolean;
+    error?: string;
+    regenerated?: boolean;
+    assigned_count?: number;
+  };
+  if (result.ok === false) {
     return {
       ok: false,
-      error: result?.error || "Failed to update participant status.",
+      error: result.error || "Failed to update participant status.",
     };
   }
 
-  return { ok: true };
+  return {
+    ok: true,
+    regenerated: Boolean(result.regenerated),
+    assignedCount:
+      typeof result.assigned_count === "number"
+        ? result.assigned_count
+        : undefined,
+  };
 }
 
 export async function updateParticipantStatusAction(
@@ -325,7 +523,9 @@ export async function updateParticipantStatusAction(
   revalidateParticipantViews();
   return {
     ok: true,
-    message: `Participant ${parsed.data.status}.`,
+    message: outcome.regenerated
+      ? `Participant ${parsed.data.status} and random pairs updated for ${outcome.assignedCount} eligible participants.`
+      : `Participant ${parsed.data.status}.`,
   };
 }
 
@@ -379,6 +579,24 @@ export async function toggleParticipantsLockAction(
   eventId: string,
   locked: boolean
 ): Promise<SimpleActionResult> {
+  return updateEventRegistrationAction(eventId, !locked);
+}
+
+export async function closeRegistrationAndAllocateAction(
+  eventId: string
+): Promise<SimpleActionResult> {
+  return updateEventRegistrationAction(eventId, false);
+}
+
+export async function reopenRegistrationAction(
+  eventId: string
+): Promise<SimpleActionResult> {
+  return updateEventRegistrationAction(eventId, true);
+}
+
+export async function resetAndRegeneratePairsAction(
+  eventId: string
+): Promise<SimpleActionResult> {
   await requireAdminUser();
   const parsedId = uuidSchema.safeParse(eventId);
   if (!parsedId.success) {
@@ -386,60 +604,158 @@ export async function toggleParticipantsLockAction(
   }
 
   const supabase = await createClient();
-  const { data: eventRow, error: fetchErr } = await supabase
-    .from("events")
-    .select("event_status")
-    .eq("id", parsedId.data)
-    .single<{ event_status: EventStatus }>();
-
-  if (fetchErr) {
-    return { ok: false, error: fetchErr.message };
-  }
-
-  if (
-    eventRow?.event_status === "active" ||
-    eventRow?.event_status === "revealed" ||
-    eventRow?.event_status === "completed"
-  ) {
-    return {
-      ok: false,
-      error: "Cannot unlock registration after Secret Santa assignments are generated.",
-    };
-  }
-
-  const { error } = await supabase
-    .from("events")
-    .update({
-      registration_open: !locked,
-      event_status: locked ? "allocation" : "registration",
-    })
-    .eq("id", parsedId.data);
+  const { data, error } = await supabase.rpc(
+    "admin_reset_and_regenerate_pairs",
+    { p_event_id: parsedId.data }
+  );
 
   if (error) {
+    if (isMissingFunctionRpcError(error)) {
+      const fallbackRes = await reshuffleAdminAssignments(parsedId.data);
+      if (!fallbackRes.ok) {
+        return {
+          ok: false,
+          error: fallbackRes.error || "Could not regenerate Secret Santa pairs.",
+        };
+      }
+      revalidateAssignmentViews();
+      revalidatePath("/admin/notifications");
+      return {
+        ok: true,
+        message: fallbackRes.message || "Secret Santa pairs regenerated!",
+      };
+    }
     return { ok: false, error: error.message };
   }
 
-  revalidatePath("/admin/allocation");
-  revalidatePath("/admin/events");
-  revalidatePath("/admin/participants");
-  revalidatePath("/admin/dashboard");
+  const result = data as {
+    ok?: boolean;
+    error?: string;
+    message?: string;
+  } | null;
+
+  if (!result?.ok) {
+    return {
+      ok: false,
+      error: result?.error || "Could not reset and regenerate pairs.",
+    };
+  }
+
+  revalidateAssignmentViews();
+  revalidatePath("/admin/notifications");
   return {
     ok: true,
-    message: locked
-      ? "Registration locked. Ready for Secret Santa allocation."
-      : "Registration reopened for team members.",
+    message:
+      result.message || "Secret Santa pairs reset and regenerated successfully!",
   };
 }
 
 function revalidateAssignmentViews() {
   revalidatePath("/admin/allocation");
+  revalidatePath("/admin/find-your-santa");
+  revalidatePath("/admin/reveal");
+  revalidatePath("/admin/dares");
+  revalidatePath("/admin/gifts");
+  revalidatePath("/admin/notifications");
   revalidatePath("/admin/dashboard");
   revalidatePath("/admin/events");
   revalidatePath("/dashboard");
+  revalidatePath("/find-your-santa");
   revalidatePath("/my-secret-santa");
+  revalidatePath("/dare-challenge");
+  revalidatePath("/my-gift");
+  revalidatePath("/gift-received");
+  revalidatePath("/notifications");
   revalidatePath("/gifts");
   revalidatePath("/messages");
   revalidatePath("/reveal");
+}
+
+export async function adminUpdateParticipantProfileAction(input: {
+  eventId: string;
+  userId: string;
+  displayName: string;
+  department?: string;
+  designation?: string;
+}): Promise<SimpleActionResult> {
+  await requireAdminUser();
+  const parsed = adminUpdateParticipantProfileSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid participant details.",
+    };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc(
+    "admin_update_participant_profile",
+    {
+      p_event_id: parsed.data.eventId,
+      p_user_id: parsed.data.userId,
+      p_display_name: parsed.data.displayName,
+      p_department: parsed.data.department || null,
+      p_designation: parsed.data.designation || null,
+    }
+  );
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  const res = data as { ok?: boolean; error?: string; message?: string } | null;
+  if (!res?.ok) {
+    return {
+      ok: false,
+      error: res?.error || "Could not update participant profile.",
+    };
+  }
+
+  revalidatePath("/admin/participants");
+  revalidatePath("/admin/allocation");
+  revalidatePath("/admin/find-your-santa");
+  revalidatePath("/admin/dashboard");
+  return {
+    ok: true,
+    message: res.message || "Participant profile updated.",
+  };
+}
+
+export async function adminRemoveParticipantAction(input: {
+  eventId: string;
+  userId: string;
+}): Promise<SimpleActionResult> {
+  await requireAdminUser();
+  const evParsed = uuidSchema.safeParse(input.eventId);
+  const userParsed = uuidSchema.safeParse(input.userId);
+  if (!evParsed.success || !userParsed.success) {
+    return { ok: false, error: "Invalid participant or event ID." };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_remove_participant", {
+    p_event_id: evParsed.data,
+    p_user_id: userParsed.data,
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  const res = data as { ok?: boolean; error?: string; message?: string } | null;
+  if (!res?.ok) {
+    return {
+      ok: false,
+      error: res?.error || "Could not remove participant.",
+    };
+  }
+
+  revalidateAssignmentViews();
+  revalidatePath("/admin/participants");
+  return {
+    ok: true,
+    message: res.message || "Participant removed from event.",
+  };
 }
 
 export async function generateAssignmentsAction(
@@ -458,6 +774,20 @@ export async function generateAssignmentsAction(
   );
 
   if (error) {
+    if (isMissingFunctionRpcError(error)) {
+      const fallbackRes = await reshuffleAdminAssignments(parsedId.data);
+      if (!fallbackRes.ok) {
+        return {
+          ok: false,
+          error: fallbackRes.error || "Failed to generate Secret Santa assignments.",
+        };
+      }
+      revalidateAssignmentViews();
+      return {
+        ok: true,
+        message: fallbackRes.message || "Secret Santa assignments generated!",
+      };
+    }
     return { ok: false, error: error.message };
   }
 
@@ -468,6 +798,20 @@ export async function generateAssignmentsAction(
   };
 
   if (!result?.ok) {
+    if (
+      (result?.error ?? "")
+        .toLowerCase()
+        .includes("close registration before generating")
+    ) {
+      const fallbackRes = await reshuffleAdminAssignments(parsedId.data);
+      if (fallbackRes.ok) {
+        revalidateAssignmentViews();
+        return {
+          ok: true,
+          message: fallbackRes.message || "Secret Santa assignments generated!",
+        };
+      }
+    }
     return {
       ok: false,
       error: result?.error || "Failed to generate Secret Santa assignments.",
@@ -521,6 +865,31 @@ export async function reshuffleAssignmentsAction(
     return { ok: false, error: "Invalid event ID." };
   }
 
+  const supabase = await createClient();
+  const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+    "admin_reset_and_regenerate_pairs",
+    { p_event_id: parsedId.data }
+  );
+
+  if (!rpcErr) {
+    const parsedRes = rpcRes as {
+      ok?: boolean;
+      error?: string;
+      message?: string;
+    } | null;
+    if (!parsedRes?.ok) {
+      return {
+        ok: false,
+        error: parsedRes?.error || "Could not regenerate Secret Santa pairs.",
+      };
+    }
+    revalidateAssignmentViews();
+    return {
+      ok: true,
+      message: parsedRes.message || "Secret Santa pairings regenerated.",
+    };
+  }
+
   const result = await reshuffleAdminAssignments(parsedId.data);
   if (!result.ok) {
     return {
@@ -533,6 +902,87 @@ export async function reshuffleAssignmentsAction(
   return {
     ok: true,
     message: result.message || "Secret Santa pairings reshuffled.",
+  };
+}
+
+export async function lockAllocationAction(
+  eventId: string
+): Promise<SimpleActionResult> {
+  await requireAdminUser();
+  const parsedId = uuidSchema.safeParse(eventId);
+  if (!parsedId.success) {
+    return { ok: false, error: "Invalid event ID." };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_lock_allocation", {
+    p_event_id: parsedId.data,
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  const result = data as { ok?: boolean; error?: string; message?: string } | null;
+  if (!result?.ok) {
+    return {
+      ok: false,
+      error: result?.error || "Could not lock Secret Santa allocation.",
+    };
+  }
+
+  revalidateAssignmentViews();
+  revalidatePath("/challenges");
+  return {
+    ok: true,
+    message:
+      result.message ||
+      "Allocation locked! Challenge 1 (Find Your Secret Santa) is now active.",
+  };
+}
+
+export async function resetAllocationLockAction(
+  eventId: string,
+  confirm: boolean
+): Promise<SimpleActionResult> {
+  await requireAdminUser();
+  const parsedId = uuidSchema.safeParse(eventId);
+  if (!parsedId.success) {
+    return { ok: false, error: "Invalid event ID." };
+  }
+
+  if (!confirm) {
+    return {
+      ok: false,
+      error: "Please confirm resetting Challenge 1 before unlocking pairs.",
+    };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_reset_allocation_lock", {
+    p_event_id: parsedId.data,
+    p_confirm: true,
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  const result = data as { ok?: boolean; error?: string; message?: string } | null;
+  if (!result?.ok) {
+    return {
+      ok: false,
+      error: result?.error || "Could not reset allocation lock.",
+    };
+  }
+
+  revalidateAssignmentViews();
+  revalidatePath("/challenges");
+  return {
+    ok: true,
+    message:
+      result.message ||
+      "Allocation unlocked and Challenge 1 submissions cleared.",
   };
 }
 
@@ -731,23 +1181,44 @@ export async function triggerManualRevealAction(
 
   revalidatePath("/admin/settings");
   revalidatePath("/admin/dashboard");
+  revalidatePath("/admin/allocation");
+  revalidatePath("/admin/find-your-santa");
+  revalidatePath("/admin/reveal");
+  revalidatePath("/admin/dares");
+  revalidatePath("/admin/challenges");
+  revalidatePath("/admin/gifts");
+  revalidatePath("/admin/notifications");
   revalidatePath("/reveal");
   revalidatePath("/dashboard");
+  revalidatePath("/find-your-santa");
+  revalidatePath("/my-secret-santa");
+  revalidatePath("/dare-challenge");
+  revalidatePath("/my-gift");
+  revalidatePath("/gift-received");
+  revalidatePath("/notifications");
+  revalidatePath("/challenges");
+  revalidatePath("/gifts");
+  revalidatePath("/messages");
   return {
     ok: true,
     message: res.already_revealed
       ? "Event was already revealed."
-      : "Secret Santa reveal is now LIVE for all participants!",
+      : "All Secret Santas revealed! Challenge 2 (Give a Dare) is now unlocked.",
   };
 }
 
 export async function adminCreateParticipantsAction(input: {
   eventId: string;
-  defaultPassword: string;
+  enrollDirectly?: boolean;
   generateInviteTickets?: boolean;
   inviteMode?: "unique" | "shared" | "none";
   sharedInviteCode?: string;
-  entries: Array<{ email: string; fullName?: string }>;
+  entries: Array<{
+    email: string;
+    fullName?: string;
+    department?: string;
+    designation?: string;
+  }>;
 }): Promise<CreateParticipantsResult> {
   await requireAdminUser();
 
@@ -758,7 +1229,15 @@ export async function adminCreateParticipantsAction(input: {
     };
   }
 
-  const dedupedMap = new Map<string, { email: string; fullName?: string }>();
+  const dedupedMap = new Map<
+    string,
+    {
+      email: string;
+      fullName?: string;
+      department?: string;
+      designation?: string;
+    }
+  >();
   for (const item of input.entries) {
     const normalizedEmail = item.email.trim().toLowerCase();
     if (!normalizedEmail) continue;
@@ -766,6 +1245,8 @@ export async function adminCreateParticipantsAction(input: {
       dedupedMap.set(normalizedEmail, {
         email: normalizedEmail,
         fullName: item.fullName?.trim() || undefined,
+        department: item.department?.trim() || undefined,
+        designation: item.designation?.trim() || undefined,
       });
     }
   }
@@ -773,10 +1254,14 @@ export async function adminCreateParticipantsAction(input: {
   const resolvedMode: "unique" | "shared" | "none" =
     input.inviteMode ??
     (input.generateInviteTickets === false ? "none" : "unique");
+  const enrollDirectly =
+    input.enrollDirectly !== undefined
+      ? input.enrollDirectly
+      : resolvedMode === "none";
 
   const parsed = adminCreateParticipantsSchema.safeParse({
     eventId: input.eventId,
-    defaultPassword: input.defaultPassword,
+    enrollDirectly,
     generateInviteTickets: input.generateInviteTickets,
     inviteMode: resolvedMode,
     sharedInviteCode: input.sharedInviteCode,
@@ -807,6 +1292,21 @@ export async function adminCreateParticipantsAction(input: {
     return {
       ok: false,
       error: eventErr?.message || "Selected event not found.",
+    };
+  }
+
+  if (
+    enrollDirectly &&
+    (!eventRow.registration_open ||
+      eventRow.event_status === "active" ||
+      eventRow.event_status === "revealed" ||
+      eventRow.event_status === "completed" ||
+      eventRow.event_status === "cancelled")
+  ) {
+    return {
+      ok: false,
+      error:
+        "Registration is closed or finalized for this event, so new participants cannot be added directly. Reopen registration first if needed.",
     };
   }
 
@@ -947,7 +1447,11 @@ export async function adminCreateParticipantsAction(input: {
   }
 
   const adminClient = createServiceRoleClient();
-  const loginUrl = `${await getServerAppUrl()}/join-event`;
+  const baseAppUrl = await getServerAppUrl();
+  const loginUrl =
+    enrollDirectly && resolvedMode === "none"
+      ? `${baseAppUrl}/dashboard`
+      : `${baseAppUrl}/join-event`;
   const results: CreatedParticipantEntry[] = new Array(parsed.data.entries.length);
   const smtpConfig = getSmtpConfig();
   let existingUsersByEmail: Map<string, string> | null = null;
@@ -972,8 +1476,11 @@ export async function adminCreateParticipantsAction(input: {
     resultIndex: number;
     fullName: string;
     email: string;
-    password: string;
+    department?: string;
+    designation?: string;
+    activationUrl: string | null;
     inviteCode: string | null;
+    enrolledDirectly: boolean;
     existingAccount: boolean;
   }> = [];
 
@@ -990,21 +1497,30 @@ export async function adminCreateParticipantsAction(input: {
         ? inviteCodes[i] ?? null
         : null;
 
-    const { data: created, error: createErr } =
-      await adminClient.auth.admin.createUser({
+    const redirectNext =
+      enrollDirectly && resolvedMode === "none" ? "/dashboard" : "/join-event";
+
+    const { data: invitedData, error: inviteErr } =
+      await adminClient.auth.admin.generateLink({
+        type: "invite",
         email: entry.email,
-        password: parsed.data.defaultPassword,
-        email_confirm: true,
-        user_metadata: {
-          full_name: fullName,
-          display_name: fullName,
-          must_change_password: true,
+        options: {
+          redirectTo: `${baseAppUrl}/auth/callback?next=${encodeURIComponent(redirectNext)}`,
+          data: {
+            full_name: fullName,
+            display_name: fullName,
+            must_change_password: true,
+          },
         },
       });
 
+    let targetUserId: string | null = invitedData.user?.id ?? null;
+    let activationUrl: string | null =
+      invitedData.properties?.action_link ?? null;
     let existingAccount = false;
-    if (createErr || !created.user) {
-      const errMsg = createErr?.message?.toLowerCase() ?? "";
+
+    if (inviteErr || !invitedData.user) {
+      const errMsg = inviteErr?.message?.toLowerCase() ?? "";
       const looksLikeAlreadyExists =
         errMsg.includes("already") || errMsg.includes("registered");
       const existingUserId = looksLikeAlreadyExists
@@ -1015,28 +1531,114 @@ export async function adminCreateParticipantsAction(input: {
         results[i] = {
           email: entry.email,
           fullName,
-          password: parsed.data.defaultPassword,
+          department: entry.department,
+          designation: entry.designation,
+          activationUrl: null,
           inviteCode,
           mailSent: false,
           ok: false,
-          error: createErr?.message || "Failed to create account.",
+          error: inviteErr?.message || "Failed to generate invite link.",
         };
         continue;
       }
+      targetUserId = existingUserId;
+      activationUrl = null;
       existingAccount = true;
-    } else {
-      await adminClient
-        .from("profiles")
-        .update({ display_name: fullName })
-        .eq("id", created.user.id);
+    }
+
+    if (targetUserId && (!existingAccount || entry.department || entry.designation)) {
+      const profileUpdate: Record<string, string> = {};
+      if (!existingAccount) profileUpdate.display_name = fullName;
+      if (entry.department) profileUpdate.department = entry.department;
+      if (entry.designation) profileUpdate.designation = entry.designation;
+      if (Object.keys(profileUpdate).length > 0) {
+        await adminClient.from("profiles").update(profileUpdate).eq("id", targetUserId);
+      }
+    }
+
+    if (enrollDirectly && targetUserId) {
+      const { data: enrollData, error: enrollErr } = await supabase.rpc(
+        "admin_enroll_participant",
+        {
+          p_event_id: parsed.data.eventId,
+          p_user_id: targetUserId,
+          p_status: "approved",
+        }
+      );
+
+      if (enrollErr) {
+        const msg = (enrollErr.message ?? "").toLowerCase();
+        if (
+          msg.includes("could not find the function") ||
+          msg.includes("does not exist")
+        ) {
+          const { error: upsertErr } = await adminClient
+            .from("event_participants")
+            .upsert(
+              {
+                event_id: parsed.data.eventId,
+                user_id: targetUserId,
+                approval_status: "approved",
+                approved_at: new Date().toISOString(),
+              },
+              { onConflict: "event_id,user_id" }
+            );
+          if (upsertErr) {
+            results[i] = {
+              email: entry.email,
+              fullName,
+              department: entry.department,
+              designation: entry.designation,
+              activationUrl,
+              inviteCode,
+              mailSent: false,
+              ok: false,
+              error: upsertErr.message,
+            };
+            continue;
+          }
+        } else {
+          results[i] = {
+            email: entry.email,
+            fullName,
+            department: entry.department,
+            designation: entry.designation,
+            activationUrl,
+            inviteCode,
+            mailSent: false,
+            ok: false,
+            error: enrollErr.message,
+          };
+          continue;
+        }
+      } else {
+        const enrollRes = enrollData as { ok?: boolean; error?: string } | null;
+        if (enrollRes && !enrollRes.ok) {
+          results[i] = {
+            email: entry.email,
+            fullName,
+            department: entry.department,
+            designation: entry.designation,
+            activationUrl,
+            inviteCode,
+            mailSent: false,
+            ok: false,
+            error: enrollRes.error || "Failed to enroll participant in event.",
+          };
+          continue;
+        }
+      }
     }
 
     pendingMails.push({
       resultIndex: i,
       fullName,
       email: entry.email,
-      password: existingAccount ? "" : parsed.data.defaultPassword,
+      department: entry.department,
+      designation: entry.designation,
+      activationUrl,
       inviteCode,
+      enrolledDirectly: enrollDirectly,
       existingAccount,
     });
   }
@@ -1051,7 +1653,7 @@ export async function adminCreateParticipantsAction(input: {
           {
             toEmail: item.email,
             fullName: item.fullName,
-            defaultPassword: item.password,
+            activationUrl: item.activationUrl,
             inviteCode: item.inviteCode,
             loginUrl,
             eventName: eventRow.name,
@@ -1063,8 +1665,11 @@ export async function adminCreateParticipantsAction(input: {
         results[item.resultIndex] = {
           email: item.email,
           fullName: item.fullName,
-          password: item.password,
+          department: item.department,
+          designation: item.designation,
+          activationUrl: item.activationUrl,
           inviteCode: item.inviteCode,
+          enrolledDirectly: item.enrolledDirectly,
           existingAccount: item.existingAccount,
           mailSent: mailOutcome.ok,
           mailError: mailOutcome.error,
@@ -1080,12 +1685,14 @@ export async function adminCreateParticipantsAction(input: {
 
   if (unsentEntry) {
     warning = !smtpConfig
-      ? "Accounts were prepared, but automatic email is disabled because SMTP_USER and SMTP_PASS are not set on this server. Use 'Send Mail' or 'Copy Mail' below."
-      : `Accounts were prepared, but automatic email delivery failed (${unsentEntry.mailError || "SMTP error"}). Check your SMTP_USER / Gmail App Password (16 chars) and use 'Send Mail' or 'Copy Mail' below.`;
+      ? "Accounts were prepared, but automatic email is disabled because SMTP_USER and SMTP_PASS are not set on this server. Use 'Send Mail' or 'Copy Invite' below."
+      : `Accounts were prepared, but automatic email delivery failed (${unsentEntry.mailError || "SMTP error"}). Check your SMTP_USER / Gmail App Password (16 chars) and use 'Send Mail' or 'Copy Invite' below.`;
   }
 
   revalidatePath("/admin/participants");
+  revalidatePath("/admin/allocation");
   revalidatePath("/admin/invitations");
+  revalidatePath("/admin/notifications");
   revalidatePath("/admin/dashboard");
 
   if (createdCount === 0) {
@@ -1098,12 +1705,13 @@ export async function adminCreateParticipantsAction(input: {
   }
 
   const label = createdCount === 1 ? "participant" : "participants";
-  const inviteSuffix =
-    resolvedMode === "shared"
-      ? " and shared team invite code"
-      : inviteCodes.length > 0
-      ? " and unique invite tickets"
-      : "";
+  const inviteSuffix = enrollDirectly
+    ? " and enrolled directly as Approved"
+    : resolvedMode === "shared"
+    ? " and shared team invite code"
+    : inviteCodes.length > 0
+    ? " and unique invite tickets"
+    : "";
   return {
     ok: true,
     warning,
@@ -1112,7 +1720,7 @@ export async function adminCreateParticipantsAction(input: {
     results,
     message:
       failedCount > 0
-        ? `Prepared ${createdCount} ${label} for ${eventRow.name}; ${failedCount} failed.`
+        ? `Prepared ${createdCount} ${label} for ${eventRow.name}${inviteSuffix}; ${failedCount} failed.`
         : `Prepared ${createdCount} ${label} for ${eventRow.name}${inviteSuffix}.`,
   };
 }
@@ -1120,7 +1728,7 @@ export async function adminCreateParticipantsAction(input: {
 const resendInviteSchema = z.object({
   toEmail: z.string().trim().email("Enter a valid recipient email."),
   fullName: z.string().trim().min(1).max(80),
-  defaultPassword: z.string().max(128),
+  activationUrl: z.string().max(1500).nullable().optional(),
   inviteCode: z.string().trim().max(40).nullable(),
   eventName: z.string().trim().min(1).max(120),
   existingAccount: z.boolean().optional(),
@@ -1129,7 +1737,7 @@ const resendInviteSchema = z.object({
 export async function adminResendParticipantInviteAction(input: {
   toEmail: string;
   fullName: string;
-  defaultPassword: string;
+  activationUrl?: string | null;
   inviteCode: string | null;
   eventName: string;
   existingAccount?: boolean;
@@ -1148,7 +1756,7 @@ export async function adminResendParticipantInviteAction(input: {
   const outcome = await sendParticipantWelcomeEmailDetailed({
     toEmail: parsed.data.toEmail,
     fullName: parsed.data.fullName,
-    defaultPassword: parsed.data.defaultPassword,
+    activationUrl: parsed.data.activationUrl ?? null,
     inviteCode: parsed.data.inviteCode,
     loginUrl,
     eventName: parsed.data.eventName,

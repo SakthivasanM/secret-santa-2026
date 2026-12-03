@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   Lock,
   Unlock,
@@ -17,9 +18,12 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  closeRegistrationAndAllocateAction,
   generateAssignmentsAction,
-  reshuffleAssignmentsAction,
-  toggleParticipantsLockAction,
+  lockAllocationAction,
+  reopenRegistrationAction,
+  resetAllocationLockAction,
+  resetAndRegeneratePairsAction,
   updateAssignmentsAction,
 } from "@/lib/actions/admin";
 import { Button } from "@/components/ui/button";
@@ -32,10 +36,23 @@ import {
   CardTitle,
   CardDescription,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LoadingModal } from "@/components/ui/loading-modal";
+import { AdminGameFlowPanel } from "@/components/admin/AdminGameFlowPanel";
+import { AdminChallenge1Dashboard } from "@/components/admin/AdminChallenge1Dashboard";
 import { getAvatarUrl, getInitials } from "@/lib/utils";
-import type { AdminAssignmentRow } from "@/lib/types/database";
+import type {
+  AdminAssignmentRow,
+  AdminChallenge1Row,
+  AdminGameFlowRow,
+} from "@/lib/types/database";
 
 interface DraftValidation {
   valid: boolean;
@@ -101,24 +118,51 @@ function buildInitialDraft(
 
 export function AllocationControls({
   eventId,
+  eventName,
   approvedCount,
   pendingCount,
   participantsLocked,
   assignmentsGenerated,
+  allocationLocked = false,
+  allocationVersion = 0,
   isRevealed = false,
+  revealedAt = null,
   assignments = [],
+  gameFlowRows = [],
+  challenge1Rows = [],
+  challenge1Stats,
+  migrationRequired = false,
 }: {
   eventId: string;
+  eventName: string;
   approvedCount: number;
   pendingCount: number;
   participantsLocked: boolean;
   assignmentsGenerated: boolean;
+  allocationLocked?: boolean;
+  allocationVersion?: number;
   isRevealed?: boolean;
+  revealedAt?: string | null;
   assignments?: AdminAssignmentRow[];
+  gameFlowRows?: AdminGameFlowRow[];
+  challenge1Rows?: AdminChallenge1Row[];
+  challenge1Stats?: {
+    totalApproved: number;
+    completedCount: number;
+    pendingCount: number;
+    completionPct: number;
+    allCompleted: boolean;
+  };
+  migrationRequired?: boolean;
 }) {
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [isEditing, setIsEditing] = useState(false);
-  const [confirmReshuffle, setConfirmReshuffle] = useState(false);
+  const [confirmRegenerateOpen, setConfirmRegenerateOpen] = useState(false);
+  const [confirmCloseRegOpen, setConfirmCloseRegOpen] = useState(false);
+  const [confirmReopenRegOpen, setConfirmReopenRegOpen] = useState(false);
+  const [confirmLockOpen, setConfirmLockOpen] = useState(false);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [draftMap, setDraftMap] = useState<Record<string, string>>(() =>
     buildInitialDraft(assignments)
@@ -173,22 +217,88 @@ export function AllocationControls({
     [assignments, draftMap]
   );
 
-  function handleLockToggle() {
+  const registrationOpen = !participantsLocked;
+  const challenge1Started = (challenge1Stats?.completedCount ?? 0) > 0;
+  const hasPairs = assignmentsGenerated && assignments.length > 0;
+
+  function handleConfirmCloseRegistration() {
     startTransition(async () => {
-      const res = await toggleParticipantsLockAction(
-        eventId,
-        !participantsLocked
-      );
-      if (res.ok) toast.success(res.message);
-      else toast.error(res.error || "Could not update lock state.");
+      const res = await closeRegistrationAndAllocateAction(eventId);
+      if (res.ok) {
+        toast.success(res.message);
+        setConfirmCloseRegOpen(false);
+        setIsEditing(false);
+        router.refresh();
+      } else {
+        toast.error(res.error || "Could not close registration.");
+      }
     });
   }
 
-  function handleAllocate() {
+  function handleConfirmReopenRegistration() {
+    startTransition(async () => {
+      const res = await reopenRegistrationAction(eventId);
+      if (res.ok) {
+        toast.success(res.message);
+        setConfirmReopenRegOpen(false);
+        setIsEditing(false);
+        router.refresh();
+      } else {
+        toast.error(res.error || "Could not reopen registration.");
+      }
+    });
+  }
+
+  function handleGenerateOpenPairs() {
     startTransition(async () => {
       const res = await generateAssignmentsAction(eventId);
-      if (res.ok) toast.success(res.message);
-      else toast.error(res.error || "Secret Santa allocation failed.");
+      if (res.ok) {
+        toast.success(res.message);
+        router.refresh();
+      } else {
+        toast.error(res.error || "Secret Santa allocation failed.");
+      }
+    });
+  }
+
+  function handleConfirmRegeneratePairs() {
+    startTransition(async () => {
+      const res = await resetAndRegeneratePairsAction(eventId);
+      if (res.ok) {
+        toast.success(res.message);
+        setConfirmRegenerateOpen(false);
+        setIsEditing(false);
+        router.refresh();
+      } else {
+        toast.error(res.error || "Failed to regenerate pairings.");
+      }
+    });
+  }
+
+  function handleConfirmLockAllocation() {
+    startTransition(async () => {
+      const res = await lockAllocationAction(eventId);
+      if (res.ok) {
+        toast.success(res.message);
+        setConfirmLockOpen(false);
+        setIsEditing(false);
+        router.refresh();
+      } else {
+        toast.error(res.error || "Could not lock allocation.");
+      }
+    });
+  }
+
+  function handleConfirmResetAllocation() {
+    startTransition(async () => {
+      const res = await resetAllocationLockAction(eventId, true);
+      if (res.ok) {
+        toast.success(res.message);
+        setConfirmResetOpen(false);
+        router.refresh();
+      } else {
+        toast.error(res.error || "Could not reset allocation.");
+      }
     });
   }
 
@@ -227,21 +337,9 @@ export function AllocationControls({
       if (res.ok) {
         toast.success(res.message);
         setIsEditing(false);
+        router.refresh();
       } else {
         toast.error(res.error || "Failed to update pairings.");
-      }
-    });
-  }
-
-  function handleReshuffle() {
-    startTransition(async () => {
-      const res = await reshuffleAssignmentsAction(eventId);
-      if (res.ok) {
-        toast.success(res.message);
-        setConfirmReshuffle(false);
-        setIsEditing(false);
-      } else {
-        toast.error(res.error || "Failed to reshuffle pairings.");
       }
     });
   }
@@ -250,14 +348,8 @@ export function AllocationControls({
     <div className="space-y-6">
       <LoadingModal
         open={isPending}
-        title={
-          assignmentsGenerated
-            ? "Updating Secret Santa Pairings..."
-            : participantsLocked
-            ? "Generating Secret Santa Pairings..."
-            : "Updating Registration Lock..."
-        }
-        description="Running atomic server-side database transaction."
+        title="Updating Secret Santa Allocation..."
+        description="Running atomic server-side derangement transaction & audit logging."
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -278,11 +370,11 @@ export function AllocationControls({
         <Card>
           <CardContent className="p-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#4B5563]">
-              Participant List
+              Registration Status
             </p>
             <div className="mt-2">
-              <Badge variant={participantsLocked ? "success" : "warning"}>
-                {participantsLocked ? "Locked" : "Open for Registration"}
+              <Badge variant={registrationOpen ? "gold" : "success"}>
+                {registrationOpen ? "Open (Live Roster)" : "Closed for Final Review"}
               </Badge>
             </div>
             <p className="mt-2 text-xs text-[#4B5563]">
@@ -297,47 +389,157 @@ export function AllocationControls({
               Allocation Status
             </p>
             <div className="mt-2">
-              <Badge variant={assignmentsGenerated ? "success" : "gold"}>
-                {assignmentsGenerated ? "Assignments Generated" : "Not Allocated"}
+              <Badge
+                variant={
+                  allocationLocked
+                    ? "success"
+                    : hasPairs
+                      ? "gold"
+                      : "outline"
+                }
+              >
+                {allocationLocked
+                  ? "Locked (Challenge 1 Active)"
+                  : hasPairs
+                    ? `Pairs Ready (v${Math.max(1, allocationVersion)})`
+                    : "Not Allocated"}
               </Badge>
             </div>
             <p className="mt-2 text-xs text-[#4B5563]">
-              1-to-1 Secret Santa pairings
+              1-to-1 randomized derangement
             </p>
           </CardContent>
         </Card>
       </div>
 
-      {assignmentsGenerated ? (
+      {hasPairs ? (
         <div className="space-y-5">
-          <Card className="border-emerald-300 bg-emerald-50/70">
-            <CardContent className="p-5 flex items-start gap-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-white">
-                <CheckCircle2 className="h-5 w-5" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-base font-bold text-emerald-950 sm:text-lg">
-                  Secret Santa Allocation Complete
-                </h2>
-                <p className="text-sm text-emerald-900">
-                  All {assignments.length || approvedCount} approved participants
-                  are paired in a valid 1-to-1 Secret Santa cycle. You can review
-                  or adjust pairings below.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          {allocationLocked ? (
+            <Card className="border-emerald-300 bg-emerald-50/70">
+              <CardContent className="p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-4">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-white">
+                    <Lock className="h-5 w-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="text-base font-bold text-emerald-950 sm:text-lg">
+                      {isRevealed
+                        ? "Allocation Locked & Secret Santas Revealed"
+                        : "Final Allocation Locked — Challenge 1 Active"}
+                    </h2>
+                    <p className="text-sm text-emerald-900">
+                      Pairings for all {assignments.length || approvedCount}{" "}
+                      participants are locked (v{Math.max(1, allocationVersion)}).{" "}
+                      {isRevealed
+                        ? "All Secret Santas have been revealed."
+                        : challenge1Started
+                          ? "Participants have started Challenge 1 — assignments are permanently immutable."
+                          : "Participants can now submit Find Your Secret Santa."}
+                    </p>
+                  </div>
+                </div>
 
-          {isRevealed ? (
-            <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950">
-              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
-              <span>
-                This event has already been revealed. Any pairing changes you save
-                here will immediately change who participants see as their Secret
-                Santa.
-              </span>
-            </div>
-          ) : null}
+                {!isRevealed && !challenge1Started ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="border-red-300 bg-white text-red-700 hover:bg-red-50 shrink-0"
+                    disabled={isPending}
+                    onClick={() => setConfirmResetOpen(true)}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Exceptional Pre-Challenge Reset
+                  </Button>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : registrationOpen ? (
+            <Card className="border-[#D6A84B]/50 bg-[#FFFBEB]/80">
+              <CardContent className="p-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex items-start gap-4">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#B91C31] text-white">
+                    <Shuffle className="h-5 w-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="text-base font-bold text-[#101827] sm:text-lg">
+                      Open Registration — Random Pairs Live (Admin Only, v
+                      {Math.max(1, allocationVersion)})
+                    </h2>
+                    <p className="text-sm text-[#4B5563]">
+                      Pairs auto-update whenever eligible participants join or are
+                      approved. Participants cannot see any assignments. Reset &amp;
+                      regenerate freely while open, then close registration to
+                      generate and lock final pairs.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 shrink-0">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isPending || isEditing || assignments.length < 2}
+                    onClick={() => setConfirmRegenerateOpen(true)}
+                  >
+                    <Shuffle className="h-4 w-4" />
+                    Reset &amp; Regenerate Pairs
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="default"
+                    disabled={isPending || isEditing || approvedCount < 2}
+                    onClick={() => setConfirmCloseRegOpen(true)}
+                  >
+                    <Lock className="h-4 w-4" />
+                    Close Registration
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="border-[#D6A84B]/60 bg-emerald-50/70">
+              <CardContent className="p-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex items-start gap-4">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-700 text-white">
+                    <CheckCircle2 className="h-5 w-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="text-base font-bold text-[#101827] sm:text-lg">
+                      Registration Closed — Final Pairs Ready for Confirmation (v
+                      {Math.max(1, allocationVersion)})
+                    </h2>
+                    <p className="text-sm text-[#4B5563]">
+                      Fresh final pairs have been generated from the final{" "}
+                      {approvedCount} approved participants. Review them below, then
+                      confirm to lock allocation and unlock Challenge 1.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 shrink-0">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isPending || isEditing}
+                    onClick={() => setConfirmReopenRegOpen(true)}
+                  >
+                    <Unlock className="h-4 w-4" />
+                    Reopen Registration
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="default"
+                    disabled={isPending || isEditing || assignments.length < 2}
+                    onClick={() => setConfirmLockOpen(true)}
+                  >
+                    <Lock className="h-4 w-4" />
+                    Confirm &amp; Lock Allocation
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader>
@@ -345,13 +547,21 @@ export function AllocationControls({
                 <div>
                   <CardTitle>Secret Santa Pairings ({assignments.length})</CardTitle>
                   <CardDescription>
-                    View who each participant is gifting to, edit individual matches,
-                    or reshuffle all pairings.
+                    {allocationLocked
+                      ? "Allocation is locked and immutable. View all Secret Santa → Receiver mappings."
+                      : registrationOpen
+                        ? "View or swap current open-registration pairs, or reset & regenerate."
+                        : "Review the final pairs generated after closing registration before locking."}
                   </CardDescription>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {isEditing ? (
+                  {allocationLocked ? (
+                    <Badge variant="success">
+                      <Lock className="h-3 w-3" />
+                      Locked &amp; Immutable
+                    </Badge>
+                  ) : isEditing ? (
                     <>
                       <Button
                         type="button"
@@ -399,7 +609,6 @@ export function AllocationControls({
                         variant="navy"
                         disabled={isPending || assignments.length < 2}
                         onClick={() => {
-                          setConfirmReshuffle(false);
                           setDraftMap(buildInitialDraft(assignments));
                           setIsEditing(true);
                         }}
@@ -408,39 +617,18 @@ export function AllocationControls({
                         Change Santa Pairings
                       </Button>
 
-                      {confirmReshuffle ? (
-                        <div className="flex items-center gap-1.5">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="destructive"
-                            disabled={isPending}
-                            onClick={handleReshuffle}
-                          >
-                            Confirm Reshuffle
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={isPending}
-                            onClick={() => setConfirmReshuffle(false)}
-                          >
-                            Cancel
-                          </Button>
-                        </div>
-                      ) : (
+                      {registrationOpen ? (
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
                           disabled={isPending || assignments.length < 2}
-                          onClick={() => setConfirmReshuffle(true)}
+                          onClick={() => setConfirmRegenerateOpen(true)}
                         >
                           <Shuffle className="h-3.5 w-3.5" />
-                          Reshuffle All
+                          Reset &amp; Regenerate Pairs
                         </Button>
-                      )}
+                      ) : null}
                     </>
                   )}
                 </div>
@@ -624,77 +812,322 @@ export function AllocationControls({
               )}
             </CardContent>
           </Card>
+
+          {challenge1Stats ? (
+            <AdminChallenge1Dashboard
+              eventId={eventId}
+              eventName={eventName}
+              allocationLocked={allocationLocked}
+              isRevealed={isRevealed}
+              revealedAt={revealedAt}
+              rows={challenge1Rows}
+              totalApproved={challenge1Stats.totalApproved}
+              completedCount={challenge1Stats.completedCount}
+              pendingCount={challenge1Stats.pendingCount}
+              completionPct={challenge1Stats.completionPct}
+              allCompleted={challenge1Stats.allCompleted}
+              migrationRequired={migrationRequired}
+            />
+          ) : null}
+
+          {gameFlowRows.length > 0 ? (
+            <AdminGameFlowPanel
+              eventId={eventId}
+              rows={gameFlowRows}
+              migrationRequired={migrationRequired}
+              title="Pair-by-Pair Game Flow Progress"
+            />
+          ) : null}
         </div>
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>Run Atomic Secret Santa Allocation</CardTitle>
+            <CardTitle>Generate Random Secret Santa Pairs</CardTitle>
             <CardDescription>
-              Step 1: Lock the participant list. Step 2: Generate Secret Santa
-              pairings inside the database.
+              {approvedCount < 2
+                ? "Add or approve at least 2 participants to automatically generate random Secret Santa pairs."
+                : "Generate random pairs now while registration is open, or close registration to finalize the approved participant list and generate final pairs for review."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
+            {approvedCount < 2 ? (
+              <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>
+                  At least <strong>2 approved participants</strong> are required
+                  before valid Secret Santa pairings can be generated (currently{" "}
+                  {approvedCount} approved).
+                </span>
+              </div>
+            ) : null}
+
             {pendingCount > 0 ? (
               <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
                   There are still <strong>{pendingCount}</strong> pending
-                  participant request(s). Review them on the Participants page
-                  before locking.
+                  participant request(s). Review them on Participants before
+                  closing registration.
                 </span>
               </div>
             ) : null}
 
             <div className="flex flex-wrap gap-3">
-              <Button
-                type="button"
-                variant={participantsLocked ? "outline" : "navy"}
-                onClick={handleLockToggle}
-                disabled={isPending}
-              >
-                {isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : participantsLocked ? (
-                  <Unlock className="h-4 w-4" />
-                ) : (
-                  <Lock className="h-4 w-4" />
-                )}
-                <span>
-                  {participantsLocked
-                    ? "Unlock Participant List"
-                    : "Lock Participant List"}
-                </span>
-              </Button>
+              {registrationOpen ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="default"
+                    onClick={handleGenerateOpenPairs}
+                    disabled={isPending || approvedCount < 2}
+                  >
+                    {isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Shuffle className="h-4 w-4" />
+                    )}
+                    <span>Generate Random Pairs</span>
+                  </Button>
 
-              <Button
-                type="button"
-                variant="default"
-                onClick={handleAllocate}
-                disabled={
-                  isPending || !participantsLocked || approvedCount < 2
-                }
-              >
-                {isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Shuffle className="h-4 w-4" />
-                )}
-                <span>Generate Secret Santa Assignments</span>
-              </Button>
+                  <Button
+                    type="button"
+                    variant="navy"
+                    onClick={() => setConfirmCloseRegOpen(true)}
+                    disabled={isPending || approvedCount < 2}
+                  >
+                    <Lock className="h-4 w-4" />
+                    <span>Close Registration</span>
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setConfirmReopenRegOpen(true)}
+                    disabled={isPending}
+                  >
+                    <Unlock className="h-4 w-4" />
+                    <span>Reopen Registration</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="default"
+                    onClick={handleGenerateOpenPairs}
+                    disabled={isPending || approvedCount < 2}
+                  >
+                    <Shuffle className="h-4 w-4" />
+                    <span>Generate Final Pairs</span>
+                  </Button>
+                </>
+              )}
             </div>
 
             <div className="rounded-xl bg-[#F3F4F6] p-4 text-xs text-[#4B5563] space-y-1">
               <p className="font-semibold text-[#101827]">
-                Assignment Guarantees:
+                Allocation Guarantees:
               </p>
-              <p>• Every approved participant receives exactly 1 recipient.</p>
-              <p>• Nobody can ever be assigned to themselves.</p>
-              <p>• Admins can view, adjust, or reshuffle pairings anytime.</p>
+              <p>• Every eligible participant receives 1 unique giver and 1 unique receiver.</p>
+              <p>• Self-assignment is strictly impossible (DB constraint + server derangement).</p>
+              <p>• Closing registration generates a fresh final allocation from the closed list for review before locking.</p>
+              <p>• Participants never see any pairings or their Santa before official reveal.</p>
             </div>
           </CardContent>
         </Card>
       )}
+
+      {/* Confirm Reset & Regenerate Dialog (While Registration Open) */}
+      <Dialog
+        open={confirmRegenerateOpen}
+        onOpenChange={setConfirmRegenerateOpen}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reset &amp; Regenerate Random Pairs?</DialogTitle>
+            <DialogDescription>
+              This discards the current unconfirmed pairings and runs a fresh
+              server-side random derangement across all {approvedCount} approved
+              participants. This action is recorded in the audit log, and
+              participants still cannot view pairings.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isPending}
+              onClick={() => setConfirmRegenerateOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="default"
+              disabled={isPending}
+              onClick={handleConfirmRegeneratePairs}
+            >
+              {isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Shuffle className="h-4 w-4" />
+              )}
+              Confirm Regenerate Pairs
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Close Registration & Generate Final Allocation Dialog */}
+      <Dialog open={confirmCloseRegOpen} onOpenChange={setConfirmCloseRegOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Close Registration &amp; Generate Final Pairs?</DialogTitle>
+            <DialogDescription>
+              Closing registration stops new signups and approvals for{" "}
+              <strong>{eventName}</strong>, validates all {approvedCount} approved
+              participants, and generates a fresh final allocation for your
+              review before locking Challenge 1.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isPending}
+              onClick={() => setConfirmCloseRegOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="default"
+              disabled={isPending}
+              onClick={handleConfirmCloseRegistration}
+            >
+              {isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Lock className="h-4 w-4" />
+              )}
+              Close Registration &amp; Generate Final Pairs
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Reopen Registration Dialog */}
+      <Dialog open={confirmReopenRegOpen} onOpenChange={setConfirmReopenRegOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reopen Registration?</DialogTitle>
+            <DialogDescription>
+              Reopening registration invalidates the previous closed-state final
+              allocation so you can add or approve more participants. A brand-new
+              final allocation will be generated when you close registration again.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isPending}
+              onClick={() => setConfirmReopenRegOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isPending}
+              onClick={handleConfirmReopenRegistration}
+            >
+              {isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Unlock className="h-4 w-4" />
+              )}
+              Reopen &amp; Invalidate Unstarted Pairs
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Lock Allocation Dialog */}
+      <Dialog open={confirmLockOpen} onOpenChange={setConfirmLockOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm &amp; Lock Allocation?</DialogTitle>
+            <DialogDescription>
+              Locking allocation prevents further pair edits and opens{" "}
+              <strong>Challenge 1: Find Your Secret Santa</strong> for all{" "}
+              {assignments.length || approvedCount} approved participants.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isPending}
+              onClick={() => setConfirmLockOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="default"
+              disabled={isPending}
+              onClick={handleConfirmLockAllocation}
+            >
+              {isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Lock className="h-4 w-4" />
+              )}
+              Lock Allocation &amp; Start Challenge 1
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Reset Game & Unlock Pairs Dialog */}
+      <Dialog open={confirmResetOpen} onOpenChange={setConfirmResetOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-red-700">
+              Reset Challenge 1 &amp; Unlock Pairs?
+            </DialogTitle>
+            <DialogDescription>
+              Warning: Unlocking pairs after Challenge 1 has started will{" "}
+              <strong>clear all Challenge 1 guess submissions</strong> so the
+              game remains fair when pairs are edited. Only proceed if you need
+              to change pairs before reveal.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isPending}
+              onClick={() => setConfirmResetOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isPending}
+              onClick={handleConfirmResetAllocation}
+            >
+              {isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <RotateCcw className="h-4 w-4" />
+              )}
+              Confirm Reset &amp; Unlock
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

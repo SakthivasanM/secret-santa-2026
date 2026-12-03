@@ -15,6 +15,10 @@ import {
   Loader2,
   Shuffle,
   Sparkles,
+  Flame,
+  SearchCheck,
+  Gift,
+  ShoppingBag,
 } from "lucide-react";
 import { toast } from "sonner";
 import { toggleParticipantsLockAction } from "@/lib/actions/admin";
@@ -28,93 +32,121 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import type { AdminEventStats } from "@/lib/types/database";
+import type { AdminEventStats, GameStage } from "@/lib/types/database";
 
 export function AdminDashboardInteractive({
   eventId,
   stats,
+  gameStage,
   assignmentsGenerated,
+  allocationLocked,
   revealed,
   initialRegistrationLocked,
+  challenge1Completed,
+  challenge1Total,
+  dareApprovedCount,
+  darePendingApprovalCount,
+  giftReceivedCount,
 }: {
   eventId: string;
   stats: AdminEventStats;
+  gameStage: GameStage;
   assignmentsGenerated: boolean;
+  allocationLocked: boolean;
   revealed: boolean;
   initialRegistrationLocked: boolean;
+  challenge1Completed: number;
+  challenge1Total: number;
+  dareApprovedCount: number;
+  darePendingApprovalCount: number;
+  giftReceivedCount: number;
 }) {
   const [registrationLocked, setRegistrationLocked] = useState(
     initialRegistrationLocked
   );
   const [selectedGiftStage, setSelectedGiftStage] = useState<
-    "all" | "planning" | "purchased" | "wrapped" | "delivered"
+    "all" | "planning" | "purchased" | "wrapped" | "delivered" | "received"
   >("all");
   const [isPending, startTransition] = useTransition();
+
+  const ch1Pct =
+    challenge1Total > 0
+      ? Math.round((challenge1Completed / challenge1Total) * 100)
+      : 0;
+  const darePct =
+    stats.assignments_count > 0
+      ? Math.round((dareApprovedCount / stats.assignments_count) * 100)
+      : 0;
+  const receivedPct =
+    stats.assignments_count > 0
+      ? Math.round((giftReceivedCount / stats.assignments_count) * 100)
+      : 0;
 
   const kpis = [
     {
       label: "Total Participants",
       value: stats.total_participants,
-      hint: "Registered team members",
+      hint: `${stats.approved_participants} approved • ${stats.pending_participants} pending • ${stats.rejected_participants} rejected`,
       href: "/admin/participants",
       icon: Users,
       tone: "text-[#101827] bg-[#101827]/[0.06]",
       accent: "from-[#101827] to-[#334155]",
     },
     {
-      label: "Pending Approvals",
-      value: stats.pending_participants,
-      hint: "Awaiting organizer review",
-      href: "/admin/participants",
-      icon: Clock,
-      tone: "text-amber-700 bg-amber-50",
-      accent: "from-amber-500 to-[#D6A84B]",
-    },
-    {
-      label: "Approved Elves",
+      label: "Approved Team",
       value: stats.approved_participants,
-      hint: "Ready for Santa draw",
+      hint: `${stats.pending_participants} pending • ${stats.rejected_participants} rejected`,
       href: "/admin/participants",
       icon: CheckCircle2,
       tone: "text-emerald-700 bg-emerald-50",
       accent: "from-emerald-600 to-emerald-400",
     },
     {
-      label: "Rejected Requests",
-      value: stats.rejected_participants,
-      hint: "Declined registrations",
-      href: "/admin/participants",
-      icon: XCircle,
-      tone: "text-red-700 bg-red-50",
-      accent: "from-red-600 to-rose-400",
+      label: "Find Your Santa",
+      value: `${challenge1Completed}/${challenge1Total}`,
+      hint: `${ch1Pct}% guesses submitted`,
+      href: "/admin/find-your-santa",
+      icon: SearchCheck,
+      tone: "text-sky-700 bg-sky-50",
+      accent: "from-sky-600 to-indigo-500",
     },
     {
-      label: "Gifts In Progress",
-      value:
-        stats.gifts_planning + stats.gifts_purchased + stats.gifts_wrapped,
-      hint: `${stats.gifts_wrapped} wrapped & ready`,
-      href: "/admin/gifts",
-      icon: Package,
+      label: "Santa Reveal",
+      value: revealed ? "Revealed" : "Locked",
+      hint: revealed
+        ? "All Santas revealed"
+        : ch1Pct === 100 && challenge1Total >= 2
+          ? "Ready for Admin Reveal"
+          : "Requires 100% Challenge 1",
+      href: "/admin/reveal",
+      icon: Sparkles,
       tone: "text-[#B91C31] bg-[#B91C31]/10",
       accent: "from-[#B91C31] to-[#D6A84B]",
     },
     {
-      label: "Gifts Delivered",
-      value: stats.gifts_delivered,
-      hint: "Completed gift exchanges",
+      label: "Dare Progress",
+      value: `${dareApprovedCount}/${stats.assignments_count}`,
+      hint: `${darePendingApprovalCount} pending Admin review`,
+      href: "/admin/dares",
+      icon: Flame,
+      tone: "text-amber-700 bg-amber-50",
+      accent: "from-amber-500 to-[#D6A84B]",
+    },
+    {
+      label: "Gifts Received",
+      value: `${giftReceivedCount}/${stats.assignments_count}`,
+      hint: `${stats.gifts_delivered + giftReceivedCount} delivered • ${receivedPct}% confirmed`,
       href: "/admin/gifts",
-      icon: PackageCheck,
+      icon: Gift,
       tone: "text-emerald-700 bg-emerald-50",
       accent: "from-emerald-600 to-[#D6A84B]",
     },
   ];
 
-  const totalGifts =
-    stats.gifts_planning +
-    stats.gifts_purchased +
-    stats.gifts_wrapped +
-    stats.gifts_delivered;
-
+  const deliveredNotYetConfirmed = Math.max(
+    0,
+    stats.gifts_delivered - giftReceivedCount
+  );
   const giftStages = [
     {
       key: "planning" as const,
@@ -127,7 +159,7 @@ export function AdminDashboardInteractive({
       key: "purchased" as const,
       label: "Purchased",
       count: stats.gifts_purchased,
-      barColor: "bg-[#D6A84B]",
+      barColor: "bg-amber-500",
       badgeClass: "border-amber-300 bg-amber-50 text-amber-900",
     },
     {
@@ -140,19 +172,30 @@ export function AdminDashboardInteractive({
     {
       key: "delivered" as const,
       label: "Delivered",
-      count: stats.gifts_delivered,
+      count: deliveredNotYetConfirmed,
+      barColor: "bg-sky-600",
+      badgeClass: "border-sky-300 bg-sky-50 text-sky-900",
+    },
+    {
+      key: "received" as const,
+      label: "Received",
+      count: giftReceivedCount,
       barColor: "bg-emerald-600",
       badgeClass: "border-emerald-300 bg-emerald-50 text-emerald-900",
     },
   ];
+  const totalGifts = giftStages.reduce((acc, s) => acc + s.count, 0);
 
   const completedMilestones = [
     stats.approved_participants >= 2,
-    registrationLocked,
     assignmentsGenerated,
+    allocationLocked,
+    challenge1Total >= 2 && challenge1Completed === challenge1Total,
     revealed,
+    stats.assignments_count > 0 && dareApprovedCount === stats.assignments_count,
+    stats.assignments_count > 0 && giftReceivedCount === stats.assignments_count,
   ].filter(Boolean).length;
-  const workflowPct = Math.round((completedMilestones / 4) * 100);
+  const workflowPct = Math.round((completedMilestones / 7) * 100);
 
   function handleToggleRegistration() {
     const nextLocked = !registrationLocked;
@@ -169,7 +212,7 @@ export function AdminDashboardInteractive({
 
   return (
     <div className="space-y-6">
-      {/* Interactive KPI Grid */}
+      {/* KPI Grid */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {kpis.map((item) => {
           const Icon = item.icon;
@@ -201,6 +244,78 @@ export function AdminDashboardInteractive({
         })}
       </div>
 
+      {/* Participant Status Breakdown */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card>
+          <CardContent className="p-4 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase text-gray-500">
+                Pending Approvals
+              </p>
+              <p className="text-2xl font-bold text-amber-700 tabular-nums">
+                {stats.pending_participants}
+              </p>
+            </div>
+            <Clock className="h-6 w-6 text-amber-600" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase text-gray-500">
+                Rejected Participants
+              </p>
+              <p className="text-2xl font-bold text-red-700 tabular-nums">
+                {stats.rejected_participants}
+              </p>
+            </div>
+            <XCircle className="h-6 w-6 text-red-600" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase text-gray-500">
+                Current Game Stage
+              </p>
+              <p className="text-lg font-bold text-[#101827]">{gameStage}</p>
+            </div>
+            <ShoppingBag className="h-6 w-6 text-[#B91C31]" />
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Team Completion Progress Bars */}
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card>
+          <CardContent className="p-4 space-y-2">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="text-[#4B5563]">Challenge 1: Find Santa</span>
+              <span className="text-[#101827] tabular-nums">{ch1Pct}%</span>
+            </div>
+            <Progress value={ch1Pct} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 space-y-2">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="text-[#4B5563]">Challenge 2: Dares Approved</span>
+              <span className="text-[#101827] tabular-nums">{darePct}%</span>
+            </div>
+            <Progress value={darePct} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 space-y-2">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="text-[#4B5563]">Gifts Received Confirmed</span>
+              <span className="text-[#101827] tabular-nums">{receivedPct}%</span>
+            </div>
+            <Progress value={receivedPct} />
+          </CardContent>
+        </Card>
+      </div>
+
       {/* Live Gift Readiness Pipeline */}
       <Card>
         <CardHeader>
@@ -208,15 +323,16 @@ export function AdminDashboardInteractive({
             <div>
               <CardTitle className="flex items-center gap-2">
                 <PackageCheck className="h-5 w-5 text-[#B91C31]" />
-                Team Gift Readiness ({totalGifts} tracked)
+                Gift Lifecycle Progress ({totalGifts} pairs)
               </CardTitle>
               <CardDescription>
-                Click any stage to inspect its share of team gift progress.
+                Planning → Purchased → Wrapped → Delivered → Received (₹300–₹500
+                budget).
               </CardDescription>
             </div>
             <Button asChild size="sm" variant="outline">
               <Link href="/admin/gifts">
-                Open Gift Monitor
+                Open Gift Management
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </Button>
@@ -247,7 +363,7 @@ export function AdminDashboardInteractive({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
             {giftStages.map((stage) => {
               const pct =
                 totalGifts > 0
@@ -285,30 +401,32 @@ export function AdminDashboardInteractive({
         </CardContent>
       </Card>
 
-      {/* Workflow Checklist & Quick Actions */}
+      {/* Authoritative Sequential Workflow Checklist & Quick Actions */}
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <div>
-                <CardTitle>Game Workflow Checklist</CardTitle>
+                <CardTitle>Sequential Game Checklist</CardTitle>
                 <CardDescription>
-                  Interactive organizer milestones from onboarding to reveal.
+                  Authoritative organizer progression from setup to completion.
                 </CardDescription>
               </div>
               <Badge variant="gold" className="tabular-nums">
-                {completedMilestones}/4 Done
+                {completedMilestones}/7 Done
               </Badge>
             </div>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm">
+          <CardContent className="space-y-2.5 text-sm">
             <Progress value={workflowPct} />
 
             <Link
               href="/admin/participants"
-              className="flex items-center justify-between rounded-xl bg-[#F3F4F6] px-4 py-3 hover:bg-gray-200/70 transition-colors"
+              className="flex items-center justify-between rounded-xl bg-[#F3F4F6] px-4 py-2.5 hover:bg-gray-200/70 transition-colors"
             >
-              <span className="font-medium">1. Approve Team Participants</span>
+              <span className="font-medium">
+                1. Approve Team Participants
+              </span>
               <Badge
                 variant={
                   stats.approved_participants >= 2 ? "success" : "warning"
@@ -318,13 +436,13 @@ export function AdminDashboardInteractive({
               </Badge>
             </Link>
 
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F3F4F6] px-4 py-2.5">
-              <span className="font-medium">2. Close Registration</span>
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F3F4F6] px-4 py-2">
+              <span className="font-medium">2. Registration Window</span>
               <div className="flex items-center gap-2">
                 <Badge variant={registrationLocked ? "success" : "outline"}>
                   {registrationLocked ? "Closed" : "Open"}
                 </Badge>
-                {!assignmentsGenerated ? (
+                {!allocationLocked ? (
                   <Button
                     type="button"
                     size="sm"
@@ -340,7 +458,7 @@ export function AdminDashboardInteractive({
                     ) : (
                       <Lock className="h-3 w-3" />
                     )}
-                    {registrationLocked ? "Reopen" : "Lock"}
+                    {registrationLocked ? "Reopen" : "Close"}
                   </Button>
                 ) : null}
               </div>
@@ -348,25 +466,73 @@ export function AdminDashboardInteractive({
 
             <Link
               href="/admin/allocation"
-              className="flex items-center justify-between rounded-xl bg-[#F3F4F6] px-4 py-3 hover:bg-gray-200/70 transition-colors"
+              className="flex items-center justify-between rounded-xl bg-[#F3F4F6] px-4 py-2.5 hover:bg-gray-200/70 transition-colors"
             >
               <span className="font-medium">
-                3. Secret Santa Draw &amp; Pairings
+                3. Generate, Edit &amp; Lock Pairs
               </span>
-              <Badge variant={assignmentsGenerated ? "success" : "warning"}>
-                {assignmentsGenerated ? "Generated" : "Pending"}
+              <Badge
+                variant={
+                  allocationLocked
+                    ? "success"
+                    : assignmentsGenerated
+                      ? "gold"
+                      : "warning"
+                }
+              >
+                {allocationLocked
+                  ? "Locked"
+                  : assignmentsGenerated
+                    ? "Ready to Lock"
+                    : "Pending"}
               </Badge>
             </Link>
 
             <Link
-              href="/admin/settings"
-              className="flex items-center justify-between rounded-xl bg-[#F3F4F6] px-4 py-3 hover:bg-gray-200/70 transition-colors"
+              href="/admin/find-your-santa"
+              className="flex items-center justify-between rounded-xl bg-[#F3F4F6] px-4 py-2.5 hover:bg-gray-200/70 transition-colors"
             >
               <span className="font-medium">
-                4. Scheduled &amp; Backup IST Reveal
+                4. Monitor Challenge 1 (Find Your Santa)
+              </span>
+              <Badge variant={ch1Pct === 100 && challenge1Total >= 2 ? "success" : "gold"}>
+                {challenge1Completed}/{challenge1Total}
+              </Badge>
+            </Link>
+
+            <Link
+              href="/admin/reveal"
+              className="flex items-center justify-between rounded-xl bg-[#F3F4F6] px-4 py-2.5 hover:bg-gray-200/70 transition-colors"
+            >
+              <span className="font-medium">
+                5. Admin Global Reveal
               </span>
               <Badge variant={revealed ? "success" : "gold"}>
-                {revealed ? "Revealed" : "Scheduled"}
+                {revealed ? "Revealed" : "Awaiting Gate"}
+              </Badge>
+            </Link>
+
+            <Link
+              href="/admin/dares"
+              className="flex items-center justify-between rounded-xl bg-[#F3F4F6] px-4 py-2.5 hover:bg-gray-200/70 transition-colors"
+            >
+              <span className="font-medium">
+                6. Approve Challenge 2 Dares
+              </span>
+              <Badge variant={darePendingApprovalCount > 0 ? "warning" : "success"}>
+                {dareApprovedCount}/{stats.assignments_count} Approved
+              </Badge>
+            </Link>
+
+            <Link
+              href="/admin/gifts"
+              className="flex items-center justify-between rounded-xl bg-[#F3F4F6] px-4 py-2.5 hover:bg-gray-200/70 transition-colors"
+            >
+              <span className="font-medium">
+                7. Gift Delivery &amp; Receipt Completion
+              </span>
+              <Badge variant={receivedPct === 100 && stats.assignments_count > 0 ? "success" : "outline"}>
+                {giftReceivedCount}/{stats.assignments_count} Received
               </Badge>
             </Link>
           </CardContent>
@@ -374,40 +540,50 @@ export function AdminDashboardInteractive({
 
         <Card>
           <CardHeader>
-            <CardTitle>Quick Management Actions</CardTitle>
+            <CardTitle>Quick Console Shortcuts</CardTitle>
             <CardDescription>
-              Jump directly to key organizer workflows.
+              Jump directly to key organizer modules.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2.5">
             {[
               {
                 href: "/admin/allocation",
-                label: assignmentsGenerated
-                  ? "View & Change Santa Pairings"
-                  : "Lock & Generate Assignments",
-                meta: assignmentsGenerated
-                  ? `${stats.assignments_count} pairs`
-                  : "Draw step",
+                label: "Secret Santa Allocation & Swap",
+                meta: allocationLocked
+                  ? "Locked"
+                  : assignmentsGenerated
+                    ? `${stats.assignments_count} pairs`
+                    : "Generate pairs",
                 icon: Shuffle,
               },
               {
-                href: "/admin/challenges",
-                label: "Manage 5-Day Challenges",
-                meta: `${stats.total_submissions} submissions`,
+                href: "/admin/find-your-santa",
+                label: "Find Your Santa Progress",
+                meta: `${ch1Pct}% complete`,
+                icon: SearchCheck,
+              },
+              {
+                href: "/admin/reveal",
+                label: "Secret Santa Reveal Controls",
+                meta: revealed
+                  ? "Revealed"
+                  : ch1Pct === 100 && challenge1Total >= 2
+                    ? "Ready to reveal!"
+                    : "Waiting 100% guesses",
                 icon: Sparkles,
               },
               {
-                href: "/admin/gifts",
-                label: "Monitor Gift Readiness",
-                meta: `${stats.gifts_wrapped + stats.gifts_delivered} wrapped/delivered`,
-                icon: PackageCheck,
+                href: "/admin/dares",
+                label: "Dare Management & Approvals",
+                meta: `${darePendingApprovalCount} pending review`,
+                icon: Flame,
               },
               {
-                href: "/admin/settings",
-                label: "Configure Reveal Date & Time (IST)",
-                meta: revealed ? "Completed" : "Schedule + backup",
-                icon: Clock,
+                href: "/admin/gifts",
+                label: "Gift Management (₹300–₹500)",
+                meta: `${giftReceivedCount}/${stats.assignments_count} received`,
+                icon: Package,
               },
             ].map((link) => {
               const Icon = link.icon;
