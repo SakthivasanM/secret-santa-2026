@@ -14,6 +14,7 @@ import {
 import { checkMemoryRateLimit } from "@/lib/rate-limit";
 import {
   buildParticipantInviteEmailText,
+  computeInviteCodeExpiry,
   deriveFirstNameFromEmail,
   getAvatarUrl,
   getDefaultAvatarUrl,
@@ -345,5 +346,22 @@ describe("Static Security & Privacy Boundary Audit", () => {
       if (prevVercelUrl === undefined) delete process.env.VERCEL_URL;
       else process.env.VERCEL_URL = prevVercelUrl;
     }
+  });
+
+  it("clamps invite expiry before future event start and falls back to 7 days when start has passed", () => {
+    const nowMs = Date.parse("2026-12-02T10:00:00.000Z");
+
+    expect(computeInviteCodeExpiry("2026-12-03T10:00:00.000Z", nowMs)).toBe(
+      "2026-12-03T09:59:00.000Z"
+    );
+    expect(computeInviteCodeExpiry("2026-12-02T10:00:30.000Z", nowMs)).toBe(
+      "2026-12-02T10:00:25.000Z"
+    );
+    expect(computeInviteCodeExpiry("2026-12-21T09:00:00.000Z", nowMs)).toBe(
+      "2026-12-09T10:00:00.000Z"
+    );
+    expect(computeInviteCodeExpiry("2026-12-01T09:00:00.000Z", nowMs)).toBe(
+      "2026-12-09T10:00:00.000Z"
+    );
   });
 });

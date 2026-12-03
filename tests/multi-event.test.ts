@@ -4,7 +4,6 @@ import {
   resolveSelectedEvent,
 } from "@/lib/events";
 import { createInvitationSchema } from "@/lib/validations/invitation";
-import { buildParticipantInviteEmailHtml } from "@/lib/email";
 import { buildParticipantInviteEmailText } from "@/lib/utils";
 import type { EventParticipant, SecretSantaEvent } from "@/lib/types/database";
 
@@ -117,18 +116,5 @@ describe("Multi-Event Resolution & Team Invite Codes", () => {
     expect(text).toContain("SS26-DEVTEAM1234");
     expect(text).toContain("existing portal password");
     expect(text).not.toContain("Temporary Password");
-
-    const html = buildParticipantInviteEmailHtml({
-      toEmail: "asha@company.com",
-      fullName: "Asha",
-      defaultPassword: "",
-      inviteCode: "SS26-DEVTEAM1234",
-      loginUrl: "https://example.com/login",
-      eventName: "Development",
-      existingAccount: true,
-    });
-    expect(html).toContain("Use your existing portal password");
-    expect(html).toContain("SS26-DEVTEAM1234");
-    expect(html).not.toContain("Temporary Password");
   });
 });

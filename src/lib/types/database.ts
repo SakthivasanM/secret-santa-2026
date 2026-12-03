@@ -13,7 +13,6 @@ export type GiftStatus =
   | "wrapped"
   | "delivered"
   | "received";
-export type ChallengeSubmissionStatus = "submitted" | "approved" | "rejected";
 export type GameStage =
   | "SETUP"
   | "PAIRS_GENERATED"
@@ -152,36 +151,6 @@ export interface AdminAssignmentRow {
   recipient_email: string | null;
   recipient_department: string | null;
   recipient_avatar_url: string | null;
-}
-
-export interface Challenge {
-  id: string;
-  event_id: string;
-  day_number: number;
-  title: string;
-  description: string | null;
-  points: number;
-  is_active: boolean;
-  created_at: string;
-}
-
-export interface ChallengeSubmission {
-  id: string;
-  challenge_id: string;
-  user_id: string;
-  submission_text: string | null;
-  submission_url: string | null;
-  status: ChallengeSubmissionStatus;
-  points_awarded: number;
-  submitted_at: string;
-  reviewed_at: string | null;
-}
-
-export interface AdminChallengeSubmissionRow extends ChallengeSubmission {
-  display_name: string;
-  day_number: number;
-  challenge_title: string;
-  challenge_points: number;
 }
 
 export interface Gift {

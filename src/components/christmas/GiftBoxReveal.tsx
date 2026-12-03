@@ -194,7 +194,7 @@ export function GiftBoxReveal({
                     {santa.display_name}
                   </h3>
                   <p className="mt-1 text-xs font-medium text-[#D6A84B]">
-                    {santa.department || "Development Team"}
+                    {santa.department || "Kryptos"}
                   </p>
                 </div>
                 <div className="rounded-xl bg-white/10 px-4 py-2 text-xs text-gray-200">

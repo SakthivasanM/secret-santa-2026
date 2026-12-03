@@ -6,7 +6,6 @@ import { z } from "zod";
 import { getParticipantRecord, requireAuthenticatedUser } from "@/lib/auth";
 import { PARTICIPANT_EVENT_COOKIE } from "@/lib/events";
 import { createClient } from "@/lib/supabase/server";
-import { submitChallengeSchema } from "@/lib/validations/challenge";
 import { sendAnonymousMessageSchema } from "@/lib/validations/message";
 import {
   updateGiftSchema,
@@ -92,75 +91,6 @@ export async function updateProfileAction(
   return { ok: true, message: "Profile & wishlist updated!" };
 }
 
-export async function submitChallengeAction(
-  _prevState: SimpleActionResult,
-  formData: FormData
-): Promise<SimpleActionResult> {
-  const auth = await requireAuthenticatedUser();
-
-  const parsed = submitChallengeSchema.safeParse({
-    challengeId: formData.get("challengeId"),
-    eventId: formData.get("eventId"),
-    submissionText: formData.get("submissionText"),
-    submissionUrl: formData.get("submissionUrl") ?? "",
-  });
-
-  if (!parsed.success) {
-    return {
-      ok: false,
-      error: parsed.error.issues[0]?.message ?? "Invalid challenge submission.",
-    };
-  }
-
-  const participant = await getParticipantRecord(
-    parsed.data.eventId,
-    auth.userId
-  );
-  if (!participant || participant.approval_status !== "approved") {
-    return {
-      ok: false,
-      error: "Only approved event participants can submit daily challenges.",
-    };
-  }
-
-  const supabase = await createClient();
-  const { data: challenge, error: chErr } = await supabase
-    .from("challenges")
-    .select("id, is_active")
-    .eq("id", parsed.data.challengeId)
-    .eq("event_id", parsed.data.eventId)
-    .single<{ id: string; is_active: boolean }>();
-
-  if (chErr || !challenge || !challenge.is_active) {
-    return { ok: false, error: "This challenge is not currently active." };
-  }
-
-  const { error } = await supabase.from("challenge_submissions").insert({
-    challenge_id: parsed.data.challengeId,
-    user_id: auth.userId,
-    submission_text: parsed.data.submissionText,
-    submission_url: parsed.data.submissionUrl || null,
-  });
-
-  if (error) {
-    if (error.code === "23505") {
-      return {
-        ok: false,
-        error: "You have already submitted an entry for this challenge.",
-      };
-    }
-    return { ok: false, error: error.message };
-  }
-
-  revalidatePath("/challenges");
-  revalidatePath("/dashboard");
-  revalidatePath("/admin/challenges");
-  return {
-    ok: true,
-    message: "Challenge submitted! Points will be credited after admin review.",
-  };
-}
-
 export async function sendAnonymousMessageAction(
   _prevState: SimpleActionResult,
   formData: FormData
@@ -243,7 +173,7 @@ export async function sendAnonymousMessageAction(
   }
 
   revalidatePath("/messages");
-  revalidatePath("/reveal");
+  revalidatePath("/my-secret-santa");
   return {
     ok: true,
     message:
@@ -396,7 +326,6 @@ export async function updateGiftStatusAction(
     return { ok: false, error: error.message };
   }
 
-  revalidatePath("/gifts");
   revalidatePath("/my-gift");
   revalidatePath("/gift-received");
   revalidatePath("/notifications");

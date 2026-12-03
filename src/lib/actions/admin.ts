@@ -24,7 +24,6 @@ import {
   updateRevealSettingsSchema,
 } from "@/lib/validations/event";
 import { adminUpdateParticipantProfileSchema } from "@/lib/validations/gift";
-import { challengeFormSchema } from "@/lib/validations/challenge";
 import type { EventStatus } from "@/lib/types/database";
 
 const uuidSchema = z.string().uuid("Invalid identifier format.");
@@ -35,11 +34,6 @@ const participantDecisionSchema = z.object({
 const bulkParticipantDecisionSchema = z.object({
   participantIds: z.array(uuidSchema).min(1, "Select at least one participant.").max(200),
   status: z.enum(["approved", "rejected"]),
-});
-const reviewSubmissionSchema = z.object({
-  submissionId: uuidSchema,
-  status: z.enum(["approved", "rejected"]),
-  pointsAwarded: z.number().int().min(0).max(500),
 });
 const updateAssignmentsSchema = z.object({
   eventId: uuidSchema,
@@ -659,9 +653,7 @@ function revalidateAssignmentViews() {
   revalidatePath("/my-gift");
   revalidatePath("/gift-received");
   revalidatePath("/notifications");
-  revalidatePath("/gifts");
   revalidatePath("/messages");
-  revalidatePath("/reveal");
 }
 
 export async function adminUpdateParticipantProfileAction(input: {
@@ -925,7 +917,6 @@ export async function lockAllocationAction(
   }
 
   revalidateAssignmentViews();
-  revalidatePath("/challenges");
   return {
     ok: true,
     message:
@@ -970,129 +961,12 @@ export async function resetAllocationLockAction(
   }
 
   revalidateAssignmentViews();
-  revalidatePath("/challenges");
   return {
     ok: true,
     message:
       result.message ||
       "Allocation unlocked and Challenge 1 submissions cleared.",
   };
-}
-
-export async function upsertChallengeAction(
-  _prevState: SimpleActionResult,
-  formData: FormData
-): Promise<SimpleActionResult> {
-  await requireAdminUser();
-
-  const challengeId = formData.get("challengeId") as string | null;
-  const parsed = challengeFormSchema.safeParse({
-    eventId: formData.get("eventId"),
-    dayNumber: formData.get("dayNumber"),
-    title: formData.get("title"),
-    description: formData.get("description"),
-    points: formData.get("points"),
-    isActive: formData.get("isActive") === "true",
-  });
-
-  if (!parsed.success) {
-    return {
-      ok: false,
-      error: parsed.error.issues[0]?.message ?? "Invalid challenge details.",
-    };
-  }
-
-  const supabase = await createClient();
-  const payload = {
-    event_id: parsed.data.eventId,
-    day_number: parsed.data.dayNumber,
-    title: parsed.data.title,
-    description: parsed.data.description,
-    points: parsed.data.points,
-    is_active: parsed.data.isActive,
-  };
-
-  const { error } = challengeId
-    ? await supabase.from("challenges").update(payload).eq("id", challengeId)
-    : await supabase.from("challenges").insert(payload);
-
-  if (error) {
-    return { ok: false, error: error.message };
-  }
-
-  revalidatePath("/admin/challenges");
-  revalidatePath("/challenges");
-  return {
-    ok: true,
-    message: challengeId ? "Challenge updated." : "Challenge created.",
-  };
-}
-
-export async function toggleChallengeActiveAction(
-  challengeId: string,
-  isActive: boolean
-): Promise<SimpleActionResult> {
-  await requireAdminUser();
-  const parsedId = uuidSchema.safeParse(challengeId);
-  if (!parsedId.success) {
-    return { ok: false, error: "Invalid challenge ID." };
-  }
-
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("challenges")
-    .update({ is_active: isActive })
-    .eq("id", parsedId.data);
-
-  if (error) {
-    return { ok: false, error: error.message };
-  }
-
-  revalidatePath("/admin/challenges");
-  revalidatePath("/challenges");
-  return {
-    ok: true,
-    message: isActive ? "Challenge activated." : "Challenge deactivated.",
-  };
-}
-
-export async function reviewSubmissionAction(
-  submissionId: string,
-  status: "approved" | "rejected",
-  pointsAwarded: number
-): Promise<SimpleActionResult> {
-  await requireAdminUser();
-  const parsed = reviewSubmissionSchema.safeParse({
-    submissionId,
-    status,
-    pointsAwarded,
-  });
-  if (!parsed.success) {
-    return {
-      ok: false,
-      error: parsed.error.issues[0]?.message ?? "Invalid review payload.",
-    };
-  }
-
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("challenge_submissions")
-    .update({
-      status: parsed.data.status,
-      points_awarded:
-        parsed.data.status === "approved" ? parsed.data.pointsAwarded : 0,
-      reviewed_at: new Date().toISOString(),
-    })
-    .eq("id", parsed.data.submissionId);
-
-  if (error) {
-    return { ok: false, error: error.message };
-  }
-
-  revalidatePath("/admin/challenges");
-  revalidatePath("/challenges");
-  revalidatePath("/dashboard");
-  return { ok: true, message: `Submission marked as ${status}.` };
 }
 
 export async function updateRevealSettingsAction(
@@ -1142,7 +1016,7 @@ export async function updateRevealSettingsAction(
 
   revalidatePath("/admin/settings");
   revalidatePath("/admin/events");
-  revalidatePath("/reveal");
+  revalidatePath("/my-secret-santa");
   revalidatePath("/dashboard");
   return { ok: true, message: "Event schedule and reveal time updated (IST)." };
 }
@@ -1178,10 +1052,8 @@ export async function triggerManualRevealAction(
   revalidatePath("/admin/find-your-santa");
   revalidatePath("/admin/reveal");
   revalidatePath("/admin/dares");
-  revalidatePath("/admin/challenges");
   revalidatePath("/admin/gifts");
   revalidatePath("/admin/notifications");
-  revalidatePath("/reveal");
   revalidatePath("/dashboard");
   revalidatePath("/find-your-santa");
   revalidatePath("/my-secret-santa");
@@ -1189,8 +1061,6 @@ export async function triggerManualRevealAction(
   revalidatePath("/my-gift");
   revalidatePath("/gift-received");
   revalidatePath("/notifications");
-  revalidatePath("/challenges");
-  revalidatePath("/gifts");
   revalidatePath("/messages");
   return {
     ok: true,

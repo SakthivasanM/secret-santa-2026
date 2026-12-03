@@ -27,10 +27,7 @@ function revalidateGameFlowPaths() {
   revalidatePath("/gift-received");
   revalidatePath("/notifications");
   revalidatePath("/profile");
-  revalidatePath("/challenges");
   revalidatePath("/messages");
-  revalidatePath("/gifts");
-  revalidatePath("/reveal");
   revalidatePath("/admin/dashboard");
   revalidatePath("/admin/events");
   revalidatePath("/admin/participants");
@@ -38,7 +35,6 @@ function revalidateGameFlowPaths() {
   revalidatePath("/admin/find-your-santa");
   revalidatePath("/admin/reveal");
   revalidatePath("/admin/dares");
-  revalidatePath("/admin/challenges");
   revalidatePath("/admin/gifts");
   revalidatePath("/admin/notifications");
   revalidatePath("/admin/settings");

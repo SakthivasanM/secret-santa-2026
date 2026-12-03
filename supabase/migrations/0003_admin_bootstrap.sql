@@ -1,37 +1,36 @@
 -- ============================================================================
--- Secret Santa 2026 - Optional Initial Admin & Sample Event Setup Script
+-- Kryptos Secret Santa 2026 - Admin Bootstrap & Sample Event Setup
 -- ============================================================================
--- Run this ONLY in the Supabase SQL Editor after your first admin user has
--- signed up via /register and verified their email.
--- Replace 'admin@yourcompany.com' with your admin user's email address.
+-- Run manually in the Supabase SQL Editor after your organizer signs up
+-- and verifies their email. Replace 'admin@kryptosinfosys.com' as needed.
+-- ============================================================================
 
--- 1. Promote a trusted user to ADMIN (cannot be done from frontend)
+-- 1. Promote organizer account to ADMIN (cannot be done from frontend)
 -- UPDATE public.profiles
 -- SET role = 'admin'
--- WHERE email = 'admin@yourcompany.com';
+-- WHERE id = (
+--   SELECT id FROM auth.users WHERE email = 'admin@kryptosinfosys.com'
+-- );
 
--- 2. Create the default 5-day Secret Santa 2026 event (December 21–25, 2026 IST)
--- Note: Inserting an event automatically seeds the 5 daily challenges via trigger!
+-- 2. Optional: Insert a sample Kryptos Secret Santa 2026 event
 -- INSERT INTO public.events (
---   title,
+--   name,
 --   description,
---   min_budget_inr,
---   max_budget_inr,
---   start_date,
---   end_date,
+--   gift_budget_min,
+--   gift_budget_max,
+--   registration_open,
+--   event_status,
+--   start_at,
 --   reveal_at,
---   timezone,
---   status,
---   is_active
+--   timezone
 -- ) VALUES (
---   'Dev Team Secret Santa 2026',
---   'Five days of festive surprises, anonymous clues, daily dev challenges, and a ₹300–₹500 gift exchange!',
+--   'Kryptos Secret Santa 2026',
+--   'Kryptos Secret Santa 2026 — guess your Secret Santa, celebrate the Admin-controlled reveal, complete a workplace dare, and exchange a ₹300–₹500 gift!',
 --   300,
 --   500,
---   '2026-12-21',
---   '2026-12-25',
+--   TRUE,
+--   'registration',
+--   '2026-12-21 09:00:00+05:30',
 --   '2026-12-25 05:30:00+05:30',
---   'Asia/Kolkata',
---   'registration_open',
---   TRUE
+--   'Asia/Kolkata'
 -- );
