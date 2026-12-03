@@ -71,14 +71,7 @@ export function LoginForm({
           {state.error.toLowerCase().includes("invalid") ? (
             <p className="text-[11px] text-red-700/90">
               Added by an admin? Sign in with the temporary password your admin
-              set, open your personal Activation Link, or use{" "}
-              <Link
-                href="/forgot-password"
-                className="font-semibold underline"
-              >
-                Forgot password?
-              </Link>
-              .
+              set, or open your personal Activation Link.
             </p>
           ) : null}
         </div>
@@ -102,15 +95,7 @@ export function LoginForm({
         </div>
 
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="password">Password</Label>
-            <Link
-              href="/forgot-password"
-              className="text-xs font-semibold text-[#B91C31] hover:underline"
-            >
-              Forgot password?
-            </Link>
-          </div>
+          <Label htmlFor="password">Password</Label>
           <Input
             id="password"
             name="password"
