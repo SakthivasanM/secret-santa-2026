@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import {
   Search,
   Check,
@@ -11,10 +12,15 @@ import {
   Lock,
   Pencil,
   Trash2,
+  KeyRound,
+  Copy,
+  Mail,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  adminGenerateParticipantActivationLinkAction,
   adminRemoveParticipantAction,
+  adminSetParticipantTempPasswordAction,
   adminUpdateParticipantProfileAction,
   bulkUpdateParticipantStatusAction,
   updateParticipantStatusAction,
@@ -53,6 +59,14 @@ export function ParticipantsManager({
   const [editDepartment, setEditDepartment] = useState("");
   const [editDesignation, setEditDesignation] = useState("");
   const [removing, setRemoving] = useState<AdminParticipantRow | null>(null);
+  const [activationInfo, setActivationInfo] = useState<{
+    userId: string;
+    name: string;
+    email: string;
+    url: string;
+    isInitialActivation: boolean;
+  } | null>(null);
+  const [tempPasswordInput, setTempPasswordInput] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isPending, startTransition] = useTransition();
 
@@ -171,6 +185,53 @@ export function ParticipantsManager({
         toast.error(res.error || "Could not remove participant.");
       }
     });
+  }
+
+  function handleGenerateActivationLink(item: AdminParticipantRow) {
+    startTransition(async () => {
+      const res = await adminGenerateParticipantActivationLinkAction(
+        item.user_id
+      );
+      if (res.ok && res.activationUrl) {
+        setTempPasswordInput("");
+        setActivationInfo({
+          userId: item.user_id,
+          name: item.display_name,
+          email: res.email ?? item.email ?? "",
+          url: res.activationUrl,
+          isInitialActivation: Boolean(res.isInitialActivation),
+        });
+      } else {
+        toast.error(res.error || "Could not generate activation link.");
+      }
+    });
+  }
+
+  function handleSetTempPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activationInfo) return;
+    startTransition(async () => {
+      const res = await adminSetParticipantTempPasswordAction({
+        userId: activationInfo.userId,
+        tempPassword: tempPasswordInput,
+      });
+      if (res.ok) {
+        toast.success(res.message || "Temporary password updated.");
+        setTempPasswordInput("");
+      } else {
+        toast.error(res.error || "Could not set temporary password.");
+      }
+    });
+  }
+
+  async function handleCopyActivationUrl() {
+    if (!activationInfo?.url) return;
+    try {
+      await navigator.clipboard.writeText(activationInfo.url);
+      toast.success(`Copied link for ${activationInfo.name}`);
+    } catch {
+      toast.error("Unable to copy to clipboard.");
+    }
   }
 
   return (
@@ -339,6 +400,15 @@ export function ParticipantsManager({
                   >
                     <Pencil className="h-3.5 w-3.5" />
                     Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={isPending}
+                    onClick={() => handleGenerateActivationLink(item)}
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    Access / Password
                   </Button>
                   {item.approval_status !== "approved" ? (
                     <Button
@@ -528,6 +598,106 @@ export function ParticipantsManager({
                 >
                   Confirm Remove
                 </Button>
+              </div>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Activation / Password Setup Link Modal */}
+      <Dialog
+        open={Boolean(activationInfo)}
+        onOpenChange={() => setActivationInfo(null)}
+      >
+        <DialogContent>
+          {activationInfo ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  {activationInfo.isInitialActivation
+                    ? "Participant Activation Link"
+                    : "Password Reset Link"}
+                </DialogTitle>
+                <DialogDescription>
+                  {activationInfo.isInitialActivation
+                    ? `${activationInfo.name} has not set a password yet. Share this personal link so they can activate their account and set a password before signing in.`
+                    : `Share this one-time link with ${activationInfo.name} so they can reset their password.`}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 pt-2">
+                <div className="rounded-xl bg-[#F3F4F6] p-3 text-xs">
+                  <span className="block font-semibold text-gray-500">
+                    Email
+                  </span>
+                  <span className="font-medium text-[#101827] break-all">
+                    {activationInfo.email}
+                  </span>
+                </div>
+
+                <form
+                  onSubmit={handleSetTempPassword}
+                  className="space-y-2 rounded-xl border border-gray-200 p-3"
+                >
+                  <Label htmlFor="participant-temp-pw" className="text-xs">
+                    Set Temporary Password (Instant /login)
+                  </Label>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Input
+                      id="participant-temp-pw"
+                      type="text"
+                      value={tempPasswordInput}
+                      onChange={(e) => setTempPasswordInput(e.target.value)}
+                      placeholder="Min 8 chars, letter & number"
+                      disabled={isPending}
+                      required
+                    />
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={isPending}
+                      className="shrink-0"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                      Set Password
+                    </Button>
+                  </div>
+                  <p className="text-[11px] text-[#4B5563]">
+                    Sets a temporary password so {activationInfo.name} can sign
+                    in immediately on <code className="font-mono">/login</code>{" "}
+                    and choose a personal password on first sign-in.
+                  </p>
+                </form>
+
+                <div className="rounded-xl bg-[#F3F4F6] p-3 text-xs">
+                  <span className="mb-1 block font-semibold text-gray-500">
+                    Or Share One-Time Activation / Reset Link
+                  </span>
+                  <p className="break-all font-mono text-[11px] text-[#101827]">
+                    {activationInfo.url}
+                  </p>
+                </div>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleCopyActivationUrl}
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy Link
+                  </Button>
+                  <Button asChild>
+                    <Link
+                      href={`/admin/mail-drafts?${new URLSearchParams({
+                        to: activationInfo.email,
+                        name: activationInfo.name,
+                        activationUrl: activationInfo.url,
+                      }).toString()}`}
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                      Open in Mail Drafts
+                    </Link>
+                  </Button>
+                </div>
               </div>
             </>
           ) : null}

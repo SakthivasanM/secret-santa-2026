@@ -49,6 +49,13 @@ const updateAssignmentsSchema = z.object({
 
 const adminCreateParticipantsSchema = z.object({
   eventId: uuidSchema,
+  defaultPassword: z
+    .string()
+    .min(8, "Default password must be at least 8 characters.")
+    .max(72, "Default password must be under 72 characters.")
+    .regex(/[A-Za-z]/, "Default password must include at least one letter.")
+    .regex(/[0-9]/, "Default password must include at least one number.")
+    .optional(),
   enrollDirectly: z.boolean().optional(),
   generateInviteTickets: z.boolean().optional(),
   inviteMode: z.enum(["unique", "shared", "none"]).optional(),
@@ -75,6 +82,7 @@ export interface CreatedParticipantEntry {
   fullName: string;
   department?: string;
   designation?: string;
+  password?: string | null;
   activationUrl?: string | null;
   inviteCode: string | null;
   enrolledDirectly?: boolean;
@@ -96,6 +104,35 @@ export interface SimpleActionResult {
   ok: boolean;
   error?: string;
   message?: string;
+}
+
+export interface GenerateActivationLinkResult {
+  ok: boolean;
+  error?: string;
+  email?: string;
+  activationUrl?: string;
+  isInitialActivation?: boolean;
+}
+
+function buildActivationCallbackUrl(
+  baseAppUrl: string,
+  redirectNext: string,
+  properties?: {
+    action_link?: string | null;
+    hashed_token?: string | null;
+    verification_type?: string | null;
+  } | null
+): string | null {
+  const hashedToken = properties?.hashed_token?.trim();
+  const verificationType = properties?.verification_type?.trim();
+  if (hashedToken && verificationType) {
+    return `${baseAppUrl}/auth/callback?token_hash=${encodeURIComponent(
+      hashedToken
+    )}&type=${encodeURIComponent(verificationType)}&next=${encodeURIComponent(
+      redirectNext
+    )}`;
+  }
+  return properties?.action_link ?? null;
 }
 
 export async function selectAdminEventAction(
@@ -1135,6 +1172,7 @@ export async function triggerManualRevealAction(
 
 export async function adminCreateParticipantsAction(input: {
   eventId: string;
+  defaultPassword?: string;
   enrollDirectly?: boolean;
   generateInviteTickets?: boolean;
   inviteMode?: "unique" | "shared" | "none";
@@ -1185,8 +1223,10 @@ export async function adminCreateParticipantsAction(input: {
       ? input.enrollDirectly
       : resolvedMode === "none";
 
+  const trimmedDefaultPassword = input.defaultPassword?.trim() || undefined;
   const parsed = adminCreateParticipantsSchema.safeParse({
     eventId: input.eventId,
+    defaultPassword: trimmedDefaultPassword,
     enrollDirectly,
     generateInviteTickets: input.generateInviteTickets,
     inviteMode: resolvedMode,
@@ -1373,23 +1413,39 @@ export async function adminCreateParticipantsAction(input: {
 
   const adminClient = createServiceRoleClient();
   const baseAppUrl = await getServerAppUrl();
-  const loginUrl =
-    enrollDirectly && resolvedMode === "none"
+  const initialPassword = parsed.data.defaultPassword;
+  const loginUrl = initialPassword
+    ? `${baseAppUrl}/login`
+    : enrollDirectly && resolvedMode === "none"
       ? `${baseAppUrl}/dashboard`
       : `${baseAppUrl}/join-event`;
   const results: CreatedParticipantEntry[] = new Array(parsed.data.entries.length);
-  let existingUsersByEmail: Map<string, string> | null = null;
+  type ExistingUserLookup = {
+    id: string;
+    needsActivation: boolean;
+    userMetadata: Record<string, unknown>;
+  };
+  let existingUsersByEmail: Map<string, ExistingUserLookup> | null = null;
 
-  async function findExistingUserIdByEmail(email: string): Promise<string | null> {
+  async function findExistingUserByEmail(
+    email: string
+  ): Promise<ExistingUserLookup | null> {
     if (!existingUsersByEmail) {
-      existingUsersByEmail = new Map<string, string>();
+      existingUsersByEmail = new Map<string, ExistingUserLookup>();
       const { data: usersData } = await adminClient.auth.admin.listUsers({
         page: 1,
         perPage: 1000,
       });
       for (const u of usersData?.users ?? []) {
         if (u.email) {
-          existingUsersByEmail.set(u.email.trim().toLowerCase(), u.id);
+          existingUsersByEmail.set(u.email.trim().toLowerCase(), {
+            id: u.id,
+            needsActivation:
+              !u.email_confirmed_at ||
+              !u.last_sign_in_at ||
+              u.user_metadata?.must_change_password === true,
+            userMetadata: (u.user_metadata ?? {}) as Record<string, unknown>,
+          });
         }
       }
     }
@@ -1412,49 +1468,160 @@ export async function adminCreateParticipantsAction(input: {
     const redirectNext =
       enrollDirectly && resolvedMode === "none" ? "/dashboard" : "/join-event";
 
-    const { data: invitedData, error: inviteErr } =
-      await adminClient.auth.admin.generateLink({
-        type: "invite",
-        email: entry.email,
-        options: {
-          redirectTo: `${baseAppUrl}/auth/callback?next=${encodeURIComponent(redirectNext)}`,
-          data: {
+    let targetUserId: string | null = null;
+    let activationUrl: string | null = null;
+    let assignedPassword: string | null = null;
+    let existingAccount = false;
+
+    if (initialPassword) {
+      const { data: createdData, error: createErr } =
+        await adminClient.auth.admin.createUser({
+          email: entry.email,
+          password: initialPassword,
+          email_confirm: true,
+          user_metadata: {
             full_name: fullName,
             display_name: fullName,
             must_change_password: true,
           },
-        },
-      });
+        });
 
-    let targetUserId: string | null = invitedData.user?.id ?? null;
-    let activationUrl: string | null =
-      invitedData.properties?.action_link ?? null;
-    let existingAccount = false;
+      if (createdData?.user) {
+        targetUserId = createdData.user.id;
+        assignedPassword = initialPassword;
+      } else {
+        const errMsg = createErr?.message?.toLowerCase() ?? "";
+        const looksLikeAlreadyExists =
+          errMsg.includes("already") || errMsg.includes("registered");
+        const existingUser = looksLikeAlreadyExists
+          ? await findExistingUserByEmail(entry.email)
+          : null;
 
-    if (inviteErr || !invitedData.user) {
-      const errMsg = inviteErr?.message?.toLowerCase() ?? "";
-      const looksLikeAlreadyExists =
-        errMsg.includes("already") || errMsg.includes("registered");
-      const existingUserId = looksLikeAlreadyExists
-        ? await findExistingUserIdByEmail(entry.email)
-        : null;
+        if (!existingUser) {
+          results[i] = {
+            email: entry.email,
+            fullName,
+            department: entry.department,
+            designation: entry.designation,
+            password: null,
+            activationUrl: null,
+            inviteCode,
+            ok: false,
+            error: createErr?.message || "Failed to create participant account.",
+          };
+          continue;
+        }
 
-      if (!existingUserId) {
-        results[i] = {
-          email: entry.email,
-          fullName,
-          department: entry.department,
-          designation: entry.designation,
-          activationUrl: null,
-          inviteCode,
-          ok: false,
-          error: inviteErr?.message || "Failed to generate invite link.",
-        };
-        continue;
+        targetUserId = existingUser.id;
+        if (existingUser.needsActivation) {
+          const { error: updErr } = await adminClient.auth.admin.updateUserById(
+            existingUser.id,
+            {
+              password: initialPassword,
+              email_confirm: true,
+              user_metadata: {
+                ...existingUser.userMetadata,
+                full_name: existingUser.userMetadata.full_name || fullName,
+                display_name:
+                  existingUser.userMetadata.display_name || fullName,
+                must_change_password: true,
+              },
+            }
+          );
+          if (updErr) {
+            results[i] = {
+              email: entry.email,
+              fullName,
+              department: entry.department,
+              designation: entry.designation,
+              password: null,
+              activationUrl: null,
+              inviteCode,
+              ok: false,
+              error: updErr.message,
+            };
+            continue;
+          }
+          assignedPassword = initialPassword;
+          existingAccount = false;
+        } else {
+          assignedPassword = null;
+          existingAccount = true;
+        }
       }
-      targetUserId = existingUserId;
-      activationUrl = null;
-      existingAccount = true;
+    } else {
+      const { data: invitedData, error: inviteErr } =
+        await adminClient.auth.admin.generateLink({
+          type: "invite",
+          email: entry.email,
+          options: {
+            redirectTo: `${baseAppUrl}/auth/callback?next=${encodeURIComponent(redirectNext)}`,
+            data: {
+              full_name: fullName,
+              display_name: fullName,
+              must_change_password: true,
+            },
+          },
+        });
+
+      targetUserId = invitedData.user?.id ?? null;
+      activationUrl = buildActivationCallbackUrl(
+        baseAppUrl,
+        redirectNext,
+        invitedData.properties
+      );
+
+      if (inviteErr || !invitedData.user) {
+        const errMsg = inviteErr?.message?.toLowerCase() ?? "";
+        const looksLikeAlreadyExists =
+          errMsg.includes("already") || errMsg.includes("registered");
+        const existingUser = looksLikeAlreadyExists
+          ? await findExistingUserByEmail(entry.email)
+          : null;
+
+        if (!existingUser) {
+          results[i] = {
+            email: entry.email,
+            fullName,
+            department: entry.department,
+            designation: entry.designation,
+            password: null,
+            activationUrl: null,
+            inviteCode,
+            ok: false,
+            error: inviteErr?.message || "Failed to generate invite link.",
+          };
+          continue;
+        }
+
+        targetUserId = existingUser.id;
+        if (existingUser.needsActivation) {
+          await adminClient.auth.admin.updateUserById(existingUser.id, {
+            user_metadata: {
+              ...existingUser.userMetadata,
+              full_name: existingUser.userMetadata.full_name || fullName,
+              display_name: existingUser.userMetadata.display_name || fullName,
+              must_change_password: true,
+            },
+          });
+          const { data: magicData } = await adminClient.auth.admin.generateLink({
+            type: "magiclink",
+            email: entry.email,
+            options: {
+              redirectTo: `${baseAppUrl}/auth/callback?next=${encodeURIComponent(redirectNext)}`,
+            },
+          });
+          activationUrl = buildActivationCallbackUrl(
+            baseAppUrl,
+            "/change-password",
+            magicData?.properties
+          );
+          existingAccount = false;
+        } else {
+          activationUrl = null;
+          existingAccount = true;
+        }
+      }
     }
 
     if (targetUserId && (!existingAccount || entry.department || entry.designation)) {
@@ -1543,6 +1710,7 @@ export async function adminCreateParticipantsAction(input: {
       fullName,
       department: entry.department,
       designation: entry.designation,
+      password: assignedPassword,
       activationUrl,
       inviteCode,
       enrolledDirectly: enrollDirectly,
@@ -1586,5 +1754,176 @@ export async function adminCreateParticipantsAction(input: {
       failedCount > 0
         ? `Prepared ${createdCount} ${label} for ${eventRow.name}${inviteSuffix}; ${failedCount} failed.`
         : `Prepared ${createdCount} ${label} for ${eventRow.name}${inviteSuffix}. Use Mail Drafts to prepare and copy invites manually.`,
+  };
+}
+
+export async function adminGenerateParticipantActivationLinkAction(
+  userId: string
+): Promise<GenerateActivationLinkResult> {
+  await requireAdminUser();
+  const parsedId = uuidSchema.safeParse(userId);
+  if (!parsedId.success) {
+    return { ok: false, error: "Invalid participant user ID." };
+  }
+
+  if (!getSupabaseSecretKey()) {
+    return {
+      ok: false,
+      error: "Server service role key is not configured.",
+    };
+  }
+
+  const adminClient = createServiceRoleClient();
+  const { data: userData, error: userErr } =
+    await adminClient.auth.admin.getUserById(parsedId.data);
+
+  if (userErr || !userData?.user?.email) {
+    return {
+      ok: false,
+      error: userErr?.message || "Participant account email not found.",
+    };
+  }
+
+  const targetUser = userData.user;
+  const email = targetUser.email!;
+  const baseAppUrl = await getServerAppUrl();
+  const isInitialActivation =
+    !targetUser.email_confirmed_at ||
+    !targetUser.last_sign_in_at ||
+    targetUser.user_metadata?.must_change_password === true;
+
+  if (isInitialActivation) {
+    await adminClient.auth.admin.updateUserById(targetUser.id, {
+      user_metadata: {
+        ...(targetUser.user_metadata ?? {}),
+        must_change_password: true,
+      },
+    });
+    const { data: linkData, error: linkErr } =
+      await adminClient.auth.admin.generateLink({
+        type: "magiclink",
+        email,
+        options: {
+          redirectTo: `${baseAppUrl}/auth/callback?next=${encodeURIComponent(
+            "/change-password"
+          )}`,
+        },
+      });
+
+    const activationUrl = buildActivationCallbackUrl(
+      baseAppUrl,
+      "/change-password",
+      linkData?.properties
+    );
+    if (linkErr || !activationUrl) {
+      return {
+        ok: false,
+        error: linkErr?.message || "Could not generate activation link.",
+      };
+    }
+
+    return {
+      ok: true,
+      email,
+      activationUrl,
+      isInitialActivation: true,
+    };
+  }
+
+  const { data: resetData, error: resetErr } =
+    await adminClient.auth.admin.generateLink({
+      type: "recovery",
+      email,
+      options: {
+        redirectTo: `${baseAppUrl}/auth/callback?next=${encodeURIComponent(
+          "/forgot-password?mode=reset"
+        )}`,
+      },
+    });
+
+  const activationUrl = buildActivationCallbackUrl(
+    baseAppUrl,
+    "/forgot-password?mode=reset",
+    resetData?.properties
+  );
+  if (resetErr || !activationUrl) {
+    return {
+      ok: false,
+      error: resetErr?.message || "Could not generate password reset link.",
+    };
+  }
+
+  return {
+    ok: true,
+    email,
+    activationUrl,
+    isInitialActivation: false,
+  };
+}
+
+const setTempPasswordSchema = z.object({
+  userId: uuidSchema,
+  tempPassword: z
+    .string()
+    .min(8, "Temporary password must be at least 8 characters.")
+    .max(72, "Temporary password must be under 72 characters.")
+    .regex(/[A-Za-z]/, "Temporary password must include at least one letter.")
+    .regex(/[0-9]/, "Temporary password must include at least one number."),
+});
+
+export async function adminSetParticipantTempPasswordAction(input: {
+  userId: string;
+  tempPassword: string;
+}): Promise<SimpleActionResult> {
+  await requireAdminUser();
+  const parsed = setTempPasswordSchema.safeParse({
+    userId: input.userId,
+    tempPassword: input.tempPassword.trim(),
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid temporary password.",
+    };
+  }
+
+  if (!getSupabaseSecretKey()) {
+    return {
+      ok: false,
+      error: "Server service role key is not configured.",
+    };
+  }
+
+  const adminClient = createServiceRoleClient();
+  const { data: userData, error: userErr } =
+    await adminClient.auth.admin.getUserById(parsed.data.userId);
+
+  if (userErr || !userData?.user) {
+    return {
+      ok: false,
+      error: userErr?.message || "Participant account not found.",
+    };
+  }
+
+  const targetUser = userData.user;
+  const { error: updErr } = await adminClient.auth.admin.updateUserById(
+    targetUser.id,
+    {
+      password: parsed.data.tempPassword,
+      email_confirm: true,
+      user_metadata: {
+        ...(targetUser.user_metadata ?? {}),
+        must_change_password: true,
+      },
+    }
+  );
+
+  if (updErr) {
+    return { ok: false, error: updErr.message };
+  }
+
+  return {
+    ok: true,
+    message: `Temporary password set for ${targetUser.email ?? "participant"}. They can now sign in on /login and will be prompted to set a personal password.`,
   };
 }

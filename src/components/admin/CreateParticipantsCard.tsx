@@ -16,6 +16,7 @@ import {
   Ticket,
   Users,
   ShieldCheck,
+  KeyRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -104,6 +105,8 @@ export function CreateParticipantsCard({
   const [singleDepartment, setSingleDepartment] = useState("Engineering");
   const [singleDesignation, setSingleDesignation] = useState("");
   const [nameManuallyEdited, setNameManuallyEdited] = useState(false);
+  const [authMethod, setAuthMethod] = useState<"password" | "invite">("password");
+  const [defaultPassword, setDefaultPassword] = useState("");
   const [enrollDirectly, setEnrollDirectly] = useState(!isLocked);
   const [inviteMode, setInviteMode] = useState<"unique" | "shared" | "none">(
     !isLocked ? "none" : registrationOpen ? "unique" : "none"
@@ -171,10 +174,27 @@ export function CreateParticipantsCard({
       return;
     }
 
+    const trimmedPassword = defaultPassword.trim();
+    if (authMethod === "password") {
+      if (
+        trimmedPassword.length < 8 ||
+        !/[A-Za-z]/.test(trimmedPassword) ||
+        !/[0-9]/.test(trimmedPassword)
+      ) {
+        toast.error(
+          "Default password must be at least 8 characters and include a letter and a number."
+        );
+        return;
+      }
+    }
+
     startTransition(async () => {
       setErrorMessage(null);
       const res = await adminCreateParticipantsAction({
         eventId,
+        ...(authMethod === "password"
+          ? { defaultPassword: trimmedPassword }
+          : {}),
         enrollDirectly,
         generateInviteTickets: inviteMode === "unique",
         inviteMode,
@@ -215,17 +235,19 @@ export function CreateParticipantsCard({
       /\/$/,
       ""
     );
+    const fallbackPath = item.password ? "/login" : "/join-event";
     const resolvedLoginUrl =
       loginUrl ||
       (publicAppUrl
-        ? `${publicAppUrl}/join-event`
+        ? `${publicAppUrl}${fallbackPath}`
         : typeof window !== "undefined"
-          ? `${window.location.origin}/join-event`
-          : "/join-event");
+          ? `${window.location.origin}${fallbackPath}`
+          : fallbackPath);
 
     return buildParticipantInviteEmailText({
       fullName: item.fullName,
       email: item.email,
+      password: item.password ?? null,
       activationUrl: item.activationUrl ?? null,
       inviteCode: item.inviteCode,
       loginUrl: resolvedLoginUrl,
@@ -252,6 +274,16 @@ export function CreateParticipantsCard({
     }
   }
 
+  async function handleCopyActivationLink(item: CreatedParticipantEntry) {
+    if (!item.activationUrl) return;
+    try {
+      await navigator.clipboard.writeText(item.activationUrl);
+      toast.success(`Copied activation link for ${item.fullName}`);
+    } catch {
+      toast.error("Unable to copy to clipboard.");
+    }
+  }
+
   function handleDownloadCsv() {
     const successRows = createdResults.filter((r) => r.ok);
     if (successRows.length === 0) return;
@@ -262,6 +294,7 @@ export function CreateParticipantsCard({
       "Email",
       "Department",
       "Designation",
+      "Temp Password",
       "Activation Link",
       "Invite Ticket",
     ];
@@ -274,6 +307,7 @@ export function CreateParticipantsCard({
           `"${r.email.replace(/"/g, '""')}"`,
           `"${(r.department ?? "").replace(/"/g, '""')}"`,
           `"${(r.designation ?? "").replace(/"/g, '""')}"`,
+          `"${(r.existingAccount ? "Existing account" : r.password ?? "").replace(/"/g, '""')}"`,
           `"${(r.existingAccount ? "Existing account" : r.activationUrl ?? "").replace(/"/g, '""')}"`,
           `"${(r.inviteCode ?? "").replace(/"/g, '""')}"`,
         ].join(",")
@@ -337,9 +371,10 @@ export function CreateParticipantsCard({
           <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-900">
             <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-emerald-700" />
             <span>
-              Each new team member receives an individual Supabase Auth
-              activation link to set their own personal password securely — no
-              shared temporary passwords are generated or stored.
+              Set a temporary default password so teammates can sign in
+              immediately on <code className="font-mono">/login</code> (they
+              will be asked to choose their own password on first sign-in), or
+              use personal Activation Links for passwordless onboarding.
             </span>
           </div>
 
@@ -479,6 +514,64 @@ export function CreateParticipantsCard({
             <div className="space-y-3 border-t border-gray-100 pt-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold uppercase tracking-wider text-[#4B5563]">
+                  Account Login Setup
+                </Label>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setAuthMethod("password")}
+                    disabled={isPending || isLocked}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer ${
+                      authMethod === "password"
+                        ? "border-[#B91C31] bg-[#B91C31]/5 text-[#101827] ring-1 ring-[#B91C31]"
+                        : "border-gray-200 bg-[#F9FAFB] text-[#4B5563] hover:bg-gray-100"
+                    }`}
+                  >
+                    <KeyRound className="h-3.5 w-3.5 shrink-0 text-[#B91C31]" />
+                    <span>Set Default Password (Direct Login)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setAuthMethod("invite")}
+                    disabled={isPending || isLocked}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer ${
+                      authMethod === "invite"
+                        ? "border-[#B91C31] bg-[#B91C31]/5 text-[#101827] ring-1 ring-[#B91C31]"
+                        : "border-gray-200 bg-[#F9FAFB] text-[#4B5563] hover:bg-gray-100"
+                    }`}
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                    <span>Activation Link Only (No Password)</span>
+                  </button>
+                </div>
+              </div>
+
+              {authMethod === "password" ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor="defaultPassword">
+                    Default / Temporary Password
+                  </Label>
+                  <Input
+                    id="defaultPassword"
+                    type="text"
+                    value={defaultPassword}
+                    onChange={(e) => setDefaultPassword(e.target.value)}
+                    placeholder="Min 8 chars, include a letter & number (e.g. Kryptos@2026)"
+                    disabled={isPending || isLocked}
+                    required
+                  />
+                  <p className="text-[11px] text-[#4B5563]">
+                    Participants can log in immediately on{" "}
+                    <code className="font-mono">/login</code> with this
+                    password and will be prompted to set a personal password on
+                    first login.
+                  </p>
+                </div>
+              ) : null}
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold uppercase tracking-wider text-[#4B5563]">
                   Enrollment &amp; Invite Mode
                 </Label>
                 <div className="grid gap-2 sm:grid-cols-3">
@@ -609,6 +702,19 @@ export function CreateParticipantsCard({
                 </Button>
               </div>
 
+              {createdResults.some((r) => r.ok && r.activationUrl) ? (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
+                  <span>
+                    New participants do not have a password yet — signing in on{" "}
+                    <code className="font-mono">/login</code> will show{" "}
+                    <strong>Invalid login credentials</strong> until they open
+                    their personal <strong>Activation Link</strong> below to
+                    verify their account and set their password.
+                  </span>
+                </div>
+              ) : null}
+
               <div className="grid gap-2.5">
                 {createdResults.map((item) => (
                   <div
@@ -629,6 +735,11 @@ export function CreateParticipantsCard({
                       </div>
                       <p className="text-xs text-[#4B5563] break-all">
                         {item.email}
+                        {item.password
+                          ? ` • Temp Password: ${item.password}`
+                          : item.existingAccount
+                            ? " • Existing account password"
+                            : ""}
                         {item.inviteCode ? ` • Ticket: ${item.inviteCode}` : ""}
                       </p>
                       {item.error ? (
@@ -638,6 +749,17 @@ export function CreateParticipantsCard({
 
                     {item.ok ? (
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        {item.activationUrl ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleCopyActivationLink(item)}
+                          >
+                            <KeyRound className="h-3.5 w-3.5" />
+                            Copy Activation Link
+                          </Button>
+                        ) : null}
                         <Button
                           type="button"
                           size="sm"

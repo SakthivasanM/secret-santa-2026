@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { Loader2, LogIn, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -21,6 +21,7 @@ export function LoginForm({
   supabaseConfigured: boolean;
   initialError?: string;
 }) {
+  const [email, setEmail] = useState("");
   const [state, formAction, isPending] = useActionState(
     loginAction,
     initialState
@@ -65,8 +66,21 @@ export function LoginForm({
       )}
 
       {state.error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800">
-          {state.error}
+        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 space-y-1">
+          <p className="font-medium">{state.error}</p>
+          {state.error.toLowerCase().includes("invalid") ? (
+            <p className="text-[11px] text-red-700/90">
+              Added by an admin? Sign in with the temporary password your admin
+              set, open your personal Activation Link, or use{" "}
+              <Link
+                href="/forgot-password"
+                className="font-semibold underline"
+              >
+                Forgot password?
+              </Link>
+              .
+            </p>
+          ) : null}
         </div>
       )}
 
@@ -79,6 +93,8 @@ export function LoginForm({
             id="email"
             name="email"
             type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             placeholder="Enter your work email"
             autoComplete="email"
             required
