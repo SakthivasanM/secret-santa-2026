@@ -2,9 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Power } from "lucide-react";
+import { Loader2, Power, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { updateEventRegistrationAction } from "@/lib/actions/admin";
+import {
+  deleteEventAction,
+  updateEventRegistrationAction,
+} from "@/lib/actions/admin";
 import { Button } from "@/components/ui/button";
 import { LoadingModal } from "@/components/ui/loading-modal";
 import {
@@ -105,6 +108,84 @@ export function EventStatusControls({
               {registrationOpen
                 ? "Close Registration"
                 : "Reopen & Invalidate Pairs"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+export function DeleteEventButton({
+  eventId,
+  eventName,
+}: {
+  eventId: string;
+  eventName: string;
+}) {
+  const router = useRouter();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+
+  function handleDelete() {
+    startTransition(async () => {
+      const res = await deleteEventAction(eventId);
+      if (res.ok) {
+        toast.success(res.message || `Deleted "${eventName}".`);
+        setConfirmOpen(false);
+        router.refresh();
+      } else {
+        toast.error(res.error || "Unable to delete event.");
+      }
+    });
+  }
+
+  return (
+    <>
+      <LoadingModal
+        open={isPending}
+        title="Deleting Event..."
+        description="Removing the event and all associated participants, invite codes, pairs, dares, and gifts."
+      />
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="text-red-700 border-red-200 hover:bg-red-50"
+        disabled={isPending}
+        onClick={() => setConfirmOpen(true)}
+      >
+        <Trash2 className="h-3.5 w-3.5" />
+        <span>Delete</span>
+      </Button>
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete &ldquo;{eventName}&rdquo;?</DialogTitle>
+            <DialogDescription>
+              This permanently removes the event and all its registrations,
+              invite codes, pairs, dares, gifts, messages, and notifications.
+              User login profiles are preserved.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isPending}
+              onClick={() => setConfirmOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isPending}
+              onClick={handleDelete}
+            >
+              {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+              Delete Event Permanently
             </Button>
           </div>
         </DialogContent>

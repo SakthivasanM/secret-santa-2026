@@ -1021,6 +1021,69 @@ export async function updateRevealSettingsAction(
   return { ok: true, message: "Event schedule and reveal time updated (IST)." };
 }
 
+export async function deleteEventAction(
+  eventId: string
+): Promise<SimpleActionResult> {
+  await requireAdminUser();
+  const parsedId = uuidSchema.safeParse(eventId);
+  if (!parsedId.success) {
+    return { ok: false, error: "Invalid event ID." };
+  }
+
+  const supabase = await createClient();
+  const { data: deletedRows, error } = await supabase
+    .from("events")
+    .delete()
+    .eq("id", parsedId.data)
+    .select("id, name");
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  if (!deletedRows || deletedRows.length === 0) {
+    if (!getSupabaseSecretKey()) {
+      return {
+        ok: false,
+        error:
+          "Could not delete event (missing delete permission or event already removed).",
+      };
+    }
+    const adminClient = createServiceRoleClient();
+    const { data: svcDeleted, error: svcErr } = await adminClient
+      .from("events")
+      .delete()
+      .eq("id", parsedId.data)
+      .select("id, name");
+    if (svcErr) {
+      return { ok: false, error: svcErr.message };
+    }
+    if (!svcDeleted || svcDeleted.length === 0) {
+      return { ok: false, error: "Event not found or already deleted." };
+    }
+  }
+
+  const cookieStore = await cookies();
+  if (cookieStore.get(ADMIN_EVENT_COOKIE)?.value === parsedId.data) {
+    cookieStore.delete(ADMIN_EVENT_COOKIE);
+  }
+
+  revalidateAssignmentViews();
+  revalidatePath("/admin/participants");
+  revalidatePath("/admin/invitations");
+  revalidatePath("/admin/settings");
+  revalidatePath("/admin/mail-drafts");
+  revalidatePath("/", "layout");
+
+  const deletedName = deletedRows?.[0]?.name;
+  return {
+    ok: true,
+    message: deletedName
+      ? `Deleted "${deletedName}" and all its event data.`
+      : "Event deleted.",
+  };
+}
+
 export async function triggerManualRevealAction(
   eventId: string,
   force: boolean

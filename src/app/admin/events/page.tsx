@@ -4,7 +4,10 @@ import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { CreateEventForm } from "@/components/admin/CreateEventForm";
 import { EditEventButton } from "@/components/admin/EditEventCard";
-import { EventStatusControls } from "@/components/admin/EventStatusControls";
+import {
+  DeleteEventButton,
+  EventStatusControls,
+} from "@/components/admin/EventStatusControls";
 import { SelectEventButton } from "@/components/admin/AdminEventSwitcher";
 import { SectionTabs } from "@/components/layout/SectionTabs";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
@@ -142,6 +145,7 @@ async function AdminEventsContent() {
                         registrationOpen={ev.registration_open}
                         disabled={locked || ev.event_status === "cancelled"}
                       />
+                      <DeleteEventButton eventId={ev.id} eventName={ev.name} />
                     </div>
                   </CardContent>
                 </Card>
