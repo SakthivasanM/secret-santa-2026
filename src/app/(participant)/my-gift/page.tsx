@@ -6,17 +6,15 @@ import {
   getParticipantEventContext,
   requireAuthenticatedUser,
 } from "@/lib/auth";
-import { fetchParticipantGameFlowData } from "@/lib/game-flow";
 import { createClient } from "@/lib/supabase/server";
 import { GiftTrackerForm } from "@/components/participant/GiftTrackerForm";
 import { ParticipantSectionTabs } from "@/components/participant/ParticipantSectionTabs";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { Button } from "@/components/ui/button";
-import {
-  isEventRevealed,
-  type Gift as GiftRecord,
-  type MyAssignmentProfile,
+import type {
+  Gift as GiftRecord,
+  MyAssignmentProfile,
 } from "@/lib/types/database";
 
 export const metadata: Metadata = {
@@ -52,7 +50,7 @@ async function MyGiftContent() {
   }
 
   const supabase = await createClient();
-  const [{ data: assignRows }, { data: gift }, gameFlow] = await Promise.all([
+  const [{ data: assignRows }, { data: gift }] = await Promise.all([
     supabase.rpc("get_my_assignment", { p_event_id: activeEvent.id }),
     supabase
       .from("gifts")
@@ -60,7 +58,6 @@ async function MyGiftContent() {
       .eq("event_id", activeEvent.id)
       .eq("santa_id", auth.userId)
       .maybeSingle<GiftRecord>(),
-    fetchParticipantGameFlowData(activeEvent.id),
   ]);
 
   const recipient = (
@@ -79,15 +76,13 @@ async function MyGiftContent() {
         <EmptyState
           icon={Sparkles}
           title="Secret Santa Matching Pending"
-          description="Once registration closes, Secret Santa pairings are matched, and your Receiver's Dare is verified, you can track gift delivery here."
+          description="Once registration closes and Secret Santa pairings are matched, you can track gift delivery here."
           actionLabel="Back to Dashboard"
           actionHref="/dashboard"
         />
       </div>
     );
   }
-
-  const revealed = isEventRevealed(activeEvent);
 
   return (
     <div className="space-y-6">
@@ -101,7 +96,7 @@ async function MyGiftContent() {
           </h1>
           <p className="mt-1 text-sm text-[#4B5563]">
             Update your gift progress (Planning → Purchased → Wrapped →
-            Delivered) once {recipient.display_name}&apos;s Dare is verified.
+            Delivered) for {recipient.display_name}.
           </p>
         </div>
 
@@ -124,9 +119,6 @@ async function MyGiftContent() {
         maxBudget={activeEvent.gift_budget_max ?? 500}
         recipientName={recipient.display_name}
         gift={gift ?? null}
-        isRevealed={revealed}
-        dareStatus={gameFlow.santaDuty?.dare_status ?? "not_assigned"}
-        dareText={gameFlow.santaDuty?.dare_text ?? null}
       />
     </div>
   );

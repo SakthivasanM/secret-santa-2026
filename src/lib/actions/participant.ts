@@ -15,7 +15,6 @@ import type { SimpleActionResult } from "@/lib/actions/admin";
 import type {
   MyAssignmentProfile,
   RevealedSantaIdentity,
-  SantaDutyState,
 } from "@/lib/types/database";
 import { getDefaultAvatarUrl } from "@/lib/utils";
 
@@ -233,45 +232,6 @@ export async function updateGiftStatusAction(
       ok: false,
       error: "Assignments have not been generated for this event yet.",
     };
-  }
-
-  if (parsed.data.giftStatus !== "planning") {
-    const { data: dutyRows, error: dutyErr } = await supabase.rpc(
-      "get_my_santa_duty_state",
-      { p_event_id: parsed.data.eventId }
-    );
-    if (!dutyErr) {
-      const duty = (Array.isArray(dutyRows) ? dutyRows[0] : null) as
-        | SantaDutyState
-        | null;
-      if (duty) {
-        if (
-          duty.game_stage !== "SANTA_REVEALED" &&
-          duty.game_stage !== "COMPLETED"
-        ) {
-          return {
-            ok: false,
-            error:
-              "The Gift stage is locked until Secret Santas are revealed and your Receiver's Dare is verified.",
-          };
-        }
-        if (duty.dare_status !== "approved") {
-          return {
-            ok: false,
-            error:
-              duty.dare_status === "submitted"
-                ? "Your Receiver submitted their Dare proof — waiting for verification to unlock the Gift stage."
-                : duty.dare_status === "assigned"
-                ? "Waiting for your Receiver to complete the Dare and get verified before updating gift progress."
-                : duty.dare_status === "rejected"
-                ? "Your Receiver's Dare proof needs an update — waiting for them to resubmit and get verified."
-                : duty.dare_status === "change_requested"
-                ? "Your Receiver requested a different dare — assign a new dare on Dare Challenge first."
-                : "Send a Dare to your Receiver first; the Gift stage unlocks once their completed Dare is verified.",
-          };
-        }
-      }
-    }
   }
 
   const { data: existingGift } = await supabase

@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { LoadingModal } from "@/components/ui/loading-modal";
-import type { DareStatus, Gift } from "@/lib/types/database";
+import type { Gift } from "@/lib/types/database";
 
 const initialState: SimpleActionResult = { ok: false };
 
@@ -48,18 +48,12 @@ export function GiftTrackerForm({
   maxBudget,
   recipientName,
   gift,
-  isRevealed = false,
-  dareStatus = "not_assigned",
-  dareText = null,
 }: {
   eventId: string;
   minBudget: number;
   maxBudget: number;
   recipientName: string;
   gift: Gift | null;
-  isRevealed?: boolean;
-  dareStatus?: DareStatus;
-  dareText?: string | null;
 }) {
   const alreadyConfirmedReceived = gift?.gift_status === "received";
   const [giftStatus, setGiftStatus] = useState<
@@ -75,8 +69,7 @@ export function GiftTrackerForm({
     initialState
   );
 
-  const giftStageLocked =
-    alreadyConfirmedReceived || !isRevealed || dareStatus !== "approved";
+  const giftStageLocked = alreadyConfirmedReceived;
 
   useEffect(() => {
     if (state.error) toast.error(state.error);
@@ -141,7 +134,7 @@ export function GiftTrackerForm({
                   </div>
                   <p className="mt-1 text-xs text-[#4B5563]">
                     {giftStageLocked
-                      ? "Locked until Dare approval"
+                      ? "Confirmed received"
                       : step.desc}
                   </p>
                 </button>
@@ -149,23 +142,11 @@ export function GiftTrackerForm({
             })}
           </div>
 
-          {giftStageLocked ? (
+          {alreadyConfirmedReceived ? (
             <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
               <Lock className="h-4 w-4 shrink-0 text-amber-700 mt-0.5" />
               <span>
-                {alreadyConfirmedReceived
-                  ? `${recipientName} has already confirmed they received your gift! No further changes are needed.`
-                  : !isRevealed
-                  ? "The Gift stage remains locked until all teammates complete Challenge 1, Secret Santas are revealed, and your Receiver's Dare is verified."
-                  : dareStatus === "submitted"
-                  ? `${recipientName} submitted Dare proof ("${dareText}") — waiting for verification to unlock the Gift stage.`
-                  : dareStatus === "assigned"
-                  ? `Waiting for ${recipientName} to complete the Dare ("${dareText}") and get it verified.`
-                  : dareStatus === "change_requested"
-                  ? `${recipientName} requested a different Dare. Update their Dare on Dare Challenge first.`
-                  : dareStatus === "rejected"
-                  ? `${recipientName}'s Dare submission was rejected — waiting for them to resubmit and get verified.`
-                  : `Send a Dare to ${recipientName} on Dare Challenge first; the Gift stage unlocks once their Dare is verified.`}
+                {recipientName} has already confirmed they received your gift! No further changes are needed.
               </span>
             </div>
           ) : null}

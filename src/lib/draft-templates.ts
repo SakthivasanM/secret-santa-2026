@@ -2,6 +2,7 @@ export type DraftChannel = "mail" | "whatsapp";
 
 export type TemplatePresetKey =
   | "invite"
+  | "guide"
   | "challenge1"
   | "reveal"
   | "gifts"
@@ -50,6 +51,34 @@ export const MAIL_TEMPLATE_PRESETS: TemplatePreset[] = [
       "3. Update your profile & wishlist (Gift Budget: {{budget}}).",
       "",
       "Happy gifting!",
+    ].join("\n"),
+  },
+  {
+    key: "guide",
+    label: "Participant Guide",
+    description: "Share the 7-step How to Play guide",
+    subject: "{{eventName}} — How to Play & Participant Guide",
+    body: [
+      "Hi {{name}},",
+      "",
+      "Welcome to {{eventName}}!",
+      "",
+      "How to Play:",
+      "",
+      "1. Join Event: Login using your invite code.",
+      "2. Complete Profile: Update your profile and wishlist (Budget: {{budget}}).",
+      "3. Challenge 1: Find and guess your Secret Santa using the clues.",
+      "4. Santa Reveal: Automatically unlocks on {{revealDate}}, once everyone completes Challenge 1.",
+      "5. Challenge 2: Complete your assigned dare, upload proof, and assign a dare to your receiver.",
+      "6. Gift Preparation: Update your gift status and share anonymous clues.",
+      "7. Gift Received: Confirm your gift and leave a thank-you note.",
+      "",
+      "Important: Keep identities secret until the official reveal and ensure all dares are workplace-friendly.",
+      "",
+      "Login & Play:",
+      "{{loginUrl}}",
+      "",
+      "Happy Secret Santa!",
     ].join("\n"),
   },
   {
@@ -132,6 +161,34 @@ export const WHATSAPP_TEMPLATE_PRESETS: TemplatePreset[] = [
       "3. Update your profile & wishlist (Gift Budget: *{{budget}}*).",
       "",
       "Happy gifting! 🎅✨",
+    ].join("\n"),
+  },
+  {
+    key: "guide",
+    label: "Participant Guide",
+    description: "Share the 7-step How to Play guide",
+    subject: "",
+    body: [
+      "Hi {{name}},",
+      "",
+      "Welcome to *{{eventName}}!* 🎄",
+      "",
+      "*How to Play:*",
+      "",
+      "1. *Join Event:* Login using your invite code.",
+      "2. *Complete Profile:* Update your profile and wishlist (Budget: {{budget}}).",
+      "3. *Challenge 1:* Find and guess your Secret Santa using the clues.",
+      "4. *Santa Reveal:* Automatically unlocks on *{{revealDate}}*, once everyone completes Challenge 1.",
+      "5. *Challenge 2:* Complete your assigned dare, upload proof, and assign a dare to your receiver.",
+      "6. *Gift Preparation:* Update your gift status and share anonymous clues.",
+      "7. *Gift Received:* Confirm your gift and leave a thank-you note.",
+      "",
+      "*Important:* Keep identities secret until the official reveal and ensure all dares are workplace-friendly.",
+      "",
+      "*Login & Play:*",
+      "{{loginUrl}}",
+      "",
+      "Happy Secret Santa! 🎅🎁",
     ].join("\n"),
   },
   {

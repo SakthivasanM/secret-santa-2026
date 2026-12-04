@@ -19,6 +19,7 @@ import {
   Shield,
   ArrowLeftRight,
   ChevronRight,
+  BookOpen,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, getAvatarUrl, getInitials } from "@/lib/utils";
@@ -63,6 +64,7 @@ const PARTICIPANT_ROUTE_TITLES: Array<{ href: string; label: string }> = [
   { href: "/my-gift", label: "My Gift" },
   { href: "/gift-received", label: "Gift Received" },
   { href: "/notifications", label: "Notifications" },
+  { href: "/guide", label: "Participant Guide" },
 ];
 
 function getParticipantNavItems(options: {
@@ -78,6 +80,7 @@ function getParticipantNavItems(options: {
         icon: KeyRound,
         badge: options.participantStatus === "pending" ? "Pending" : undefined,
       },
+      { href: "/guide", label: "Participant Guide", icon: BookOpen },
     ];
   }
 
@@ -97,6 +100,7 @@ function getParticipantNavItems(options: {
       icon: Gift,
       matchPaths: ["/my-gift", "/gift-received"],
     },
+    { href: "/guide", label: "Participant Guide", icon: BookOpen },
   ];
 }
 
@@ -114,6 +118,7 @@ const ADMIN_ROUTE_TITLES: Array<{ href: string; label: string }> = [
   { href: "/admin/gifts", label: "Gift Progress" },
   { href: "/admin/mail-drafts", label: "Manual Mail Drafts" },
   { href: "/admin/whatsapp-drafts", label: "WhatsApp Drafts" },
+  { href: "/admin/guide", label: "Admin Guide" },
 ];
 
 function getAdminNavItems(): NavItem[] {
@@ -152,6 +157,11 @@ function getAdminNavItems(): NavItem[] {
       label: "Mail & WhatsApp",
       icon: Mail,
       matchPaths: ["/admin/mail-drafts", "/admin/whatsapp-drafts"],
+    },
+    {
+      href: "/admin/guide",
+      label: "Admin Guide",
+      icon: BookOpen,
     },
   ];
 }

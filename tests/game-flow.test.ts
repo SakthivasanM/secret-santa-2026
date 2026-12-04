@@ -432,7 +432,7 @@ describe("Secret Santa Updated Game Flow (15 Scenarios)", () => {
   });
 
   // Scenario 14: Gift remains locked until dare approval
-  it("14. keeps Gift stage locked until Admin approves the Dare", async () => {
+  it("14. allows Santa to update Gift status regardless of Dare approval", async () => {
     expect(
       computeReceiverGameStage(
         makeBaseReceiverState({
@@ -454,30 +454,28 @@ describe("Secret Santa Updated Game Flow (15 Scenarios)", () => {
       )
     ).toBe("dare_rejected");
 
-    // Server action blocks Santa from advancing gift status before dare_status === 'approved'
-    mockRpc
-      .mockResolvedValueOnce({
-        data: [{ receiver_id: USER_B, display_name: "Bob" }],
-        error: null,
-      })
-      .mockResolvedValueOnce({
-        data: [
-          {
-            receiver_id: USER_B,
-            game_stage: "SANTA_REVEALED",
-            dare_status: "submitted",
-          },
-        ],
-        error: null,
-      });
+    // Server action allows Santa to advance gift status even without checking dare_status
+    mockRpc.mockResolvedValueOnce({
+      data: [{ receiver_id: USER_B, display_name: "Bob" }],
+      error: null,
+    });
+    const mockInsert = vi.fn().mockResolvedValue({ error: null });
+    const mockMaybeSingle = vi.fn().mockResolvedValue({ data: null, error: null });
+    const mockEq2 = vi.fn(() => ({ maybeSingle: mockMaybeSingle }));
+    const mockEq1 = vi.fn(() => ({ eq: mockEq2 }));
+    const mockSelect = vi.fn(() => ({ eq: mockEq1 }));
+    mockFrom
+      .mockReturnValueOnce({ select: mockSelect })
+      .mockReturnValueOnce({ insert: mockInsert } as never);
 
     const fd = new FormData();
     fd.set("eventId", EVENT_ID);
     fd.set("giftStatus", "purchased");
     fd.set("budgetConfirmed", "true");
-    const blocked = await updateGiftStatusAction({ ok: false }, fd);
-    expect(blocked.ok).toBe(false);
-    expect(blocked.error).toContain("verification");
+    const result = await updateGiftStatusAction({ ok: false }, fd);
+    expect(result.ok).toBe(true);
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    expect(mockInsert).toHaveBeenCalled();
   });
 
   // Scenario 15: Gift receipt requires delivery

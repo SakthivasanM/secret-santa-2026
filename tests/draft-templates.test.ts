@@ -141,4 +141,38 @@ describe("Mail & WhatsApp Draft Templates with Default Password", () => {
     expect(waText).toContain("🎟️ *Invite Code:* SS26-TEAM");
     expect(waText).toContain("🔗 *Portal:* https://santa.kryptos.dev/login");
   });
+
+  it("includes Participant Guide preset with 7-step How to Play for WhatsApp and Mail", () => {
+    const waGuide = getTemplatePresets("whatsapp").find(
+      (preset) => preset.key === "guide"
+    );
+    expect(waGuide).toBeDefined();
+    const waBody = resolveTemplateText(waGuide!.body, baseVars, "whatsapp");
+    expect(waBody).toContain("Welcome to *Kryptos Secret Santa 2026!* 🎄");
+    expect(waBody).toContain("*How to Play:*");
+    expect(waBody).toContain("1. *Join Event:* Login using your invite code.");
+    expect(waBody).not.toContain("Admin approval");
+    expect(waBody).toContain("2. *Complete Profile:*");
+    expect(waBody).toContain("3. *Challenge 1:*");
+    expect(waBody).toContain("4. *Santa Reveal:* Automatically unlocks on *24 Dec 2026, 4:00 PM IST*");
+    expect(waBody).toContain("5. *Challenge 2:*");
+    expect(waBody).toContain("6. *Gift Preparation:*");
+    expect(waBody).toContain("7. *Gift Received:*");
+    expect(waBody).toContain("*Important:* Keep identities secret until the official reveal");
+    expect(waBody).toContain("Happy Secret Santa! 🎅🎁");
+
+    const mailGuide = getTemplatePresets("mail").find(
+      (preset) => preset.key === "guide"
+    );
+    expect(mailGuide).toBeDefined();
+    const mailSubject = resolveTemplateText(mailGuide!.subject, baseVars, "mail");
+    const mailBody = resolveTemplateText(mailGuide!.body, baseVars, "mail");
+    expect(mailSubject).toBe(
+      "Kryptos Secret Santa 2026 — How to Play & Participant Guide"
+    );
+    expect(mailBody).toContain("How to Play:");
+    expect(mailBody).toContain("1. Join Event: Login using your invite code.");
+    expect(mailBody).not.toContain("Admin approval");
+    expect(mailBody).toContain("7. Gift Received:");
+  });
 });
