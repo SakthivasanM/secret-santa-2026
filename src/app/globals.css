@@ -116,6 +116,80 @@ body {
   }
 }
 
+@keyframes bellSwing {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(16deg);
+  }
+  40% {
+    transform: rotate(-14deg);
+  }
+  60% {
+    transform: rotate(10deg);
+  }
+  80% {
+    transform: rotate(-6deg);
+  }
+}
+
+@keyframes bellIdle {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes reindeerPrance {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-6px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(1.5deg);
+  }
+  75% {
+    transform: translateY(-8px) rotate(-1deg);
+  }
+}
+
+@keyframes sleighDash {
+  0% {
+    transform: translateX(0px) translateY(0px) scale(1);
+  }
+  30% {
+    transform: translateX(18px) translateY(-10px) scale(1.03);
+  }
+  65% {
+    transform: translateX(-10px) translateY(-4px) scale(1.02);
+  }
+  100% {
+    transform: translateX(0px) translateY(0px) scale(1);
+  }
+}
+
+@keyframes noteFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.75);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px) scale(1.15);
+  }
+}
+
 .animate-snowfall {
   animation-name: snowfall;
   animation-timing-function: linear;
@@ -143,13 +217,40 @@ body {
   animation: shimmer 1.8s ease-in-out infinite;
 }
 
+.animate-bell-idle {
+  transform-origin: top center;
+  animation: bellIdle 3.2s ease-in-out infinite;
+}
+
+.animate-bell-ring {
+  transform-origin: top center;
+  animation: bellSwing 0.75s ease-in-out;
+}
+
+.animate-reindeer-prance {
+  animation: reindeerPrance 2.6s ease-in-out infinite;
+}
+
+.animate-sleigh-dash {
+  animation: sleighDash 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-note-float {
+  animation: noteFloat 1.1s ease-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-snowfall,
   .animate-float-slow,
   .animate-twinkle,
   .animate-gift-wobble,
   .animate-fade-up,
-  .animate-shimmer {
+  .animate-shimmer,
+  .animate-bell-idle,
+  .animate-bell-ring,
+  .animate-reindeer-prance,
+  .animate-sleigh-dash,
+  .animate-note-float {
     animation: none !important;
   }
 }

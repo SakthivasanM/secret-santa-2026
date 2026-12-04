@@ -18,11 +18,10 @@ import { Badge } from "@/components/ui/badge";
 import { PublicNavbar } from "@/components/layout/PublicNavbar";
 import { Snowfall } from "@/components/christmas/Snowfall";
 import {
-  ChristmasTreeIllustration,
   FestiveDivider,
   GiftBoxIllustration,
 } from "@/components/christmas/ChristmasIllustrations";
-import { CountdownTimer } from "@/components/christmas/CountdownTimer";
+import { InteractiveSantaStage } from "@/components/christmas/InteractiveSantaStage";
 
 const FIVE_STAGE_JOURNEY = [
   {
@@ -172,22 +171,11 @@ export default function LandingPage() {
             </div>
 
             <div className="lg:col-span-5">
-              <div className="relative rounded-3xl border border-[#D6A84B]/30 bg-white/10 p-6 backdrop-blur-md shadow-2xl">
-                <div className="flex flex-col items-center text-center">
-                  <ChristmasTreeIllustration className="h-52 w-52 animate-float-slow" />
-                  <Badge variant="gold" className="mt-2">
-                    Christmas Reveal Countdown (IST)
-                  </Badge>
-                  <div className="mt-4 w-full">
-                    <CountdownTimer
-                      targetIso="2026-12-25T05:30:00+05:30"
-                      label="Target Santa Reveal — 25 Dec, 5:30 AM IST"
-                      completedText="Ready for Official Santa Reveal!"
-                      variant="dark"
-                    />
-                  </div>
-                </div>
-              </div>
+              <InteractiveSantaStage
+                countdownTargetIso="2026-12-25T05:30:00+05:30"
+                countdownLabel="Target Santa Reveal — 25 Dec, 5:30 AM IST"
+                countdownCompletedText="Ready for Official Santa Reveal!"
+              />
             </div>
           </div>
         </section>
@@ -246,7 +234,7 @@ export default function LandingPage() {
             <div className="lg:col-span-5">
               <Card className="bg-gradient-to-br from-[#101827] to-[#1e293b] text-white border-[#D6A84B]/30">
                 <CardContent className="p-8 flex flex-col items-center text-center space-y-4">
-                  <GiftBoxIllustration className="h-36 w-36" />
+                  <GiftBoxIllustration className="h-36 w-36 transition-transform duration-300 hover:scale-105 animate-float-slow" />
                   <h3
                     className="text-2xl font-bold"
                     style={{ fontFamily: "var(--font-display)" }}
