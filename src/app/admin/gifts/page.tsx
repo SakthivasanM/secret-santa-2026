@@ -176,7 +176,7 @@ async function AdminGiftsContent() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle>Overall Gift Delivery &amp; Receipt Progress</CardTitle>
             <Badge variant="gold">{deliveredPct}% Delivered</Badge>
           </div>
@@ -200,7 +200,7 @@ async function AdminGiftsContent() {
       {receivedBoard.length > 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center justify-between text-base">
+            <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
               <span>Participant Gift Receipt Status</span>
               <Badge variant="success">
                 {receivedConfirmed}/{receivedBoard.length} Received

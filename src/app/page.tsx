@@ -107,7 +107,7 @@ export default function LandingPage() {
             className="pointer-events-none absolute -bottom-32 -left-24 h-96 w-96 rounded-full bg-[#D6A84B]/15 blur-3xl"
           />
 
-          <div className="relative z-20 mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:items-center lg:px-8 lg:py-24">
+          <div className="relative z-20 mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-12 lg:items-center lg:px-8 lg:py-24">
             <div className="space-y-6 lg:col-span-7">
               <div className="inline-flex items-center gap-2 rounded-full border border-[#D6A84B]/40 bg-[#D6A84B]/10 px-3.5 py-1.5 text-xs font-semibold text-[#D6A84B]">
                 <Sparkles className="h-3.5 w-3.5" />
@@ -115,7 +115,7 @@ export default function LandingPage() {
               </div>
 
               <h1
-                className="text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl leading-[1.1]"
+                className="text-3xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl leading-[1.1]"
                 style={{ fontFamily: "var(--font-display)" }}
               >
                 Unwrap Joy, Mystery &amp;{" "}
@@ -129,8 +129,8 @@ export default function LandingPage() {
                 complete fun workplace dares, and exchange ₹300–₹500 gifts.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Button asChild size="lg" variant="default">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
+                <Button asChild size="lg" variant="default" className="w-full sm:w-auto">
                   <Link href="/register">
                     <span>Register with Invite Code</span>
                     <ArrowRight className="h-4 w-4" />
@@ -140,33 +140,33 @@ export default function LandingPage() {
                   asChild
                   size="lg"
                   variant="outline"
-                  className="border-white/25 bg-white/5 text-white hover:bg-white/15 hover:text-white"
+                  className="w-full sm:w-auto border-white/25 bg-white/5 text-white hover:bg-white/15 hover:text-white"
                 >
                   <Link href="/login">Sign In to Portal</Link>
                 </Button>
               </div>
 
-              <div className="grid max-w-lg grid-cols-3 gap-3 pt-4">
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
-                  <div className="flex items-center gap-1.5 text-[#D6A84B] text-xs font-semibold">
-                    <IndianRupee className="h-3.5 w-3.5" />
+              <div className="grid max-w-lg grid-cols-3 gap-2 sm:gap-3 pt-4">
+                <div className="rounded-2xl border border-white/10 bg-white/5 p-2.5 sm:p-3.5">
+                  <div className="flex items-center gap-1 text-[#D6A84B] text-[11px] sm:text-xs font-semibold">
+                    <IndianRupee className="h-3.5 w-3.5 shrink-0" />
                     Budget
                   </div>
-                  <p className="mt-1 text-lg font-bold">₹300–₹500</p>
+                  <p className="mt-1 text-sm sm:text-lg font-bold">₹300–₹500</p>
                 </div>
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
-                  <div className="flex items-center gap-1.5 text-[#D6A84B] text-xs font-semibold">
-                    <Layers className="h-3.5 w-3.5" />
+                <div className="rounded-2xl border border-white/10 bg-white/5 p-2.5 sm:p-3.5">
+                  <div className="flex items-center gap-1 text-[#D6A84B] text-[11px] sm:text-xs font-semibold">
+                    <Layers className="h-3.5 w-3.5 shrink-0" />
                     Game Flow
                   </div>
-                  <p className="mt-1 text-lg font-bold">5 Stages</p>
+                  <p className="mt-1 text-sm sm:text-lg font-bold">5 Stages</p>
                 </div>
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
-                  <div className="flex items-center gap-1.5 text-[#D6A84B] text-xs font-semibold">
-                    <Lock className="h-3.5 w-3.5" />
+                <div className="rounded-2xl border border-white/10 bg-white/5 p-2.5 sm:p-3.5">
+                  <div className="flex items-center gap-1 text-[#D6A84B] text-[11px] sm:text-xs font-semibold">
+                    <Lock className="h-3.5 w-3.5 shrink-0" />
                     Privacy
                   </div>
-                  <p className="mt-1 text-lg font-bold">RLS Gated</p>
+                  <p className="mt-1 text-sm sm:text-lg font-bold">RLS Gated</p>
                 </div>
               </div>
             </div>

@@ -365,7 +365,7 @@ export function AdminDashboardInteractive({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
             {giftStages.map((stage) => {
               const pct =
                 totalGifts > 0
@@ -438,7 +438,7 @@ export function AdminDashboardInteractive({
               </Badge>
             </Link>
 
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F3F4F6] px-4 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F3F4F6] px-4 py-2">
               <span className="font-medium">2. Registration Window</span>
               <div className="flex items-center gap-2">
                 <Badge variant={registrationLocked ? "success" : "outline"}>

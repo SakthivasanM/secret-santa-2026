@@ -311,7 +311,7 @@ export function HeaderNotificationBell({
         <div
           role="dialog"
           aria-label="Recent notifications"
-          className="absolute right-0 mt-2 w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-[#101827]/12 bg-white shadow-2xl z-50 animate-fade-up"
+          className="fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 overflow-hidden rounded-2xl border border-[#101827]/12 bg-white shadow-2xl z-50 animate-fade-up"
         >
           <div className="h-1 w-full bg-gradient-to-r from-[#B91C31] via-[#D6A84B] to-[#101827]" />
 

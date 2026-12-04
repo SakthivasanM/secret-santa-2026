@@ -460,7 +460,7 @@ export function DashboardShell({
             className="fixed inset-0 bg-[#101827]/65 backdrop-blur-xs transition-opacity"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative z-10 w-72 max-w-[85vw] shadow-2xl">
+          <div className="relative z-10 h-[100dvh] w-72 max-w-[85vw] shadow-2xl">
             {sidebarContent}
           </div>
         </div>
@@ -470,8 +470,8 @@ export function DashboardShell({
       <div className="relative z-20 flex flex-1 flex-col min-w-0">
         <header className="sticky top-0 z-30 border-b border-[#101827]/10 bg-white/92 backdrop-blur-md">
           <div className="h-0.5 w-full bg-gradient-to-r from-[#B91C31] via-[#D6A84B] to-[#101827]" />
-          <div className="flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-16 items-center justify-between gap-2 px-3.5 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
@@ -498,7 +498,7 @@ export function DashboardShell({
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               {events.length > 1 && selectedEventId ? (
                 <div className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 pl-3 pr-1.5 py-0.5 text-xs">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500 animate-pulse" />
@@ -572,7 +572,7 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <main className="flex-1 px-3.5 py-5 sm:px-6 sm:py-8 lg:px-8">
           <div className="mx-auto max-w-6xl animate-fade-up">{children}</div>
         </main>
       </div>

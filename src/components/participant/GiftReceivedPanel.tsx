@@ -157,7 +157,7 @@ export function GiftReceivedPanel({
           ) : (
             <>
               {/* 5-Stage Progress Indicator */}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                 {steps.map((step, index) => {
                   const Icon = step.icon;
                   const completed = index <= currentIdx;
@@ -243,7 +243,7 @@ export function GiftReceivedPanel({
       {/* Shared Team Gift Celebration Board */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <Users className="h-4 w-4 text-[#B91C31]" />
               Team Gift Celebration Board

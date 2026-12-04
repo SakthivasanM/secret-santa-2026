@@ -13,7 +13,7 @@ export function SectionTabs({ tabs }: { tabs: SectionTabItem[] }) {
   const pathname = usePathname();
 
   return (
-    <div className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-[#101827]/10 bg-white p-1.5 shadow-xs">
+    <div className="inline-flex w-full sm:w-auto flex-wrap gap-1.5 rounded-2xl border border-[#101827]/10 bg-white p-1.5 shadow-xs">
       {tabs.map((tab) => {
         const active =
           pathname === tab.href || pathname.startsWith(`${tab.href}/`);

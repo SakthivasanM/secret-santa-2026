@@ -486,7 +486,7 @@ export function AdminMailDraftStudio({
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             {presets.map((preset) => {
               const active = presetKey === preset.key;
               return (

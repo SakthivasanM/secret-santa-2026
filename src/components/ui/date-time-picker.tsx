@@ -280,7 +280,7 @@ export function DateTimePicker({
           role="dialog"
           aria-label="Select date and time in Asia/Kolkata"
           className={cn(
-            "absolute top-full z-50 mt-2 w-[min(92vw,450px)] overflow-hidden rounded-2xl border border-[#D6A84B]/45 bg-white shadow-[0_20px_50px_-12px_rgba(16,24,39,0.28)]",
+            "absolute top-full z-50 mt-2 w-[min(92vw,450px)] max-h-[80dvh] overflow-y-auto rounded-2xl border border-[#D6A84B]/45 bg-white shadow-[0_20px_50px_-12px_rgba(16,24,39,0.28)]",
             align === "right" ? "left-0 sm:left-auto sm:right-0" : "left-0"
           )}
         >

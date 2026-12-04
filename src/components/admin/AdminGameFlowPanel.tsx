@@ -151,7 +151,7 @@ export function AdminGameFlowPanel({
         ) : null}
 
         <div className="space-y-2">
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5 text-xs">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5 text-xs">
             <div className="rounded-xl bg-[#F3F4F6] p-3">
               <span className="text-[#4B5563] block">1. Challenge 1 Done</span>
               <span className="mt-0.5 text-lg font-bold text-[#101827] tabular-nums">

@@ -147,7 +147,7 @@ export function AdminChallenge1Dashboard({
         ) : null}
 
         {/* KPI Cards */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
           <div className="rounded-xl bg-[#F3F4F6] p-3.5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[#4B5563]">
               Approved
@@ -235,10 +235,10 @@ export function AdminChallenge1Dashboard({
           <table className="w-full text-left text-sm">
             <thead className="border-b border-gray-200 bg-[#F9FAFB] text-xs font-semibold uppercase tracking-wider text-[#4B5563]">
               <tr>
-                <th className="px-4 py-3">Participant</th>
-                <th className="px-4 py-3">Department</th>
-                <th className="px-4 py-3">Guess Status</th>
-                <th className="px-4 py-3">Submitted At</th>
+                <th className="px-3 py-3 sm:px-4">Participant</th>
+                <th className="hidden md:table-cell px-4 py-3">Department</th>
+                <th className="px-3 py-3 sm:px-4">Guess Status</th>
+                <th className="hidden sm:table-cell px-4 py-3">Submitted At</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -254,7 +254,7 @@ export function AdminChallenge1Dashboard({
               ) : (
                 rows.map((row) => (
                   <tr key={row.user_id} className="hover:bg-[#F9FAFB]/60">
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3 sm:px-4">
                       <div className="flex items-center gap-2.5">
                         <Avatar className="h-8 w-8">
                           <AvatarImage
@@ -277,10 +277,10 @@ export function AdminChallenge1Dashboard({
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-xs text-[#4B5563]">
+                    <td className="hidden md:table-cell px-4 py-3 text-xs text-[#4B5563]">
                       {row.department || "Engineering"}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3 sm:px-4 whitespace-nowrap">
                       {row.guess_status === "completed" ? (
                         <Badge variant="success">
                           <CheckCircle2 className="h-3 w-3" />
@@ -293,7 +293,7 @@ export function AdminChallenge1Dashboard({
                         </Badge>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-xs text-[#4B5563]">
+                    <td className="hidden sm:table-cell px-4 py-3 text-xs text-[#4B5563]">
                       {row.submitted_at
                         ? formatISTDateTime(row.submitted_at)
                         : "—"}

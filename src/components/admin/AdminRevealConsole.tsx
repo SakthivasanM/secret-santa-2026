@@ -113,7 +113,7 @@ export function AdminRevealConsole({
             </CardDescription>
           </div>
 
-          <div className="shrink-0">
+          <div className="w-full lg:w-auto shrink-0">
             {isRevealed ? (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
                 <p className="font-bold flex items-center gap-1.5">
@@ -130,6 +130,7 @@ export function AdminRevealConsole({
                 type="button"
                 variant="gold"
                 size="lg"
+                className="w-full sm:w-auto"
                 disabled={!canReveal || isPending}
                 onClick={() => setConfirmOpen(true)}
               >
@@ -243,22 +244,22 @@ export function AdminRevealConsole({
               <table className="w-full text-left text-sm">
                 <thead className="bg-[#F9FAFB] text-xs uppercase text-gray-500">
                   <tr>
-                    <th className="px-4 py-2.5">Participant</th>
-                    <th className="px-4 py-2.5">Department</th>
-                    <th className="px-4 py-2.5">Challenge 1 Guess</th>
-                    <th className="px-4 py-2.5">Reveal Visibility</th>
+                    <th className="px-3 py-2.5 sm:px-4">Participant</th>
+                    <th className="hidden sm:table-cell px-4 py-2.5">Department</th>
+                    <th className="px-3 py-2.5 sm:px-4">Challenge 1 Guess</th>
+                    <th className="px-3 py-2.5 sm:px-4">Reveal Visibility</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 bg-white">
                   {rows.map((row) => (
                     <tr key={row.user_id}>
-                      <td className="px-4 py-2.5 font-semibold text-[#101827]">
+                      <td className="px-3 py-2.5 sm:px-4 font-semibold text-[#101827]">
                         {row.display_name}
                       </td>
-                      <td className="px-4 py-2.5 text-[#4B5563]">
+                      <td className="hidden sm:table-cell px-4 py-2.5 text-[#4B5563]">
                         {row.department || "Engineering"}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-3 py-2.5 sm:px-4 whitespace-nowrap">
                         <Badge
                           variant={
                             row.guess_status === "completed"
@@ -271,7 +272,7 @@ export function AdminRevealConsole({
                             : "Pending"}
                         </Badge>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-3 py-2.5 sm:px-4 whitespace-nowrap">
                         <Badge variant={isRevealed ? "success" : "outline"}>
                           {isRevealed ? "Santa Revealed" : "Hidden"}
                         </Badge>
