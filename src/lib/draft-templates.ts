@@ -65,7 +65,7 @@ export const MAIL_TEMPLATE_PRESETS: TemplatePreset[] = [
       "",
       "How to Play:",
       "",
-      "1. Join Event: Login using your invite code.",
+      "1. Join Event: Open the portal link, click Sign In to Portal, and join using your invite code.",
       "2. Complete Profile: Update your profile and wishlist (Budget: {{budget}}).",
       "3. Challenge 1: Find and guess your Secret Santa using the clues.",
       "4. Santa Reveal: Automatically unlocks on {{revealDate}}, once everyone completes Challenge 1.",
@@ -75,7 +75,7 @@ export const MAIL_TEMPLATE_PRESETS: TemplatePreset[] = [
       "",
       "Important: Keep identities secret until the official reveal and ensure all dares are workplace-friendly.",
       "",
-      "Login & Play:",
+      "Open Portal & Play:",
       "{{loginUrl}}",
       "",
       "Happy Secret Santa!",
@@ -175,7 +175,7 @@ export const WHATSAPP_TEMPLATE_PRESETS: TemplatePreset[] = [
       "",
       "*How to Play:*",
       "",
-      "1. *Join Event:* Login using your invite code.",
+      "1. *Join Event:* Open the portal link, click Sign In to Portal, and join using your invite code.",
       "2. *Complete Profile:* Update your profile and wishlist (Budget: {{budget}}).",
       "3. *Challenge 1:* Find and guess your Secret Santa using the clues.",
       "4. *Santa Reveal:* Automatically unlocks on *{{revealDate}}*, once everyone completes Challenge 1.",
@@ -185,7 +185,7 @@ export const WHATSAPP_TEMPLATE_PRESETS: TemplatePreset[] = [
       "",
       "*Important:* Keep identities secret until the official reveal and ensure all dares are workplace-friendly.",
       "",
-      "*Login & Play:*",
+      "*Open Portal & Play:*",
       "{{loginUrl}}",
       "",
       "Happy Secret Santa! 🎅🎁",
@@ -327,10 +327,10 @@ export function resolveTemplateText(
     : "";
 
   const loginStep = trimmedPassword
-    ? "Open the portal link above, sign in with your work email & default password, and set your personal password."
+    ? "Open the portal link above to explore the event landing page, click Sign In to Portal, sign in with your work email & default password, and set your personal password."
     : trimmedActivation
-      ? "Open your personal Activation Link above to verify your email and set your password."
-      : "Open the portal link above and sign in with your work email.";
+      ? "Open the portal link above to explore the event landing page, or use your personal Activation Link above to verify your email and set your password."
+      : "Open the portal link above to explore the event landing page, then click Sign In to Portal and sign in with your work email.";
 
   const joinStep = trimmedInvite
     ? `Enter Invite Code ${trimmedInvite} on the Join Event page.`

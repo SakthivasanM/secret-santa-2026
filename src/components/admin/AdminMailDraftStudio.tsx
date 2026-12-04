@@ -839,7 +839,7 @@ export function AdminMailDraftStudio({
                     id="draftLoginUrl"
                     value={loginUrl}
                     onChange={(e) => setLoginUrl(e.target.value)}
-                    placeholder="https://.../login"
+                    placeholder="https://..."
                     className="h-9 text-xs"
                   />
                 </div>

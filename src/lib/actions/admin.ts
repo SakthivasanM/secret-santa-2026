@@ -1551,7 +1551,7 @@ export async function adminCreateParticipantsAction(input: {
   const baseAppUrl = await getServerAppUrl();
   const initialPassword = parsed.data.defaultPassword;
   const loginUrl = initialPassword
-    ? `${baseAppUrl}/login`
+    ? baseAppUrl
     : enrollDirectly && resolvedMode === "none"
       ? `${baseAppUrl}/dashboard`
       : `${baseAppUrl}/join-event`;

@@ -241,7 +241,7 @@ export function CreateParticipantsCard({
       /\/$/,
       ""
     );
-    const fallbackPath = item.password ? "/login" : "/join-event";
+    const fallbackPath = item.password ? "" : "/join-event";
     return (
       loginUrl ||
       (publicAppUrl

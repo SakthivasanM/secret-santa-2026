@@ -16,7 +16,7 @@ describe("Mail & WhatsApp Draft Templates with Default Password", () => {
     name: "Alice",
     email: "alice@company.com",
     eventName: "Kryptos Secret Santa 2026",
-    loginUrl: "https://santa.kryptos.dev/login",
+    loginUrl: "https://santa.kryptos.dev",
     defaultPassword: "Kryptos@2026",
     inviteCode: "SS26-ALICE123",
     budget: "₹300–₹500",
@@ -32,11 +32,13 @@ describe("Mail & WhatsApp Draft Templates with Default Password", () => {
     expect(subject).toBe(
       "Kryptos Secret Santa 2026 — Your Secret Santa Portal Invite"
     );
-    expect(body).toContain("Portal Link: https://santa.kryptos.dev/login");
+    expect(body).toContain("Portal Link: https://santa.kryptos.dev");
     expect(body).toContain("Work Email: alice@company.com");
     expect(body).toContain("Temporary Password: Kryptos@2026");
     expect(body).toContain("Invite Code: SS26-ALICE123");
-    expect(body).toContain("sign in with your work email & default password");
+    expect(body).toContain(
+      "explore the event landing page, click Sign In to Portal, sign in with your work email & default password"
+    );
     expect(body).toContain("Enter Invite Code SS26-ALICE123 on the Join Event page.");
   });
 
@@ -76,7 +78,7 @@ describe("Mail & WhatsApp Draft Templates with Default Password", () => {
       eventName: "Kryptos Secret Santa 2026",
       subject: "Invite",
       bodyText: "Hi Alice,\n\nWelcome!",
-      ctaUrl: "https://santa.kryptos.dev/login",
+      ctaUrl: "https://santa.kryptos.dev",
       inviteCode: "SS26-ALICE123",
       defaultPassword: "Kryptos@2026",
     });
@@ -123,23 +125,26 @@ describe("Mail & WhatsApp Draft Templates with Default Password", () => {
       email: "bob@company.com",
       password: "Kryptos@2026",
       inviteCode: "SS26-TEAM",
-      loginUrl: "https://santa.kryptos.dev/login",
+      loginUrl: "https://santa.kryptos.dev",
       eventName: "Holiday Exchange",
     });
+    expect(mailText).toContain("Portal Link: https://santa.kryptos.dev");
     expect(mailText).toContain("Temp Password: Kryptos@2026");
     expect(mailText).toContain("Invite Code: SS26-TEAM");
+    expect(mailText).toContain("explore the landing page, then click Sign In to Portal");
 
     const waText = buildParticipantInviteWhatsAppText({
       fullName: "Bob",
       email: "bob@company.com",
       password: "Kryptos@2026",
       inviteCode: "SS26-TEAM",
-      loginUrl: "https://santa.kryptos.dev/login",
+      loginUrl: "https://santa.kryptos.dev",
       eventName: "Holiday Exchange",
     });
     expect(waText).toContain("🔑 *Default Password:* Kryptos@2026");
     expect(waText).toContain("🎟️ *Invite Code:* SS26-TEAM");
-    expect(waText).toContain("🔗 *Portal:* https://santa.kryptos.dev/login");
+    expect(waText).toContain("🔗 *Portal:* https://santa.kryptos.dev");
+    expect(waText).toContain("explore the landing page, then click Sign In to Portal");
   });
 
   it("includes Participant Guide preset with 7-step How to Play for WhatsApp and Mail", () => {
@@ -150,7 +155,9 @@ describe("Mail & WhatsApp Draft Templates with Default Password", () => {
     const waBody = resolveTemplateText(waGuide!.body, baseVars, "whatsapp");
     expect(waBody).toContain("Welcome to *Kryptos Secret Santa 2026!* 🎄");
     expect(waBody).toContain("*How to Play:*");
-    expect(waBody).toContain("1. *Join Event:* Login using your invite code.");
+    expect(waBody).toContain(
+      "1. *Join Event:* Open the portal link, click Sign In to Portal, and join using your invite code."
+    );
     expect(waBody).not.toContain("Admin approval");
     expect(waBody).toContain("2. *Complete Profile:*");
     expect(waBody).toContain("3. *Challenge 1:*");
@@ -171,7 +178,9 @@ describe("Mail & WhatsApp Draft Templates with Default Password", () => {
       "Kryptos Secret Santa 2026 — How to Play & Participant Guide"
     );
     expect(mailBody).toContain("How to Play:");
-    expect(mailBody).toContain("1. Join Event: Login using your invite code.");
+    expect(mailBody).toContain(
+      "1. Join Event: Open the portal link, click Sign In to Portal, and join using your invite code."
+    );
     expect(mailBody).not.toContain("Admin approval");
     expect(mailBody).toContain("7. Gift Received:");
   });

@@ -116,20 +116,20 @@ export function buildParticipantInviteEmailText(params: {
 
   const steps = params.existingAccount
     ? [
-        "1. Sign in with your email and password.",
+        "1. Open the portal link above to explore the landing page, then click Sign In to Portal with your email and password.",
         ...(params.inviteCode
           ? ["2. Paste your Invite Code on the Join Event page."]
           : []),
       ]
     : params.activationUrl
       ? [
-          "1. Open your personal Activation Link above to verify your email and set your password.",
+          "1. Open the portal link above to explore the landing page, or use your personal Activation Link above to verify your email and set your password.",
           ...(params.inviteCode
             ? ["2. Paste your Invite Code on the Join Event page."]
             : ["2. Open your Secret Santa dashboard."]),
         ]
       : [
-          "1. Sign in with your email and temp password.",
+          "1. Open the portal link above to explore the landing page, then click Sign In to Portal with your email and temp password.",
           "2. Set your own password when prompted.",
           ...(params.inviteCode
             ? ["3. Paste your Invite Code on the Join Event page."]
@@ -141,7 +141,7 @@ export function buildParticipantInviteEmailText(params: {
     "",
     `You're invited to ${params.eventName}!`,
     "",
-    `Login: ${params.loginUrl}`,
+    `Portal Link: ${params.loginUrl}`,
     ...credentialLines,
     ...(params.inviteCode ? [`Invite Code: ${params.inviteCode}`] : []),
     "",
@@ -179,20 +179,20 @@ export function buildParticipantInviteWhatsAppText(params: {
 
   const steps = params.existingAccount
     ? [
-        "1. Sign in with your email and password.",
+        "1. Open the portal link above to explore the landing page, then click Sign In to Portal with your email and password.",
         ...(params.inviteCode
           ? ["2. Paste your Invite Code on the Join Event page."]
           : []),
       ]
     : params.activationUrl
       ? [
-          "1. Open your personal Activation Link above to verify your email and set your password.",
+          "1. Open the portal link above to explore the landing page, or use your personal Activation Link above to verify your email and set your password.",
           ...(params.inviteCode
             ? ["2. Paste your Invite Code on the Join Event page."]
             : ["2. Open your Secret Santa dashboard."]),
         ]
       : [
-          "1. Sign in with your email and default password.",
+          "1. Open the portal link above to explore the landing page, then click Sign In to Portal with your email and default password.",
           "2. Set your own personal password when prompted.",
           ...(params.inviteCode
             ? ["3. Paste your Invite Code on the Join Event page."]
