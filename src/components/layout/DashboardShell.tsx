@@ -455,7 +455,7 @@ export function DashboardShell({
   );
 
   return (
-    <div className="min-h-screen flex bg-[#F3F4F6] text-[#101827]">
+    <div className="min-h-screen flex bg-[#F3F4F6] text-[#101827] overflow-x-clip">
       <Snowfall count={12} />
 
       {/* Desktop Sidebar */}
@@ -582,8 +582,8 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main className="flex-1 px-3.5 py-5 sm:px-6 sm:py-8 lg:px-8">
-          <div className="mx-auto max-w-6xl animate-fade-up">{children}</div>
+        <main className="flex-1 min-w-0 px-3.5 py-5 sm:px-6 sm:py-8 lg:px-8">
+          <div className="mx-auto max-w-6xl min-w-0 animate-fade-up">{children}</div>
         </main>
       </div>
 

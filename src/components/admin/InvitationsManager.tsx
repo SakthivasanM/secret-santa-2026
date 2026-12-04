@@ -128,18 +128,20 @@ export function InvitationsManager({
               size="sm"
               variant={codeMode === "single" ? "navy" : "outline"}
               onClick={() => setCodeMode("single")}
+              className="max-w-full h-auto min-h-8 py-1.5 whitespace-normal text-left"
             >
-              <Ticket className="h-3.5 w-3.5" />
-              Single-Use Tickets (1 use each)
+              <Ticket className="h-3.5 w-3.5 shrink-0" />
+              <span>Single-Use Tickets (1 use each)</span>
             </Button>
             <Button
               type="button"
               size="sm"
               variant={codeMode === "shared" ? "navy" : "outline"}
               onClick={() => setCodeMode("shared")}
+              className="max-w-full h-auto min-h-8 py-1.5 whitespace-normal text-left"
             >
-              <Users className="h-3.5 w-3.5" />
-              Shared Team Invite Code (multi-use)
+              <Users className="h-3.5 w-3.5 shrink-0" />
+              <span>Shared Team Invite Code (multi-use)</span>
             </Button>
           </div>
 
@@ -190,13 +192,13 @@ export function InvitationsManager({
             </div>
           ) : null}
 
-          <form action={formAction} className="grid gap-4 sm:grid-cols-2">
+          <form action={formAction} className="grid gap-4 sm:grid-cols-2 min-w-0">
             <input type="hidden" name="eventId" value={eventId} />
 
             {codeMode === "single" ? (
               <>
                 <input type="hidden" name="maxUses" value={1} />
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <Label htmlFor="count">
                     Number of Single-Use Codes (1–30)
                   </Label>
@@ -214,7 +216,7 @@ export function InvitationsManager({
             ) : (
               <>
                 <input type="hidden" name="count" value={1} />
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <Label htmlFor="maxUses">
                     Team Invite Code Max Uses (2–500)
                   </Label>
@@ -235,7 +237,7 @@ export function InvitationsManager({
               </>
             )}
 
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 min-w-0">
               <Label htmlFor="expiresAt">Expiration Date &amp; Time (IST)</Label>
               <DateTimePicker
                 id="expiresAt"
@@ -252,19 +254,25 @@ export function InvitationsManager({
               />
             </div>
 
-            <div className="sm:col-span-2">
-              <Button type="submit" disabled={isPending || !registrationOpen}>
+            <div className="sm:col-span-2 min-w-0">
+              <Button
+                type="submit"
+                disabled={isPending || !registrationOpen}
+                className="w-full sm:w-auto max-w-full h-auto min-h-10 py-2.5 whitespace-normal text-center"
+              >
                 {isPending ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Generating...
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                    <span>Generating...</span>
                   </>
                 ) : (
                   <>
-                    <PlusCircle className="h-4 w-4" />
-                    {codeMode === "shared"
-                      ? `Generate Team Invite Code for ${eventName}`
-                      : `Generate Invitation Codes for ${eventName}`}
+                    <PlusCircle className="h-4 w-4 shrink-0" />
+                    <span className="min-w-0 break-words">
+                      {codeMode === "shared"
+                        ? `Generate Team Invite Code for ${eventName}`
+                        : `Generate Invitation Codes for ${eventName}`}
+                    </span>
                   </>
                 )}
               </Button>

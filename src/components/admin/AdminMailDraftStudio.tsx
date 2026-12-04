@@ -448,7 +448,7 @@ export function AdminMailDraftStudio({
   ]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0">
       {/* Template Presets Bar */}
       <Card
         className={
@@ -516,9 +516,9 @@ export function AdminMailDraftStudio({
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+      <div className="grid gap-6 lg:grid-cols-12 lg:items-start min-w-0">
         {/* Left Column: Recipients & Template Editor */}
-        <div className="space-y-5 lg:col-span-6">
+        <div className="space-y-5 lg:col-span-6 min-w-0">
           {/* Recipient Picker */}
           <Card>
             <CardHeader className="pb-3">
@@ -910,7 +910,7 @@ export function AdminMailDraftStudio({
         </div>
 
         {/* Right Column: Live Interactive Preview & Copy Studio */}
-        <div className="space-y-5 lg:col-span-6 lg:sticky lg:top-24">
+        <div className="space-y-5 lg:col-span-6 lg:sticky lg:top-24 min-w-0">
           <Card
             className={cn(
               "overflow-hidden",
@@ -1087,8 +1087,8 @@ export function AdminMailDraftStudio({
                     </div>
 
                     <div className="p-4 flex justify-end">
-                      <div className="max-w-[92%] rounded-2xl rounded-tr-sm bg-[#D9FDD3] px-3.5 py-2.5 shadow-xs border border-emerald-900/10">
-                        <div className="space-y-1 text-[13px] leading-relaxed text-[#111B21] whitespace-pre-wrap break-words">
+                      <div className="max-w-[92%] min-w-0 rounded-2xl rounded-tr-sm bg-[#D9FDD3] px-3.5 py-2.5 shadow-xs border border-emerald-900/10">
+                        <div className="space-y-1 text-[13px] leading-relaxed text-[#111B21] whitespace-pre-wrap [overflow-wrap:anywhere]">
                           {resolvedBody.split("\n").map((line, idx) => (
                             <div key={idx} className={line === "" ? "h-2" : undefined}>
                               {renderWhatsAppFormattedLine(line, idx)}
@@ -1143,7 +1143,7 @@ export function AdminMailDraftStudio({
                   </div>
                 )
               ) : (
-                <pre className="whitespace-pre-wrap rounded-2xl border border-gray-200 bg-[#F9FAFB] p-4 font-mono text-xs leading-relaxed text-[#101827]">
+                <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl border border-gray-200 bg-[#F9FAFB] p-4 font-mono text-xs leading-relaxed text-[#101827]">
                   {resolvedBody}
                 </pre>
               )}
