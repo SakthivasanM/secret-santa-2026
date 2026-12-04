@@ -103,8 +103,8 @@ export function RevealSettingsForm({
               <CardTitle>Schedule &amp; Reveal Configuration (IST)</CardTitle>
               <CardDescription>
                 Configure your event schedule in IST. Official Secret Santa
-                reveal is strictly Admin-triggered once 100% of approved
-                participants complete Challenge 1.
+                reveal is strictly Admin-triggered and can be launched anytime
+                once pairs are locked.
               </CardDescription>
             </div>
             <Badge variant={revealed ? "success" : "gold"}>
@@ -241,10 +241,12 @@ export function RevealSettingsForm({
                     </p>
                   ) : !challenge1Completed ? (
                     <p>
-                      <strong>Reveal All Secret Santas</strong> stays disabled
-                      until all {challenge1PendingCount} remaining approved
-                      participant(s) complete Challenge 1 ({challenge1TotalCount - challenge1PendingCount}/
-                      {challenge1TotalCount} done).
+                      {challenge1PendingCount} approved participant(s) have not
+                      completed Challenge 1 yet (
+                      {challenge1TotalCount - challenge1PendingCount}/
+                      {challenge1TotalCount} done). You can wait for them or
+                      click <strong>Reveal All Secret Santas</strong> anytime to
+                      reveal immediately.
                     </p>
                   ) : (
                     <p className="text-emerald-800 font-medium">
@@ -260,10 +262,7 @@ export function RevealSettingsForm({
                   type="button"
                   variant="default"
                   disabled={
-                    isRevealing ||
-                    !allocated ||
-                    !allocationLocked ||
-                    !challenge1Completed
+                    isRevealing || !allocated || !allocationLocked
                   }
                   onClick={() => setConfirmRevealOpen(true)}
                 >
@@ -287,10 +286,9 @@ export function RevealSettingsForm({
                       Confirm Global Reveal?
                     </DialogTitle>
                     <DialogDescription>
-                      This will simultaneously reveal every Secret Santa to
-                      their assigned Receiver, set the game stage to{" "}
-                      <strong>SANTA_REVEALED</strong>, and unlock Challenge 2
-                      (Give a Dare).
+                      {challenge1Completed
+                        ? "This will simultaneously reveal every Secret Santa to their assigned Receiver, set the game stage to SANTA_REVEALED, and unlock Challenge 2 (Give a Dare)."
+                        : `${challenge1PendingCount} participant(s) have not completed Challenge 1 yet. Confirming will reveal all Secret Santas immediately, set the game stage to SANTA_REVEALED, and unlock Challenge 2 (Give a Dare).`}
                     </DialogDescription>
                   </DialogHeader>
                   <div className="flex justify-end gap-2 pt-2">

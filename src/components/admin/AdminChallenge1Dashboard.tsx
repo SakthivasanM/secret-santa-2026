@@ -95,8 +95,9 @@ export function AdminChallenge1Dashboard({
               Challenge 1: Find Your Secret Santa — Progress Dashboard
             </CardTitle>
             <CardDescription>
-              Every approved participant must submit Challenge 1 before you can
-              reveal all Secret Santas.
+              Track Challenge 1 guesses and trigger the official Secret Santa
+              reveal anytime once pairs are locked — even if some teammates
+              haven&apos;t guessed yet.
             </CardDescription>
           </div>
 
@@ -115,9 +116,9 @@ export function AdminChallenge1Dashboard({
             {!isRevealed ? (
               <Button
                 type="button"
-                variant={allCompleted && allocationLocked ? "default" : "outline"}
+                variant={allocationLocked ? "gold" : "outline"}
                 disabled={
-                  isPending || !allocationLocked || !allCompleted
+                  isPending || !allocationLocked || totalApproved < 2
                 }
                 onClick={() => setConfirmOpen(true)}
               >
@@ -212,9 +213,10 @@ export function AdminChallenge1Dashboard({
             <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
               <Clock className="h-4 w-4 text-amber-700 shrink-0" />
               <span>
-                <strong>Reveal All Secret Santas</strong> is disabled until all{" "}
-                {pendingCount} remaining participant(s) submit their Challenge 1
-                guess.
+                {pendingCount} approved participant(s) have not submitted
+                Challenge 1 yet. You can still click{" "}
+                <strong>Reveal All Secret Santas</strong> above to reveal
+                early without waiting.
               </span>
             </div>
           ) : (
@@ -313,11 +315,9 @@ export function AdminChallenge1Dashboard({
               Reveal All Secret Santas?
             </DialogTitle>
             <DialogDescription>
-              Confirming will simultaneously reveal every Secret Santa identity
-              for all {totalApproved} approved participants in{" "}
-              <strong>{eventName}</strong>, update the game stage to{" "}
-              <strong>SANTA_REVEALED</strong>, and unlock Challenge 2 (Give a
-              Dare). This action cannot be undone.
+              {allCompleted
+                ? `Confirming will simultaneously reveal every Secret Santa identity for all ${totalApproved} approved participants in ${eventName}, update the game stage to SANTA_REVEALED, and unlock Challenge 2 (Give a Dare). This action cannot be undone.`
+                : `${completedCount}/${totalApproved} approved participants have completed Challenge 1 (${pendingCount} remaining). Confirming now will reveal every Secret Santa identity immediately, close remaining Challenge 1 guesses, and unlock Challenge 2 (Give a Dare).`}
             </DialogDescription>
           </DialogHeader>
 

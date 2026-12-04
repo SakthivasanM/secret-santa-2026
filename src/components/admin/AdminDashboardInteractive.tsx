@@ -115,9 +115,11 @@ export function AdminDashboardInteractive({
       value: revealed ? "Revealed" : "Locked",
       hint: revealed
         ? "All Santas revealed"
-        : ch1Pct === 100 && challenge1Total >= 2
-          ? "Ready for Admin Reveal"
-          : "Requires 100% Challenge 1",
+        : allocationLocked
+          ? ch1Pct === 100 && challenge1Total >= 2
+            ? "Ready for Admin Reveal"
+            : "Admin can reveal anytime"
+          : "Lock pairs first",
       href: "/admin/reveal",
       icon: Sparkles,
       tone: "text-[#B91C31] bg-[#B91C31]/10",
@@ -508,7 +510,11 @@ export function AdminDashboardInteractive({
                 5. Admin Global Reveal
               </span>
               <Badge variant={revealed ? "success" : "gold"}>
-                {revealed ? "Revealed" : "Awaiting Gate"}
+                {revealed
+                  ? "Revealed"
+                  : allocationLocked
+                    ? "Ready to Reveal"
+                    : "Lock Pairs First"}
               </Badge>
             </Link>
 

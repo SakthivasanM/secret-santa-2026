@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Sparkles,
   Lock,
@@ -61,20 +62,22 @@ export function AdminRevealConsole({
   allCompleted: boolean;
   rows: AdminChallenge1Row[];
 }) {
+  const router = useRouter();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  const canReveal = allocationLocked && allCompleted && !isRevealed;
+  const canReveal = allocationLocked && totalApproved >= 2 && !isRevealed;
 
   function handleConfirmReveal() {
     startTransition(async () => {
-      const res = await triggerManualRevealAction(eventId, false);
+      const res = await triggerManualRevealAction(eventId, !allCompleted);
       if (res.ok) {
         toast.success(
           res.message ||
             "All Secret Santas revealed! Challenge 2 is now unlocked."
         );
         setConfirmOpen(false);
+        router.refresh();
       } else {
         toast.error(res.error || "Could not reveal Secret Santas.");
       }
@@ -104,8 +107,9 @@ export function AdminRevealConsole({
             <CardTitle className="text-xl">{eventName}</CardTitle>
             <CardDescription className="mt-1">
               The system never reveals Secret Santas automatically when guesses
-              are submitted. Only an Admin can trigger the official reveal once
-              100% of approved participants have completed Challenge 1.
+              are submitted. An Admin can trigger the official reveal anytime
+              once pairs are locked — whether Challenge 1 is 100% complete or
+              still in progress.
             </CardDescription>
           </div>
 
@@ -168,7 +172,7 @@ export function AdminRevealConsole({
 
             <div className="rounded-xl border border-gray-200 bg-[#F9FAFB] p-3.5">
               <p className="text-xs font-semibold uppercase text-gray-500">
-                Step 2: Find Your Santa (100% Required)
+                Step 2: Find Your Santa (Optional)
               </p>
               <p className="mt-1 text-sm font-bold text-[#101827]">
                 {completedCount}/{totalApproved} Completed ({completionPct}%)
@@ -204,8 +208,10 @@ export function AdminRevealConsole({
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
               <span className="flex items-center gap-2">
                 <SearchCheck className="h-4 w-4 shrink-0" />
-                Waiting for {pendingCount} remaining approved participant(s) to
-                submit Find Your Secret Santa before the Reveal button unlocks.
+                {pendingCount} approved participant(s) have not submitted
+                Challenge 1 yet. You can wait for them or click{" "}
+                <strong>Reveal All Secret Santas</strong> anytime to reveal
+                early.
               </span>
               <Button asChild size="sm" variant="outline">
                 <Link href="/admin/find-your-santa">Monitor Guesses</Link>
@@ -284,12 +290,18 @@ export function AdminRevealConsole({
           <DialogHeader>
             <DialogTitle>Reveal All Secret Santas Now?</DialogTitle>
             <DialogDescription>
-              All {totalApproved} approved participants have completed Challenge 1.
-              Confirming will simultaneously reveal every participant&apos;s
-              assigned Secret Santa, record your reveal timestamp, notify everyone,
-              and unlock Challenge 2 (Give a Dare).
+              {allCompleted
+                ? `All ${totalApproved} approved participants have completed Challenge 1. Confirming will simultaneously reveal every participant's assigned Secret Santa, record your reveal timestamp, notify everyone, and unlock Challenge 2 (Give a Dare).`
+                : `${completedCount} of ${totalApproved} approved participants have completed Challenge 1 (${pendingCount} remaining). Confirming will immediately reveal every participant's assigned Secret Santa, close remaining Challenge 1 guesses, notify everyone, and unlock Challenge 2 (Give a Dare).`}
             </DialogDescription>
           </DialogHeader>
+          {!allCompleted ? (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+              Early Reveal: {pendingCount} participant(s) have not submitted
+              Find Your Secret Santa yet. They will still see their revealed
+              Secret Santa and move directly to Challenge 2.
+            </div>
+          ) : null}
           <div className="flex justify-end gap-2 pt-3">
             <Button
               type="button"
@@ -313,7 +325,9 @@ export function AdminRevealConsole({
               ) : (
                 <>
                   <Sparkles className="h-4 w-4" />
-                  Confirm Global Reveal
+                  {allCompleted
+                    ? "Confirm Global Reveal"
+                    : "Reveal All Anyway"}
                 </>
               )}
             </Button>

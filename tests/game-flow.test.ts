@@ -26,6 +26,7 @@ const {
   mockAdminAuth,
   mockGetParticipant,
   mockFrom,
+  mockServiceFrom,
 } = vi.hoisted(() => {
   const mockRpc = vi.fn();
   const mockUserAuth = vi.fn();
@@ -36,12 +37,14 @@ const {
   const mockEq1 = vi.fn(() => ({ eq: mockEq2 }));
   const mockSelect = vi.fn(() => ({ eq: mockEq1 }));
   const mockFrom = vi.fn(() => ({ select: mockSelect }));
+  const mockServiceFrom = vi.fn();
   return {
     mockRpc,
     mockUserAuth,
     mockAdminAuth,
     mockGetParticipant,
     mockFrom,
+    mockServiceFrom,
   };
 });
 
@@ -67,7 +70,9 @@ vi.mock("@/lib/supabase/server", () => ({
     rpc: mockRpc,
     from: mockFrom,
   })),
-  createServiceRoleClient: vi.fn(() => ({})),
+  createServiceRoleClient: vi.fn(() => ({
+    from: mockServiceFrom,
+  })),
 }));
 
 import {
@@ -548,5 +553,91 @@ describe("Secret Santa Updated Game Flow (15 Scenarios)", () => {
     expect(sql).toContain("COALESCE(v_gift_status, 'planning') <> 'delivered'");
     expect(sql).toContain("SECURITY DEFINER");
     expect(sql).toContain("SET search_path TO ''");
+  });
+
+  it("allows admin global reveal with or without Challenge 1 completed (SQL 0018 & service-role fallback)", async () => {
+    const sql0018Path = path.resolve(
+      __dirname,
+      "../supabase/migrations/0018_allow_admin_reveal_anytime.sql"
+    );
+    const sql0018 = fs.readFileSync(sql0018Path, "utf8");
+    expect(sql0018).toContain("IF NOT COALESCE(p_force, FALSE) AND v_completed_count < v_approved_count THEN");
+    expect(sql0018).toContain("IF v_approved_count < 2 THEN");
+    expect(sql0018).toContain("NOT COALESCE(v_event.allocation_locked, FALSE)");
+
+    process.env.SUPABASE_SECRET_KEY = "sb_secret_test";
+    mockAdminAuth.mockResolvedValueOnce({
+      userId: "99999999-9999-4999-8999-999999999999",
+      email: "admin@company.com",
+      role: "admin",
+    });
+
+    mockRpc.mockResolvedValueOnce({
+      data: {
+        ok: false,
+        error:
+          "Cannot reveal yet: 24 approved participant(s) have not completed Challenge 1 (Find Your Secret Santa).",
+      },
+      error: null,
+    });
+
+    const eventsUpdateEq = vi.fn().mockResolvedValue({ error: null });
+    mockServiceFrom.mockImplementation((table: string) => {
+      if (table === "events") {
+        return {
+          select: () => ({
+            eq: () => ({
+              single: vi.fn().mockResolvedValue({
+                data: {
+                  id: EVENT_ID,
+                  name: "Development Team Secret Santa 2026",
+                  event_status: "active",
+                  game_stage: "ALLOCATION_LOCKED",
+                  allocation_locked: true,
+                  revealed_at: null,
+                },
+                error: null,
+              }),
+            }),
+          }),
+          update: () => ({ eq: eventsUpdateEq }),
+        };
+      }
+      if (table === "santa_assignments") {
+        return {
+          select: () => ({
+            eq: vi.fn().mockResolvedValue({ count: 26, error: null }),
+          }),
+        };
+      }
+      if (table === "event_participants") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: vi.fn().mockResolvedValue({
+                data: [{ user_id: USER_A }, { user_id: USER_B }],
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === "santa_game_progress") {
+        return {
+          update: () => ({
+            eq: () => ({
+              is: vi.fn().mockResolvedValue({ error: null }),
+            }),
+          }),
+        };
+      }
+      return {
+        insert: vi.fn().mockResolvedValue({ error: null }),
+      };
+    });
+
+    const res = await triggerManualRevealAction(EVENT_ID, true);
+    expect(res.ok).toBe(true);
+    expect(eventsUpdateEq).toHaveBeenCalledWith("id", EVENT_ID);
   });
 });

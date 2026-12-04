@@ -150,6 +150,69 @@ export function buildParticipantInviteEmailText(params: {
   ].join("\n");
 }
 
+export function buildParticipantInviteWhatsAppText(params: {
+  fullName: string;
+  email: string;
+  password?: string | null;
+  activationUrl?: string | null;
+  inviteCode: string | null;
+  loginUrl: string;
+  eventName: string;
+  existingAccount?: boolean;
+}): string {
+  const credentialLines = params.existingAccount
+    ? [
+        `📧 *Email:* ${params.email}`,
+        "🔑 *Password:* Use your existing portal password",
+      ]
+    : params.activationUrl
+      ? [
+          `📧 *Email:* ${params.email}`,
+          `🔐 *Activation Link (Set Password):* ${params.activationUrl}`,
+        ]
+      : [
+          `📧 *Email:* ${params.email}`,
+          ...(params.password
+            ? [`🔑 *Default Password:* ${params.password}`]
+            : []),
+        ];
+
+  const steps = params.existingAccount
+    ? [
+        "1. Sign in with your email and password.",
+        ...(params.inviteCode
+          ? ["2. Paste your Invite Code on the Join Event page."]
+          : []),
+      ]
+    : params.activationUrl
+      ? [
+          "1. Open your personal Activation Link above to verify your email and set your password.",
+          ...(params.inviteCode
+            ? ["2. Paste your Invite Code on the Join Event page."]
+            : ["2. Open your Secret Santa dashboard."]),
+        ]
+      : [
+          "1. Sign in with your email and default password.",
+          "2. Set your own personal password when prompted.",
+          ...(params.inviteCode
+            ? ["3. Paste your Invite Code on the Join Event page."]
+            : []),
+        ];
+
+  return [
+    `🎄 *${params.eventName} — Secret Santa Invite!*`,
+    "",
+    `Hi ${params.fullName}, you're invited to *${params.eventName}*!`,
+    "",
+    `🔗 *Portal:* ${params.loginUrl}`,
+    ...credentialLines,
+    ...(params.inviteCode ? [`🎟️ *Invite Code:* ${params.inviteCode}`] : []),
+    "",
+    "*Steps:*",
+    ...steps,
+  ].join("\n");
+}
+
 /**
  * Computes a valid ISO expiration timestamp for auto-generated invite tickets.
  * When `startAt` is still in the future, clamps expiry just before event start;

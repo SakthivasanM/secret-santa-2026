@@ -1,19 +1,15 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Mail } from "lucide-react";
-import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
-import { getSupabaseSecretKey } from "@/lib/env";
-import { getServerAppUrl } from "@/lib/server-url";
-import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
+import {
+  loadAdminDraftStudioData,
+  type AdminDraftSearchParams,
+} from "@/lib/admin-drafts";
 import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { AdminMailDraftStudio } from "@/components/admin/AdminMailDraftStudio";
+import { SectionTabs } from "@/components/layout/SectionTabs";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
-import { formatINR, formatISTDateTime } from "@/lib/utils";
-import type {
-  AdminParticipantRow,
-  InvitationCodeSummary,
-} from "@/lib/types/database";
 
 export const metadata: Metadata = {
   title: "Manual Mail Drafts",
@@ -22,22 +18,11 @@ export const metadata: Metadata = {
 async function AdminMailDraftsContent({
   searchParams,
 }: {
-  searchParams: Promise<{
-    to?: string;
-    name?: string;
-    inviteCode?: string;
-    activationUrl?: string;
-  }>;
+  searchParams: Promise<AdminDraftSearchParams>;
 }) {
-  await requireAdminUser();
-  const [{ selectedEvent: activeEvent, events }, params, baseAppUrl] =
-    await Promise.all([
-      getAdminSelectedEvent(),
-      searchParams,
-      getServerAppUrl(),
-    ]);
+  const data = await loadAdminDraftStudioData(searchParams);
 
-  if (!activeEvent) {
+  if (!data.activeEvent) {
     return (
       <EmptyState
         icon={Mail}
@@ -49,49 +34,6 @@ async function AdminMailDraftsContent({
     );
   }
 
-  const supabase = await createClient();
-  const [{ data: partRows }, { data: codeRows }] = await Promise.all([
-    supabase.rpc("admin_get_participants", { p_event_id: activeEvent.id }),
-    supabase.rpc("admin_get_invitation_codes", { p_event_id: activeEvent.id }),
-  ]);
-
-  const rawParticipants = (
-    Array.isArray(partRows) ? partRows : []
-  ) as AdminParticipantRow[];
-  let participants = rawParticipants;
-
-  if (
-    rawParticipants.length > 0 &&
-    rawParticipants.some((p) => !p.email) &&
-    getSupabaseSecretKey()
-  ) {
-    try {
-      const adminClient = createServiceRoleClient();
-      const { data: usersData } = await adminClient.auth.admin.listUsers({
-        page: 1,
-        perPage: 1000,
-      });
-      const emailById = new Map(
-        (usersData?.users ?? []).map((u) => [u.id, u.email ?? null])
-      );
-      participants = rawParticipants.map((participant) => ({
-        ...participant,
-        email: participant.email ?? emailById.get(participant.user_id) ?? null,
-      }));
-    } catch {
-      // Non-fatal fallback
-    }
-  }
-
-  const activeCodes = (
-    (Array.isArray(codeRows) ? codeRows : []) as InvitationCodeSummary[]
-  ).filter((c) => c.is_active);
-
-  const budgetLabel = `${formatINR(activeEvent.gift_budget_min ?? 300)}–${formatINR(
-    activeEvent.gift_budget_max ?? 500
-  )}`;
-  const revealDateLabel = formatISTDateTime(activeEvent.reveal_at);
-
   return (
     <div className="space-y-6">
       <div>
@@ -102,30 +44,40 @@ async function AdminMailDraftsContent({
           Manual Mail Drafts
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
-          Edit recipients, subject, and message templates interactively for{" "}
-          <strong className="text-[#101827]">{activeEvent.name}</strong>, then
-          copy formatted or plain text into your mail client.
+          Edit recipients, subject, default password, and message templates
+          interactively for{" "}
+          <strong className="text-[#101827]">{data.activeEvent.name}</strong>,
+          then copy formatted or plain text into your mail client.
         </p>
       </div>
 
+      <SectionTabs
+        tabs={[
+          { href: "/admin/mail-drafts", label: "Mail Drafts" },
+          { href: "/admin/whatsapp-drafts", label: "WhatsApp Drafts" },
+        ]}
+      />
+
       <AdminEventSwitcher
-        events={events}
-        selectedEventId={activeEvent.id}
+        events={data.events}
+        selectedEventId={data.activeEvent.id}
         label="Drafting Mail For"
       />
 
       <AdminMailDraftStudio
-        key={activeEvent.id}
-        eventName={activeEvent.name}
-        budgetLabel={budgetLabel}
-        revealDateLabel={revealDateLabel}
-        defaultLoginUrl={`${baseAppUrl}/login`}
-        participants={participants}
-        activeInviteCodes={activeCodes}
-        initialTo={params.to ?? ""}
-        initialName={params.name ?? ""}
-        initialInviteCode={params.inviteCode ?? ""}
-        initialActivationUrl={params.activationUrl ?? ""}
+        key={`mail-${data.activeEvent.id}`}
+        channel="mail"
+        eventName={data.activeEvent.name}
+        budgetLabel={data.budgetLabel}
+        revealDateLabel={data.revealDateLabel}
+        defaultLoginUrl={data.defaultLoginUrl}
+        participants={data.participants}
+        activeInviteCodes={data.activeInviteCodes}
+        initialTo={data.initialTo}
+        initialName={data.initialName}
+        initialInviteCode={data.initialInviteCode}
+        initialActivationUrl={data.initialActivationUrl}
+        initialDefaultPassword={data.initialDefaultPassword}
       />
     </div>
   );
@@ -134,12 +86,7 @@ async function AdminMailDraftsContent({
 export default function AdminMailDraftsPage({
   searchParams,
 }: {
-  searchParams: Promise<{
-    to?: string;
-    name?: string;
-    inviteCode?: string;
-    activationUrl?: string;
-  }>;
+  searchParams: Promise<AdminDraftSearchParams>;
 }) {
   return (
     <Suspense fallback={<DashboardSkeleton />}>

@@ -1110,6 +1110,7 @@ export async function deleteEventAction(
   revalidatePath("/admin/invitations");
   revalidatePath("/admin/settings");
   revalidatePath("/admin/mail-drafts");
+  revalidatePath("/admin/whatsapp-drafts");
   revalidatePath("/", "layout");
 
   const deletedName = deletedRows?.[0]?.name;
@@ -1121,11 +1122,137 @@ export async function deleteEventAction(
   };
 }
 
+async function forceRevealEventWithServiceRole(
+  eventId: string,
+  adminUserId: string
+): Promise<{ ok: boolean; already_revealed?: boolean; error?: string }> {
+  const adminClient = createServiceRoleClient();
+  const { data: eventRow, error: eventErr } = await adminClient
+    .from("events")
+    .select("id, name, event_status, game_stage, allocation_locked, revealed_at")
+    .eq("id", eventId)
+    .single<{
+      id: string;
+      name: string;
+      event_status: EventStatus;
+      game_stage: string | null;
+      allocation_locked: boolean | null;
+      revealed_at: string | null;
+    }>();
+
+  if (eventErr || !eventRow) {
+    return { ok: false, error: eventErr?.message || "Event not found." };
+  }
+
+  if (
+    eventRow.game_stage === "SANTA_REVEALED" ||
+    eventRow.game_stage === "COMPLETED" ||
+    ((eventRow.event_status === "revealed" ||
+      eventRow.event_status === "completed") &&
+      Boolean(eventRow.revealed_at))
+  ) {
+    return { ok: true, already_revealed: true };
+  }
+
+  if (eventRow.event_status === "cancelled") {
+    return { ok: false, error: "Cannot reveal a cancelled event." };
+  }
+
+  if (!eventRow.allocation_locked) {
+    return {
+      ok: false,
+      error: "Confirm and lock the allocation before revealing Secret Santas.",
+    };
+  }
+
+  const [{ count: assignmentCount }, { data: approvedRows }] = await Promise.all([
+    adminClient
+      .from("santa_assignments")
+      .select("id", { count: "exact", head: true })
+      .eq("event_id", eventId),
+    adminClient
+      .from("event_participants")
+      .select("user_id")
+      .eq("event_id", eventId)
+      .eq("approval_status", "approved"),
+  ]);
+
+  if ((assignmentCount ?? 0) < 2) {
+    return {
+      ok: false,
+      error: "Valid Secret Santa assignments do not exist yet.",
+    };
+  }
+
+  const approvedUserIds = (approvedRows ?? []).map((row) => row.user_id);
+  if (approvedUserIds.length < 2) {
+    return {
+      ok: false,
+      error:
+        "At least 2 approved participants are required before revealing Secret Santas.",
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+
+  await adminClient
+    .from("santa_game_progress")
+    .update({ santa_revealed_at: nowIso })
+    .eq("event_id", eventId)
+    .is("santa_revealed_at", null);
+
+  const { error: updateErr } = await adminClient
+    .from("events")
+    .update({
+      event_status: "revealed",
+      game_stage: "SANTA_REVEALED",
+      revealed_at: nowIso,
+      revealed_by: adminUserId,
+      registration_open: false,
+    })
+    .eq("id", eventId);
+
+  if (updateErr) {
+    return { ok: false, error: updateErr.message };
+  }
+
+  // Non-fatal notification & audit fan-out matching reveal_event_santa RPC
+  try {
+    await adminClient.from("notifications").insert(
+      approvedUserIds.map((userId) => ({
+        event_id: eventId,
+        recipient_id: userId,
+        type: "santa_revealed",
+        title: "Secret Santas have been revealed!",
+        message: `The official reveal for ${eventRow.name} is live! Discover who your Secret Santa is and unlock Challenge 2.`,
+        action_url: "/my-secret-santa",
+        created_by: adminUserId,
+      }))
+    );
+    await adminClient.from("game_audit_logs").insert({
+      event_id: eventId,
+      actor_id: adminUserId,
+      action: "global_santa_reveal",
+      target_id: eventId,
+      metadata: {
+        revealed_at: nowIso,
+        assignment_count: assignmentCount ?? 0,
+        forced_override: true,
+        approved_count: approvedUserIds.length,
+      },
+    });
+  } catch {
+    // Reveal already persisted cleanly; ignore non-critical notification/audit error
+  }
+
+  return { ok: true, already_revealed: false };
+}
+
 export async function triggerManualRevealAction(
   eventId: string,
   force: boolean
 ): Promise<SimpleActionResult> {
-  await requireAdminUser();
+  const admin = await requireAdminUser();
   const parsedId = uuidSchema.safeParse(eventId);
   if (!parsedId.success) {
     return { ok: false, error: "Invalid event ID." };
@@ -1141,7 +1268,16 @@ export async function triggerManualRevealAction(
     return { ok: false, error: error.message };
   }
 
-  const res = data as { ok: boolean; error?: string; already_revealed?: boolean };
+  let res = data as { ok: boolean; error?: string; already_revealed?: boolean };
+  if (
+    !res?.ok &&
+    force &&
+    res?.error?.toLowerCase().includes("have not completed challenge 1") &&
+    getSupabaseSecretKey()
+  ) {
+    res = await forceRevealEventWithServiceRole(parsedId.data, admin.userId);
+  }
+
   if (!res?.ok) {
     return { ok: false, error: res?.error || "Reveal could not be triggered." };
   }
@@ -1727,6 +1863,7 @@ export async function adminCreateParticipantsAction(input: {
   revalidatePath("/admin/invitations");
   revalidatePath("/admin/notifications");
   revalidatePath("/admin/mail-drafts");
+  revalidatePath("/admin/whatsapp-drafts");
   revalidatePath("/admin/dashboard");
 
   if (createdCount === 0) {

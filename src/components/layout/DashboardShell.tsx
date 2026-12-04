@@ -113,6 +113,7 @@ const ADMIN_ROUTE_TITLES: Array<{ href: string; label: string }> = [
   { href: "/admin/dares", label: "Dare Management" },
   { href: "/admin/gifts", label: "Gift Progress" },
   { href: "/admin/mail-drafts", label: "Manual Mail Drafts" },
+  { href: "/admin/whatsapp-drafts", label: "WhatsApp Drafts" },
 ];
 
 function getAdminNavItems(): NavItem[] {
@@ -148,8 +149,9 @@ function getAdminNavItems(): NavItem[] {
     },
     {
       href: "/admin/mail-drafts",
-      label: "Mail Drafts",
+      label: "Mail & WhatsApp",
       icon: Mail,
+      matchPaths: ["/admin/mail-drafts", "/admin/whatsapp-drafts"],
     },
   ];
 }

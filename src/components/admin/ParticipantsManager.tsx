@@ -15,6 +15,7 @@ import {
   KeyRound,
   Copy,
   Mail,
+  MessageCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -39,6 +40,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { buildDraftPageHref } from "@/lib/draft-templates";
 import { formatISTDateTime, getAvatarUrl, getInitials } from "@/lib/utils";
 import type { AdminParticipantRow } from "@/lib/types/database";
 
@@ -65,6 +67,7 @@ export function ParticipantsManager({
     email: string;
     url: string;
     isInitialActivation: boolean;
+    tempPassword?: string;
   } | null>(null);
   const [tempPasswordInput, setTempPasswordInput] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -210,13 +213,17 @@ export function ParticipantsManager({
   function handleSetTempPassword(e: React.FormEvent) {
     e.preventDefault();
     if (!activationInfo) return;
+    const trimmedPassword = tempPasswordInput.trim();
     startTransition(async () => {
       const res = await adminSetParticipantTempPasswordAction({
         userId: activationInfo.userId,
-        tempPassword: tempPasswordInput,
+        tempPassword: trimmedPassword,
       });
       if (res.ok) {
         toast.success(res.message || "Temporary password updated.");
+        setActivationInfo((prev) =>
+          prev ? { ...prev, tempPassword: trimmedPassword } : prev
+        );
         setTempPasswordInput("");
       } else {
         toast.error(res.error || "Could not set temporary password.");
@@ -666,6 +673,15 @@ export function ParticipantsManager({
                     in immediately on <code className="font-mono">/login</code>{" "}
                     and choose a personal password on first sign-in.
                   </p>
+                  {activationInfo.tempPassword ? (
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] text-emerald-900">
+                      Temporary password ready:{" "}
+                      <code className="font-mono font-bold">
+                        {activationInfo.tempPassword}
+                      </code>{" "}
+                      — included automatically in Mail &amp; WhatsApp Drafts below.
+                    </div>
+                  ) : null}
                 </form>
 
                 <div className="rounded-xl bg-[#F3F4F6] p-3 text-xs">
@@ -685,13 +701,31 @@ export function ParticipantsManager({
                     <Copy className="h-3.5 w-3.5" />
                     Copy Link
                   </Button>
-                  <Button asChild>
+                  <Button asChild variant="outline">
                     <Link
-                      href={`/admin/mail-drafts?${new URLSearchParams({
+                      href={buildDraftPageHref("whatsapp", {
                         to: activationInfo.email,
                         name: activationInfo.name,
-                        activationUrl: activationInfo.url,
-                      }).toString()}`}
+                        activationUrl: activationInfo.tempPassword
+                          ? undefined
+                          : activationInfo.url,
+                        defaultPassword: activationInfo.tempPassword,
+                      })}
+                    >
+                      <MessageCircle className="h-3.5 w-3.5 text-emerald-700" />
+                      Open in WhatsApp Drafts
+                    </Link>
+                  </Button>
+                  <Button asChild>
+                    <Link
+                      href={buildDraftPageHref("mail", {
+                        to: activationInfo.email,
+                        name: activationInfo.name,
+                        activationUrl: activationInfo.tempPassword
+                          ? undefined
+                          : activationInfo.url,
+                        defaultPassword: activationInfo.tempPassword,
+                      })}
                     >
                       <Mail className="h-3.5 w-3.5" />
                       Open in Mail Drafts

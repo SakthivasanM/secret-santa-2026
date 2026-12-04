@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   UserPlus,
   Mail,
+  MessageCircle,
   Copy,
   Download,
   Loader2,
@@ -45,7 +46,12 @@ import {
 } from "@/components/ui/card";
 import { LoadingModal } from "@/components/ui/loading-modal";
 import {
+  buildDraftPageHref,
+  type DraftChannel,
+} from "@/lib/draft-templates";
+import {
   buildParticipantInviteEmailText,
+  buildParticipantInviteWhatsAppText,
   deriveFirstNameFromEmail,
 } from "@/lib/utils";
 import type { SecretSantaEvent } from "@/lib/types/database";
@@ -230,45 +236,60 @@ export function CreateParticipantsCard({
     });
   }
 
-  function getMailBody(item: CreatedParticipantEntry) {
+  function getResolvedLoginUrl(item: CreatedParticipantEntry) {
     const publicAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(
       /\/$/,
       ""
     );
     const fallbackPath = item.password ? "/login" : "/join-event";
-    const resolvedLoginUrl =
+    return (
       loginUrl ||
       (publicAppUrl
         ? `${publicAppUrl}${fallbackPath}`
         : typeof window !== "undefined"
           ? `${window.location.origin}${fallbackPath}`
-          : fallbackPath);
+          : fallbackPath)
+    );
+  }
 
-    return buildParticipantInviteEmailText({
+  function getInviteMessageBody(
+    item: CreatedParticipantEntry,
+    channel: DraftChannel
+  ) {
+    const payload = {
       fullName: item.fullName,
       email: item.email,
       password: item.password ?? null,
       activationUrl: item.activationUrl ?? null,
       inviteCode: item.inviteCode,
-      loginUrl: resolvedLoginUrl,
+      loginUrl: getResolvedLoginUrl(item),
       eventName,
       existingAccount: item.existingAccount,
+    };
+    return channel === "whatsapp"
+      ? buildParticipantInviteWhatsAppText(payload)
+      : buildParticipantInviteEmailText(payload);
+  }
+
+  function getDraftHref(item: CreatedParticipantEntry, channel: DraftChannel) {
+    return buildDraftPageHref(channel, {
+      to: item.email,
+      name: item.fullName,
+      inviteCode: item.inviteCode,
+      activationUrl: item.activationUrl,
+      defaultPassword: item.password,
     });
   }
 
-  function getMailDraftHref(item: CreatedParticipantEntry) {
-    const query = new URLSearchParams();
-    query.set("to", item.email);
-    query.set("name", item.fullName);
-    if (item.inviteCode) query.set("inviteCode", item.inviteCode);
-    if (item.activationUrl) query.set("activationUrl", item.activationUrl);
-    return `/admin/mail-drafts?${query.toString()}`;
-  }
-
-  async function handleCopyMail(item: CreatedParticipantEntry) {
+  async function handleCopyInvite(
+    item: CreatedParticipantEntry,
+    channel: DraftChannel
+  ) {
     try {
-      await navigator.clipboard.writeText(getMailBody(item));
-      toast.success(`Copied invite details for ${item.fullName}`);
+      await navigator.clipboard.writeText(getInviteMessageBody(item, channel));
+      toast.success(
+        `Copied ${channel === "whatsapp" ? "WhatsApp" : "mail"} invite for ${item.fullName}`
+      );
     } catch {
       toast.error("Unable to copy to clipboard.");
     }
@@ -764,15 +785,30 @@ export function CreateParticipantsCard({
                           type="button"
                           size="sm"
                           variant="outline"
-                          onClick={() => handleCopyMail(item)}
+                          onClick={() => handleCopyInvite(item, "mail")}
                         >
                           <Copy className="h-3.5 w-3.5" />
                           Copy Invite
                         </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleCopyInvite(item, "whatsapp")}
+                        >
+                          <MessageCircle className="h-3.5 w-3.5 text-emerald-700" />
+                          Copy WhatsApp
+                        </Button>
                         <Button asChild size="sm" variant="outline">
-                          <Link href={getMailDraftHref(item)}>
+                          <Link href={getDraftHref(item, "mail")}>
                             <Mail className="h-3.5 w-3.5" />
                             Draft Mail
+                          </Link>
+                        </Button>
+                        <Button asChild size="sm" variant="outline">
+                          <Link href={getDraftHref(item, "whatsapp")}>
+                            <MessageCircle className="h-3.5 w-3.5 text-emerald-700" />
+                            Draft WhatsApp
                           </Link>
                         </Button>
                       </div>

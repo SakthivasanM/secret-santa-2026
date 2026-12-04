@@ -60,8 +60,8 @@ async function AdminRevealContent() {
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
           Initiate the simultaneous official Secret Santa reveal for{" "}
-          <strong className="text-[#101827]">{activeEvent.name}</strong> once
-          everyone completes Challenge 1.
+          <strong className="text-[#101827]">{activeEvent.name}</strong> anytime
+          after pairs are locked — with or without Challenge 1 completed.
         </p>
       </div>
 

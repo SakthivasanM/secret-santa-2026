@@ -3,10 +3,15 @@
 import { useMemo, useRef, useState } from "react";
 import {
   Check,
+  CheckCheck,
   Copy,
+  ExternalLink,
   Eye,
   FileText,
+  KeyRound,
   Mail,
+  MessageCircle,
+  Phone,
   RotateCcw,
   Search,
   Sparkles,
@@ -35,249 +40,40 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  cn,
-  getAvatarUrl,
-  getInitials,
-} from "@/lib/utils";
+  buildFormattedEmailHtml,
+  buildWhatsAppShareUrl,
+  getTemplatePresets,
+  PLACEHOLDER_TOKENS,
+  resolveTemplateText,
+  type DraftChannel,
+  type TemplatePresetKey,
+} from "@/lib/draft-templates";
+import { cn, getAvatarUrl, getInitials } from "@/lib/utils";
 import type {
   AdminParticipantRow,
   InvitationCodeSummary,
 } from "@/lib/types/database";
 
-type TemplatePresetKey =
-  | "invite"
-  | "challenge1"
-  | "reveal"
-  | "gifts"
-  | "custom";
-
-interface TemplatePreset {
-  key: TemplatePresetKey;
-  label: string;
-  description: string;
-  subject: string;
-  body: string;
-}
-
-const TEMPLATE_PRESETS: TemplatePreset[] = [
-  {
-    key: "invite",
-    label: "Event Invite",
-    description: "Share portal link, email & optional invite code",
-    subject: "{{eventName}} — Your Secret Santa Portal Invite",
-    body: [
-      "Hi {{name}},",
-      "",
-      "You're invited to {{eventName}}!",
-      "",
-      "Portal Link: {{loginUrl}}",
-      "Work Email: {{email}}",
-      "{{inviteLine}}",
-      "{{activationLine}}",
-      "",
-      "Quick Steps:",
-      "1. Open the portal link above and sign in with your work email.",
-      "2. {{joinStep}}",
-      "3. Update your profile & wishlist (Gift Budget: {{budget}}).",
-      "",
-      "Happy gifting!",
-    ].join("\n"),
-  },
-  {
-    key: "challenge1",
-    label: "Challenge 1 Reminder",
-    description: "Nudge teammates to submit Find Your Secret Santa",
-    subject: "[Action Needed] {{eventName}} — Guess Your Secret Santa!",
-    body: [
-      "Hi {{name}},",
-      "",
-      "Secret Santa pairs are locked for {{eventName}}!",
-      "",
-      "Open Challenge 1 (Find Your Secret Santa) and submit your guess:",
-      "{{loginUrl}}",
-      "",
-      "Once 100% of approved teammates submit their guess, we will unlock the official global reveal!",
-    ].join("\n"),
-  },
-  {
-    key: "reveal",
-    label: "Reveal & Dare Live",
-    description: "Announce global reveal & Challenge 2 dares",
-    subject: "{{eventName}} — Secret Santas Revealed & Dare Challenge Open!",
-    body: [
-      "Hi {{name}},",
-      "",
-      "The official Secret Santa reveal for {{eventName}} is now LIVE!",
-      "",
-      "Sign in to discover who your Secret Santa is and complete your workplace dare:",
-      "{{loginUrl}}",
-      "",
-      "Gift Budget: {{budget}} | Target Ceremony: {{revealDate}}",
-    ].join("\n"),
-  },
-  {
-    key: "gifts",
-    label: "Gift Check-in",
-    description: "Remind Santas to update delivery & receipt status",
-    subject: "{{eventName}} — Gift Preparation & Delivery Reminder",
-    body: [
-      "Hi {{name}},",
-      "",
-      "Friendly reminder for {{eventName}}!",
-      "",
-      "Once your Receiver's dare is approved, update your gift milestone (Planning -> Purchased -> Wrapped -> Delivered) in the portal:",
-      "{{loginUrl}}",
-      "",
-      "Gift Budget: {{budget}}",
-    ].join("\n"),
-  },
-  {
-    key: "custom",
-    label: "Custom Draft",
-    description: "Start from a clean editable template",
-    subject: "{{eventName}} — Team Update",
-    body: ["Hi {{name}},", "", "", "", "Portal: {{loginUrl}}"].join("\n"),
-  },
-];
-
-const PLACEHOLDER_TOKENS = [
-  { token: "{{name}}", label: "Name" },
-  { token: "{{email}}", label: "Email" },
-  { token: "{{eventName}}", label: "Event" },
-  { token: "{{loginUrl}}", label: "Portal URL" },
-  { token: "{{inviteCode}}", label: "Invite Code" },
-  { token: "{{budget}}", label: "Budget" },
-  { token: "{{revealDate}}", label: "Reveal Date" },
-  { token: "{{activationUrl}}", label: "Activation Link" },
-];
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function sanitizeHttpUrl(rawUrl: string): string {
-  try {
-    const parsed = new URL(rawUrl.trim());
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return parsed.toString();
-    }
-  } catch {
-    // Ignore invalid URL
-  }
-  return "#";
-}
-
-function resolveTemplateText(
-  template: string,
-  vars: {
-    name: string;
-    email: string;
-    eventName: string;
-    loginUrl: string;
-    inviteCode: string;
-    budget: string;
-    revealDate: string;
-    activationUrl: string;
-  }
-): string {
-  const inviteLine = vars.inviteCode.trim()
-    ? `Invite Code: ${vars.inviteCode.trim()}`
-    : "";
-  const activationLine = vars.activationUrl.trim()
-    ? `Personal Activation Link: ${vars.activationUrl.trim()}`
-    : "";
-  const joinStep = vars.inviteCode.trim()
-    ? `Enter Invite Code ${vars.inviteCode.trim()} on the Join Event page.`
-    : "Check your 5-stage Secret Santa dashboard.";
-
-  const replaced = template
-    .replace(/\{\{name\}\}/g, vars.name || "Teammate")
-    .replace(/\{\{email\}\}/g, vars.email || "")
-    .replace(/\{\{eventName\}\}/g, vars.eventName)
-    .replace(/\{\{loginUrl\}\}/g, vars.loginUrl)
-    .replace(/\{\{inviteCode\}\}/g, vars.inviteCode.trim() || "(none)")
-    .replace(/\{\{budget\}\}/g, vars.budget)
-    .replace(/\{\{revealDate\}\}/g, vars.revealDate)
-    .replace(/\{\{activationUrl\}\}/g, vars.activationUrl.trim() || vars.loginUrl)
-    .replace(/\{\{inviteLine\}\}/g, inviteLine)
-    .replace(/\{\{activationLine\}\}/g, activationLine)
-    .replace(/\{\{joinStep\}\}/g, joinStep);
-
-  return replaced.replace(/\n{3,}/g, "\n\n").trim();
-}
-
-function buildFormattedEmailHtml({
-  eventName,
-  subject,
-  bodyText,
-  ctaUrl,
-  inviteCode,
-}: {
-  eventName: string;
-  subject: string;
-  bodyText: string;
-  ctaUrl: string;
-  inviteCode: string;
-}): string {
-  const safeEvent = escapeHtml(eventName);
-  const safeSubject = escapeHtml(subject);
-  const safeCta = escapeHtml(sanitizeHttpUrl(ctaUrl));
-  const safeInvite = inviteCode.trim() ? escapeHtml(inviteCode.trim()) : "";
-  const paragraphs = bodyText
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .filter(Boolean)
-    .map(
-      (block) =>
-        `<p style="margin: 0 0 12px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; line-height: 22px; color: #374151;">${escapeHtml(
-          block
-        ).replace(/\n/g, "<br />")}</p>`
-    )
-    .join("");
-
-  const inviteBadgeHtml = safeInvite
-    ? `<div style="margin: 14px 0; padding: 12px 14px; background-color: #FFFDF7; border: 1px solid #D6A84B; border-radius: 10px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;">
-         <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #6B7280;">Invite Code</div>
-         <div style="margin-top: 4px; font-family: 'Courier New', Consolas, monospace; font-size: 16px; font-weight: 800; color: #B91C31;">${safeInvite}</div>
-       </div>`
-    : "";
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <title>${safeSubject}</title>
-</head>
-<body style="margin: 0; padding: 16px; background-color: #F3F4F6;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 560px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; overflow: hidden;">
-    <tr>
-      <td bgcolor="#B91C31" style="height: 4px; background-color: #B91C31; font-size: 0; line-height: 0;">&nbsp;</td>
-    </tr>
-    <tr>
-      <td style="padding: 24px 28px;">
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #B91C31; margin-bottom: 6px;">
-          ${safeEvent}
-        </div>
-        ${paragraphs}
-        ${inviteBadgeHtml}
-        <div style="margin-top: 18px;">
-          <a href="${safeCta}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 10px 20px; background-color: #B91C31; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; font-weight: 700; text-decoration: none; border-radius: 8px;">
-            Open Secret Santa Portal &rarr;
-          </a>
-        </div>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+function renderWhatsAppFormattedLine(line: string, lineIdx: number) {
+  const parts = line.split(/(\*[^*\n]+\*)/g);
+  return (
+    <span key={lineIdx}>
+      {parts.map((part, partIdx) => {
+        if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+          return (
+            <strong key={partIdx} className="font-bold text-[#111B21]">
+              {part.slice(1, -1)}
+            </strong>
+          );
+        }
+        return <span key={partIdx}>{part}</span>;
+      })}
+    </span>
+  );
 }
 
 export function AdminMailDraftStudio({
+  channel = "mail",
   eventName,
   budgetLabel,
   revealDateLabel,
@@ -288,7 +84,9 @@ export function AdminMailDraftStudio({
   initialName = "",
   initialInviteCode = "",
   initialActivationUrl = "",
+  initialDefaultPassword = "",
 }: {
+  channel?: DraftChannel;
   eventName: string;
   budgetLabel: string;
   revealDateLabel: string;
@@ -299,23 +97,29 @@ export function AdminMailDraftStudio({
   initialName?: string;
   initialInviteCode?: string;
   initialActivationUrl?: string;
+  initialDefaultPassword?: string;
 }) {
+  const isWhatsApp = channel === "whatsapp";
+  const presets = useMemo(() => getTemplatePresets(channel), [channel]);
+
   const [presetKey, setPresetKey] = useState<TemplatePresetKey>("invite");
   const [toInput, setToInput] = useState<string>(initialTo);
   const [previewNameOverride, setPreviewNameOverride] = useState<string>(
     initialName
   );
   const [subjectTemplate, setSubjectTemplate] = useState<string>(
-    TEMPLATE_PRESETS[0].subject
+    presets[0].subject
   );
-  const [bodyTemplate, setBodyTemplate] = useState<string>(
-    TEMPLATE_PRESETS[0].body
-  );
+  const [bodyTemplate, setBodyTemplate] = useState<string>(presets[0].body);
   const [loginUrl, setLoginUrl] = useState<string>(defaultLoginUrl);
+  const [defaultPassword, setDefaultPassword] = useState<string>(
+    initialDefaultPassword
+  );
   const [inviteCode, setInviteCode] = useState<string>(initialInviteCode);
   const [activationUrl, setActivationUrl] = useState<string>(
     initialActivationUrl
   );
+  const [whatsappPhone, setWhatsappPhone] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<
     "all" | "approved" | "pending"
@@ -388,23 +192,33 @@ export function AdminMailDraftStudio({
 
   const resolvedSubject = useMemo(
     () =>
-      resolveTemplateText(subjectTemplate, {
-        name: activePreviewPerson.name,
-        email: activePreviewPerson.email,
-        eventName,
-        loginUrl,
-        inviteCode,
-        budget: budgetLabel,
-        revealDate: revealDateLabel,
-        activationUrl,
-      }),
+      isWhatsApp
+        ? ""
+        : resolveTemplateText(
+            subjectTemplate,
+            {
+              name: activePreviewPerson.name,
+              email: activePreviewPerson.email,
+              eventName,
+              loginUrl,
+              defaultPassword,
+              inviteCode,
+              budget: budgetLabel,
+              revealDate: revealDateLabel,
+              activationUrl,
+            },
+            channel
+          ),
     [
       activationUrl,
       activePreviewPerson.email,
       activePreviewPerson.name,
       budgetLabel,
+      channel,
+      defaultPassword,
       eventName,
       inviteCode,
+      isWhatsApp,
       loginUrl,
       revealDateLabel,
       subjectTemplate,
@@ -413,22 +227,29 @@ export function AdminMailDraftStudio({
 
   const resolvedBody = useMemo(
     () =>
-      resolveTemplateText(bodyTemplate, {
-        name: activePreviewPerson.name,
-        email: activePreviewPerson.email,
-        eventName,
-        loginUrl,
-        inviteCode,
-        budget: budgetLabel,
-        revealDate: revealDateLabel,
-        activationUrl,
-      }),
+      resolveTemplateText(
+        bodyTemplate,
+        {
+          name: activePreviewPerson.name,
+          email: activePreviewPerson.email,
+          eventName,
+          loginUrl,
+          defaultPassword,
+          inviteCode,
+          budget: budgetLabel,
+          revealDate: revealDateLabel,
+          activationUrl,
+        },
+        channel
+      ),
     [
       activationUrl,
       activePreviewPerson.email,
       activePreviewPerson.name,
       bodyTemplate,
       budgetLabel,
+      channel,
+      defaultPassword,
       eventName,
       inviteCode,
       loginUrl,
@@ -469,6 +290,7 @@ export function AdminMailDraftStudio({
       bodyText: opts.bodyText,
       ctaUrl: primaryCtaUrl,
       inviteCode,
+      defaultPassword,
     });
     try {
       if (
@@ -496,7 +318,7 @@ export function AdminMailDraftStudio({
   }
 
   function handleSelectPreset(nextKey: TemplatePresetKey) {
-    const preset = TEMPLATE_PRESETS.find((p) => p.key === nextKey);
+    const preset = presets.find((p) => p.key === nextKey);
     if (!preset) return;
     setPresetKey(nextKey);
     setSubjectTemplate(preset.subject);
@@ -504,8 +326,7 @@ export function AdminMailDraftStudio({
   }
 
   function handleResetTemplate() {
-    const preset =
-      TEMPLATE_PRESETS.find((p) => p.key === presetKey) ?? TEMPLATE_PRESETS[0];
+    const preset = presets.find((p) => p.key === presetKey) ?? presets[0];
     setSubjectTemplate(preset.subject);
     setBodyTemplate(preset.body);
     toast.success(`Reset "${preset.label}" template.`);
@@ -544,7 +365,7 @@ export function AdminMailDraftStudio({
     setPreviewNameOverride(emails.length > 1 ? "Team" : "");
     toast.success(
       emails.length > 0
-        ? `Added ${emails.length} ${group} email(s) to To.`
+        ? `Added ${emails.length} ${group} teammate(s) to recipients.`
         : `No ${group} participants with email found.`
     );
   }
@@ -573,6 +394,8 @@ export function AdminMailDraftStudio({
     resolvedBody
   )}`;
 
+  const whatsappHref = buildWhatsAppShareUrl(resolvedBody, whatsappPhone);
+
   const fullCopyBundle = [
     `To: ${selectedEmailList.join(", ") || activePreviewPerson.email}`,
     `Subject: ${resolvedSubject}`,
@@ -580,20 +403,75 @@ export function AdminMailDraftStudio({
     resolvedBody,
   ].join("\n");
 
+  const personalizedRecipientDrafts = useMemo(() => {
+    if (selectedEmailList.length <= 1) return [];
+    return selectedEmailList.map((email) => {
+      const matched = participantByEmail.get(email.toLowerCase());
+      const personName =
+        matched?.display_name || email.split("@")[0] || "Teammate";
+      const vars = {
+        name: personName,
+        email,
+        eventName,
+        loginUrl,
+        defaultPassword,
+        inviteCode,
+        budget: budgetLabel,
+        revealDate: revealDateLabel,
+        activationUrl,
+      };
+      const personSubject = isWhatsApp
+        ? ""
+        : resolveTemplateText(subjectTemplate, vars, channel);
+      const personBody = resolveTemplateText(bodyTemplate, vars, channel);
+      return {
+        email,
+        personName,
+        personSubject,
+        personBody,
+      };
+    });
+  }, [
+    activationUrl,
+    bodyTemplate,
+    budgetLabel,
+    channel,
+    defaultPassword,
+    eventName,
+    inviteCode,
+    isWhatsApp,
+    loginUrl,
+    participantByEmail,
+    revealDateLabel,
+    selectedEmailList,
+    subjectTemplate,
+  ]);
+
   return (
     <div className="space-y-6">
       {/* Template Presets Bar */}
-      <Card className="border-[#D6A84B]/35">
+      <Card
+        className={
+          isWhatsApp ? "border-emerald-300/60" : "border-[#D6A84B]/35"
+        }
+      >
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle className="flex items-center gap-2 text-lg">
-                <Sparkles className="h-4 w-4 text-[#B91C31]" />
-                Interactive Mail Templates
+                {isWhatsApp ? (
+                  <MessageCircle className="h-4 w-4 text-emerald-700" />
+                ) : (
+                  <Sparkles className="h-4 w-4 text-[#B91C31]" />
+                )}
+                {isWhatsApp
+                  ? "Interactive WhatsApp Templates"
+                  : "Interactive Mail Templates"}
               </CardTitle>
               <CardDescription>
-                Pick a preset, edit the To, Subject, and Message template
-                interactively, and copy formatted or plain text in one click.
+                {isWhatsApp
+                  ? "Pick a preset, customize the WhatsApp message & default password, preview the chat bubble, and copy or open WhatsApp in one click."
+                  : "Pick a preset, edit the To, Subject, Default Password, and Message template interactively, and copy formatted or plain text in one click."}
               </CardDescription>
             </div>
             <Button
@@ -609,7 +487,7 @@ export function AdminMailDraftStudio({
         </CardHeader>
         <CardContent>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-            {TEMPLATE_PRESETS.map((preset) => {
+            {presets.map((preset) => {
               const active = presetKey === preset.key;
               return (
                 <button
@@ -619,7 +497,9 @@ export function AdminMailDraftStudio({
                   className={cn(
                     "rounded-xl border p-3 text-left transition-all cursor-pointer",
                     active
-                      ? "border-[#B91C31] bg-[#B91C31]/5 ring-1 ring-[#B91C31]"
+                      ? isWhatsApp
+                        ? "border-emerald-600 bg-emerald-50/70 ring-1 ring-emerald-600"
+                        : "border-[#B91C31] bg-[#B91C31]/5 ring-1 ring-[#B91C31]"
                       : "border-gray-200 bg-[#F9FAFB] hover:bg-gray-100"
                   )}
                 >
@@ -644,8 +524,15 @@ export function AdminMailDraftStudio({
             <CardHeader className="pb-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Users className="h-4 w-4 text-[#B91C31]" />
-                  1. Select Recipients (To)
+                  <Users
+                    className={cn(
+                      "h-4 w-4",
+                      isWhatsApp ? "text-emerald-700" : "text-[#B91C31]"
+                    )}
+                  />
+                  {isWhatsApp
+                    ? "1. Select Recipients (Teammates)"
+                    : "1. Select Recipients (To)"}
                 </CardTitle>
                 <Badge variant="gold">
                   {selectedEmailList.length} Selected
@@ -714,7 +601,7 @@ export function AdminMailDraftStudio({
                 {filteredParticipants.length === 0 ? (
                   <p className="py-4 text-center text-xs text-[#4B5563]">
                     No participants with email match your filter. You can still
-                    type any email directly in the To box below.
+                    type any email directly below.
                   </p>
                 ) : (
                   filteredParticipants.map((p) => {
@@ -729,7 +616,9 @@ export function AdminMailDraftStudio({
                         className={cn(
                           "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer",
                           checked
-                            ? "bg-[#B91C31]/10 text-[#101827] ring-1 ring-[#B91C31]/30"
+                            ? isWhatsApp
+                              ? "bg-emerald-50 text-[#101827] ring-1 ring-emerald-500/40"
+                              : "bg-[#B91C31]/10 text-[#101827] ring-1 ring-[#B91C31]/30"
                             : "hover:bg-white text-[#101827]"
                         )}
                       >
@@ -762,7 +651,14 @@ export function AdminMailDraftStudio({
                             {p.approval_status}
                           </Badge>
                           {checked ? (
-                            <Check className="h-3.5 w-3.5 text-[#B91C31]" />
+                            <Check
+                              className={cn(
+                                "h-3.5 w-3.5",
+                                isWhatsApp
+                                  ? "text-emerald-700"
+                                  : "text-[#B91C31]"
+                              )}
+                            />
                           ) : null}
                         </span>
                       </button>
@@ -773,14 +669,22 @@ export function AdminMailDraftStudio({
 
               <div className="space-y-1.5 pt-1">
                 <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="draftToEmails">To Email(s)</Label>
+                  <Label htmlFor="draftToEmails">
+                    {isWhatsApp
+                      ? "Recipient Email(s) for {{email}}"
+                      : "To Email(s)"}
+                  </Label>
                   <Button
                     type="button"
                     size="sm"
                     variant="ghost"
                     className="h-7 px-2 text-xs"
                     onClick={() =>
-                      void copyPlain("to", selectedEmailList.join(", "), "To email(s)")
+                      void copyPlain(
+                        "to",
+                        selectedEmailList.join(", "),
+                        "Recipient email(s)"
+                      )
                     }
                   >
                     {copiedKey === "to" ? (
@@ -788,7 +692,7 @@ export function AdminMailDraftStudio({
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
-                    Copy To
+                    Copy
                   </Button>
                 </div>
                 <Input
@@ -798,6 +702,25 @@ export function AdminMailDraftStudio({
                   placeholder="alice@company.com, bob@company.com"
                 />
               </div>
+
+              {isWhatsApp ? (
+                <div className="space-y-1.5 pt-1">
+                  <Label
+                    htmlFor="draftWhatsappPhone"
+                    className="flex items-center gap-1.5 text-xs"
+                  >
+                    <Phone className="h-3.5 w-3.5 text-emerald-700" />
+                    WhatsApp Number (Optional, for direct wa.me chat)
+                  </Label>
+                  <Input
+                    id="draftWhatsappPhone"
+                    value={whatsappPhone}
+                    onChange={(e) => setWhatsappPhone(e.target.value)}
+                    placeholder="e.g. +91 98765 43210 (leave blank to pick chat in WhatsApp)"
+                    className="h-9 text-xs"
+                  />
+                </div>
+              ) : null}
             </CardContent>
           </Card>
 
@@ -805,42 +728,53 @@ export function AdminMailDraftStudio({
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-base">
-                <FileText className="h-4 w-4 text-[#B91C31]" />
-                2. Edit Subject &amp; Body Template
+                <FileText
+                  className={cn(
+                    "h-4 w-4",
+                    isWhatsApp ? "text-emerald-700" : "text-[#B91C31]"
+                  )}
+                />
+                {isWhatsApp
+                  ? "2. Edit WhatsApp Message & Credentials"
+                  : "2. Edit Subject, Credentials & Body Template"}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="draftSubject">Subject Template</Label>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 px-2 text-xs"
-                    onClick={() =>
-                      void copyPlain("subject", resolvedSubject, "Subject")
-                    }
-                  >
-                    {copiedKey === "subject" ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                    Copy Subject
-                  </Button>
+              {!isWhatsApp ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="draftSubject">Subject Template</Label>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-xs"
+                      onClick={() =>
+                        void copyPlain("subject", resolvedSubject, "Subject")
+                      }
+                    >
+                      {copiedKey === "subject" ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      Copy Subject
+                    </Button>
+                  </div>
+                  <Input
+                    id="draftSubject"
+                    value={subjectTemplate}
+                    onChange={(e) => setSubjectTemplate(e.target.value)}
+                    placeholder="Enter email subject..."
+                  />
                 </div>
-                <Input
-                  id="draftSubject"
-                  value={subjectTemplate}
-                  onChange={(e) => setSubjectTemplate(e.target.value)}
-                  placeholder="Enter email subject..."
-                />
-              </div>
+              ) : null}
 
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Label htmlFor="draftBody">Message Template</Label>
+                  <Label htmlFor="draftBody">
+                    {isWhatsApp ? "WhatsApp Message Template" : "Message Template"}
+                  </Label>
                   <Button
                     type="button"
                     size="sm"
@@ -876,7 +810,7 @@ export function AdminMailDraftStudio({
                 <Textarea
                   ref={bodyRef}
                   id="draftBody"
-                  rows={10}
+                  rows={isWhatsApp ? 11 : 10}
                   value={bodyTemplate}
                   onChange={(e) => setBodyTemplate(e.target.value)}
                   className="font-mono text-xs leading-relaxed"
@@ -907,6 +841,23 @@ export function AdminMailDraftStudio({
                     onChange={(e) => setLoginUrl(e.target.value)}
                     placeholder="https://.../login"
                     className="h-9 text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1 sm:col-span-2">
+                  <Label
+                    htmlFor="draftDefaultPassword"
+                    className="flex items-center gap-1.5 text-xs"
+                  >
+                    <KeyRound className="h-3.5 w-3.5 text-[#B91C31]" />
+                    Default / Temporary Password ({"{{defaultPassword}}"})
+                  </Label>
+                  <Input
+                    id="draftDefaultPassword"
+                    value={defaultPassword}
+                    onChange={(e) => setDefaultPassword(e.target.value)}
+                    placeholder="Optional default password (e.g. Kryptos@2026)"
+                    className="h-9 font-mono text-xs"
                   />
                 </div>
 
@@ -960,17 +911,34 @@ export function AdminMailDraftStudio({
 
         {/* Right Column: Live Interactive Preview & Copy Studio */}
         <div className="space-y-5 lg:col-span-6 lg:sticky lg:top-24">
-          <Card className="border-[#D6A84B]/40 overflow-hidden">
-            <div className="h-1.5 bg-gradient-to-r from-[#B91C31] via-[#D6A84B] to-[#101827]" />
+          <Card
+            className={cn(
+              "overflow-hidden",
+              isWhatsApp ? "border-emerald-300/70" : "border-[#D6A84B]/40"
+            )}
+          >
+            <div
+              className={cn(
+                "h-1.5 bg-gradient-to-r",
+                isWhatsApp
+                  ? "from-[#075E54] via-[#25D366] to-[#128C7E]"
+                  : "from-[#B91C31] via-[#D6A84B] to-[#101827]"
+              )}
+            />
             <CardHeader className="pb-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <CardTitle className="flex items-center gap-2 text-base">
-                    <Eye className="h-4 w-4 text-[#B91C31]" />
+                    <Eye
+                      className={cn(
+                        "h-4 w-4",
+                        isWhatsApp ? "text-emerald-700" : "text-[#B91C31]"
+                      )}
+                    />
                     3. Live Preview &amp; Copy
                   </CardTitle>
                   <CardDescription>
-                    Updates live as you edit To, Subject, or Body.
+                    Updates live as you edit recipients, password, or message.
                   </CardDescription>
                 </div>
 
@@ -985,7 +953,7 @@ export function AdminMailDraftStudio({
                         : "text-[#4B5563]"
                     )}
                   >
-                    Formatted Card
+                    {isWhatsApp ? "WhatsApp Bubble" : "Formatted Card"}
                   </button>
                   <button
                     type="button"
@@ -1004,11 +972,13 @@ export function AdminMailDraftStudio({
             </CardHeader>
 
             <CardContent className="space-y-4">
-              {/* Envelope Preview */}
+              {/* Envelope / Recipient Preview */}
               <div className="rounded-xl border border-gray-200 bg-[#F9FAFB] p-3 text-xs space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 truncate">
-                    <span className="font-semibold text-[#4B5563]">To: </span>
+                    <span className="font-semibold text-[#4B5563]">
+                      {isWhatsApp ? "Recipient(s): " : "To: "}
+                    </span>
                     <span className="font-medium text-[#101827]">
                       {selectedEmailList.join(", ") || "No recipient selected yet"}
                     </span>
@@ -1019,70 +989,159 @@ export function AdminMailDraftStudio({
                       void copyPlain(
                         "preview-to",
                         selectedEmailList.join(", "),
-                        "To email(s)"
+                        "Recipient email(s)"
                       )
                     }
-                    className="shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold text-[#B91C31] hover:bg-[#B91C31]/10"
+                    className={cn(
+                      "shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold",
+                      isWhatsApp
+                        ? "text-emerald-700 hover:bg-emerald-50"
+                        : "text-[#B91C31] hover:bg-[#B91C31]/10"
+                    )}
                   >
                     {copiedKey === "preview-to" ? "Copied" : "Copy"}
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 border-t border-gray-200/80 pt-2">
-                  <div className="min-w-0">
-                    <span className="font-semibold text-[#4B5563]">
-                      Subject:{" "}
-                    </span>
-                    <span className="font-bold text-[#101827]">
-                      {resolvedSubject}
-                    </span>
+                {!isWhatsApp ? (
+                  <div className="flex items-center justify-between gap-2 border-t border-gray-200/80 pt-2">
+                    <div className="min-w-0">
+                      <span className="font-semibold text-[#4B5563]">
+                        Subject:{" "}
+                      </span>
+                      <span className="font-bold text-[#101827]">
+                        {resolvedSubject}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void copyPlain(
+                          "preview-sub",
+                          resolvedSubject,
+                          "Subject"
+                        )
+                      }
+                      className="shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold text-[#B91C31] hover:bg-[#B91C31]/10"
+                    >
+                      {copiedKey === "preview-sub" ? "Copied" : "Copy"}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void copyPlain(
-                        "preview-sub",
-                        resolvedSubject,
-                        "Subject"
-                      )
-                    }
-                    className="shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold text-[#B91C31] hover:bg-[#B91C31]/10"
-                  >
-                    {copiedKey === "preview-sub" ? "Copied" : "Copy"}
-                  </button>
-                </div>
+                ) : null}
+
+                {defaultPassword.trim() ? (
+                  <div className="flex items-center justify-between gap-2 border-t border-gray-200/80 pt-2">
+                    <div className="min-w-0 truncate">
+                      <span className="font-semibold text-[#4B5563]">
+                        Default Password:{" "}
+                      </span>
+                      <code className="rounded bg-white px-1.5 py-0.5 font-mono font-bold text-[#101827] border border-gray-200">
+                        {defaultPassword.trim()}
+                      </code>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void copyPlain(
+                          "preview-pw",
+                          defaultPassword.trim(),
+                          "Default password"
+                        )
+                      }
+                      className={cn(
+                        "shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold",
+                        isWhatsApp
+                          ? "text-emerald-700 hover:bg-emerald-50"
+                          : "text-[#B91C31] hover:bg-[#B91C31]/10"
+                      )}
+                    >
+                      {copiedKey === "preview-pw" ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                ) : null}
               </div>
 
               {/* Body Preview */}
               {previewMode === "formatted" ? (
-                <div className="rounded-2xl border border-[#E5E7EB] bg-[#F3F4F6] p-4">
-                  <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-white shadow-sm">
-                    <div className="h-1 bg-[#B91C31]" />
-                    <div className="p-5 space-y-3">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#B91C31]">
-                        {eventName}
-                      </p>
-                      <div className="space-y-2.5 text-sm leading-relaxed text-[#374151] whitespace-pre-line">
-                        {resolvedBody}
-                      </div>
-                      {inviteCode.trim() ? (
-                        <div className="rounded-xl border border-[#D6A84B]/60 bg-[#FFFDF7] p-3">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#4B5563]">
-                            Invite Code
+                isWhatsApp ? (
+                  <div className="overflow-hidden rounded-2xl border border-emerald-200 bg-[#EFEAE2] shadow-sm">
+                    <div className="flex items-center justify-between bg-[#075E54] px-4 py-2.5 text-white">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15">
+                          <MessageCircle className="h-4 w-4 text-white" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold">
+                            {activePreviewPerson.name}
                           </p>
-                          <p className="mt-0.5 font-mono text-base font-extrabold text-[#B91C31]">
-                            {inviteCode.trim()}
+                          <p className="truncate text-[10px] text-emerald-100">
+                            {eventName} • WhatsApp Draft
                           </p>
                         </div>
+                      </div>
+                      {whatsappPhone.trim() ? (
+                        <Badge className="bg-white/15 text-white border-0 text-[10px]">
+                          {whatsappPhone.trim()}
+                        </Badge>
                       ) : null}
-                      <div className="pt-1">
-                        <span className="inline-flex items-center rounded-lg bg-[#B91C31] px-4 py-2 text-xs font-bold text-white">
-                          Open Secret Santa Portal →
-                        </span>
+                    </div>
+
+                    <div className="p-4 flex justify-end">
+                      <div className="max-w-[92%] rounded-2xl rounded-tr-sm bg-[#D9FDD3] px-3.5 py-2.5 shadow-xs border border-emerald-900/10">
+                        <div className="space-y-1 text-[13px] leading-relaxed text-[#111B21] whitespace-pre-wrap break-words">
+                          {resolvedBody.split("\n").map((line, idx) => (
+                            <div key={idx} className={line === "" ? "h-2" : undefined}>
+                              {renderWhatsAppFormattedLine(line, idx)}
+                            </div>
+                          ))}
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-end gap-1 text-[10px] text-[#667781]">
+                          <span>Ready to send</span>
+                          <CheckCheck className="h-3.5 w-3.5 text-[#53BDEB]" />
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="rounded-2xl border border-[#E5E7EB] bg-[#F3F4F6] p-4">
+                    <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-white shadow-sm">
+                      <div className="h-1 bg-[#B91C31]" />
+                      <div className="p-5 space-y-3">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#B91C31]">
+                          {eventName}
+                        </p>
+                        <div className="space-y-2.5 text-sm leading-relaxed text-[#374151] whitespace-pre-line">
+                          {resolvedBody}
+                        </div>
+                        {defaultPassword.trim() ? (
+                          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                              Temporary Default Password
+                            </p>
+                            <p className="mt-0.5 font-mono text-base font-extrabold text-[#101827]">
+                              {defaultPassword.trim()}
+                            </p>
+                          </div>
+                        ) : null}
+                        {inviteCode.trim() ? (
+                          <div className="rounded-xl border border-[#D6A84B]/60 bg-[#FFFDF7] p-3">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#4B5563]">
+                              Invite Code
+                            </p>
+                            <p className="mt-0.5 font-mono text-base font-extrabold text-[#B91C31]">
+                              {inviteCode.trim()}
+                            </p>
+                          </div>
+                        ) : null}
+                        <div className="pt-1">
+                          <span className="inline-flex items-center rounded-lg bg-[#B91C31] px-4 py-2 text-xs font-bold text-white">
+                            Open Secret Santa Portal →
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )
               ) : (
                 <pre className="whitespace-pre-wrap rounded-2xl border border-gray-200 bg-[#F9FAFB] p-4 font-mono text-xs leading-relaxed text-[#101827]">
                   {resolvedBody}
@@ -1090,164 +1149,238 @@ export function AdminMailDraftStudio({
               )}
 
               {/* Copy & Launch Actions */}
-              <div className="flex flex-wrap gap-2 pt-1">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() =>
-                    void copyRichHtml("rich-html", {
-                      subject: resolvedSubject,
-                      bodyText: resolvedBody,
-                      label: "Formatted email",
-                    })
-                  }
-                >
-                  {copiedKey === "rich-html" ? (
-                    <Check className="h-3.5 w-3.5" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  Copy Formatted Template
-                </Button>
+              {isWhatsApp ? (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                    onClick={() =>
+                      void copyPlain(
+                        "wa-message",
+                        resolvedBody,
+                        "WhatsApp message"
+                      )
+                    }
+                  >
+                    {copiedKey === "wa-message" ? (
+                      <Check className="h-3.5 w-3.5" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    Copy WhatsApp Message
+                  </Button>
 
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    void copyPlain("plain-body", resolvedBody, "Plain text body")
-                  }
-                >
-                  {copiedKey === "plain-body" ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  Copy Text
-                </Button>
+                  <Button asChild size="sm" variant="gold">
+                    <a
+                      href={whatsappHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      Open in WhatsApp
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() =>
+                      void copyRichHtml("rich-html", {
+                        subject: resolvedSubject,
+                        bodyText: resolvedBody,
+                        label: "Formatted email",
+                      })
+                    }
+                  >
+                    {copiedKey === "rich-html" ? (
+                      <Check className="h-3.5 w-3.5" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    Copy Formatted Template
+                  </Button>
 
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    void copyPlain(
-                      "copy-all",
-                      fullCopyBundle,
-                      "To + Subject + Body"
-                    )
-                  }
-                >
-                  {copiedKey === "copy-all" ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  Copy All
-                </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      void copyPlain("plain-body", resolvedBody, "Plain text body")
+                    }
+                  >
+                    {copiedKey === "plain-body" ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    Copy Text
+                  </Button>
 
-                <Button asChild size="sm" variant="gold">
-                  <a href={mailtoHref}>
-                    <Mail className="h-3.5 w-3.5" />
-                    Open Mail App
-                  </a>
-                </Button>
-              </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      void copyPlain(
+                        "copy-all",
+                        fullCopyBundle,
+                        "To + Subject + Body"
+                      )
+                    }
+                  >
+                    {copiedKey === "copy-all" ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    Copy All
+                  </Button>
+
+                  <Button asChild size="sm" variant="gold">
+                    <a href={mailtoHref}>
+                      <Mail className="h-3.5 w-3.5" />
+                      Open Mail App
+                    </a>
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
 
           {/* Personalized Per-Recipient Quick Copy when multiple emails selected */}
-          {selectedEmailList.length > 1 ? (
+          {personalizedRecipientDrafts.length > 0 ? (
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-sm">
-                  Personalized Drafts ({selectedEmailList.length} Recipients)
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Copy or open a personalized mail with each teammate&apos;s own{" "}
-                  <code>{"{{name}}"}</code> and <code>{"{{email}}"}</code>.
-                </CardDescription>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle className="text-sm">
+                      Personalized Drafts ({personalizedRecipientDrafts.length}{" "}
+                      Recipients)
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      {isWhatsApp
+                        ? "Copy or launch a personalized WhatsApp message with each teammate's own "
+                        : "Copy or open a personalized mail with each teammate's own "}
+                      <code>{"{{name}}"}</code> and <code>{"{{email}}"}</code>.
+                    </CardDescription>
+                  </div>
+                  {isWhatsApp ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2.5 text-[11px]"
+                      onClick={() =>
+                        void copyPlain(
+                          "wa-all-personalized",
+                          personalizedRecipientDrafts
+                            .map(
+                              (d) =>
+                                `--- ${d.personName} (${d.email}) ---\n${d.personBody}`
+                            )
+                            .join("\n\n"),
+                          "All personalized WhatsApp drafts"
+                        )
+                      }
+                    >
+                      {copiedKey === "wa-all-personalized" ? (
+                        <Check className="h-3 w-3 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
+                      Copy All Drafts
+                    </Button>
+                  ) : null}
+                </div>
               </CardHeader>
               <CardContent className="max-h-72 overflow-y-auto space-y-2">
-                {selectedEmailList.map((email) => {
-                  const matched = participantByEmail.get(email.toLowerCase());
-                  const personName =
-                    matched?.display_name || email.split("@")[0] || "Teammate";
-                  const personSubject = resolveTemplateText(subjectTemplate, {
-                    name: personName,
-                    email,
-                    eventName,
-                    loginUrl,
-                    inviteCode,
-                    budget: budgetLabel,
-                    revealDate: revealDateLabel,
-                    activationUrl,
-                  });
-                  const personBody = resolveTemplateText(bodyTemplate, {
-                    name: personName,
-                    email,
-                    eventName,
-                    loginUrl,
-                    inviteCode,
-                    budget: budgetLabel,
-                    revealDate: revealDateLabel,
-                    activationUrl,
-                  });
-                  const personMailto = `mailto:${encodeURIComponent(
-                    email
-                  )}?subject=${encodeURIComponent(
-                    personSubject
-                  )}&body=${encodeURIComponent(personBody)}`;
+                {personalizedRecipientDrafts.map(
+                  ({ email, personName, personSubject, personBody }) => {
+                    const personMailto = `mailto:${encodeURIComponent(
+                      email
+                    )}?subject=${encodeURIComponent(
+                      personSubject
+                    )}&body=${encodeURIComponent(personBody)}`;
+                    const personWaHref = buildWhatsAppShareUrl(personBody);
 
-                  return (
-                    <div
-                      key={email}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200 bg-[#F9FAFB] px-3 py-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-bold text-[#101827] truncate">
-                          {personName}
-                        </p>
-                        <p className="text-[11px] text-[#4B5563] truncate">
-                          {email}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2 text-[11px]"
-                          onClick={() =>
-                            void copyRichHtml(`row-${email}`, {
-                              subject: personSubject,
-                              bodyText: personBody,
-                              label: `Draft for ${personName}`,
-                            })
-                          }
-                        >
-                          {copiedKey === `row-${email}` ? (
-                            <Check className="h-3 w-3 text-emerald-600" />
+                    return (
+                      <div
+                        key={email}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200 bg-[#F9FAFB] px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold text-[#101827] truncate">
+                            {personName}
+                          </p>
+                          <p className="text-[11px] text-[#4B5563] truncate">
+                            {email}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2 text-[11px]"
+                            onClick={() =>
+                              isWhatsApp
+                                ? void copyPlain(
+                                    `row-${email}`,
+                                    personBody,
+                                    `WhatsApp draft for ${personName}`
+                                  )
+                                : void copyRichHtml(`row-${email}`, {
+                                    subject: personSubject,
+                                    bodyText: personBody,
+                                    label: `Draft for ${personName}`,
+                                  })
+                            }
+                          >
+                            {copiedKey === `row-${email}` ? (
+                              <Check className="h-3 w-3 text-emerald-600" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                            Copy
+                          </Button>
+                          {isWhatsApp ? (
+                            <Button
+                              asChild
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-[11px] text-emerald-700 hover:text-emerald-800"
+                            >
+                              <a
+                                href={personWaHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <MessageCircle className="h-3 w-3" />
+                                WhatsApp
+                              </a>
+                            </Button>
                           ) : (
-                            <Copy className="h-3 w-3" />
+                            <Button
+                              asChild
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-[11px]"
+                            >
+                              <a href={personMailto}>
+                                <Mail className="h-3 w-3" />
+                                Mail App
+                              </a>
+                            </Button>
                           )}
-                          Copy
-                        </Button>
-                        <Button
-                          asChild
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 px-2 text-[11px]"
-                        >
-                          <a href={personMailto}>
-                            <Mail className="h-3 w-3" />
-                            Mail App
-                          </a>
-                        </Button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  }
+                )}
               </CardContent>
             </Card>
           ) : null}
