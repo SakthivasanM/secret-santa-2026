@@ -88,6 +88,9 @@ export interface SecretSantaEvent {
   reveal_at: string | null;
   revealed_at: string | null;
   revealed_by?: string | null;
+  challenge2_unlocked?: boolean;
+  challenge2_unlocked_at?: string | null;
+  challenge2_unlocked_by?: string | null;
   allocation_locked?: boolean;
   allocation_locked_at?: string | null;
   allocation_version?: number;
@@ -232,6 +235,17 @@ export function isEventRevealed(
   );
 }
 
+export function isChallenge2Unlocked(
+  event: Pick<
+    SecretSantaEvent,
+    "challenge2_unlocked" | "challenge2_unlocked_at"
+  >
+): boolean {
+  return (
+    Boolean(event.challenge2_unlocked) || Boolean(event.challenge2_unlocked_at)
+  );
+}
+
 export function isAllocationLocked(
   event: Pick<
     SecretSantaEvent,
@@ -277,6 +291,7 @@ export interface ReceiverGameState {
   allocation_locked: boolean;
   game_stage: GameStage;
   santa_revealed: boolean;
+  challenge2_unlocked?: boolean;
   santa_id: string | null;
   santa_name: string | null;
   santa_avatar_url: string | null;
@@ -312,6 +327,7 @@ export interface SantaDutyState {
   receiver_department: string | null;
   receiver_designation?: string | null;
   game_stage: GameStage;
+  challenge2_unlocked?: boolean;
   guessed_santa_name: string | null;
   guess_message: string | null;
   guess_is_correct: boolean | null;
@@ -467,6 +483,7 @@ export function computeParticipantJourneyTimeline(
   const locked = Boolean(state?.allocation_locked);
   const guessed = Boolean(state?.guessed_at);
   const revealed = Boolean(state?.santa_revealed);
+  const challenge2Unlocked = state?.challenge2_unlocked ?? revealed;
   const dareStatus = state?.dare_status ?? "not_assigned";
   const dareApproved = dareStatus === "approved";
   const giftStatus = state?.gift_status ?? "planning";
@@ -503,8 +520,8 @@ export function computeParticipantJourneyTimeline(
   };
 
   let dareState: JourneyStageState = "locked";
-  let dareSummary = "Unlocks once Secret Santas are revealed.";
-  if (revealed) {
+  let dareSummary = "Waiting for Admin to unlock Challenge 2.";
+  if (challenge2Unlocked) {
     if (dareApproved) {
       dareState = "completed";
       dareSummary = "Dare verified! Gift stage unlocked.";
@@ -539,7 +556,7 @@ export function computeParticipantJourneyTimeline(
 
   let giftDeliveryState: JourneyStageState = "locked";
   let giftDeliverySummary = "Locked until your Dare completion is verified.";
-  if (revealed && dareApproved) {
+  if ((revealed || challenge2Unlocked) && dareApproved) {
     if (giftReceived || giftStatus === "delivered" || giftStatus === "received") {
       giftDeliveryState = "completed";
       giftDeliverySummary = "Gift delivered by your Secret Santa!";
@@ -565,12 +582,12 @@ export function computeParticipantJourneyTimeline(
     href: "/gift-received",
     state: giftReceived
       ? "completed"
-      : revealed && dareApproved && (giftStatus === "delivered" || giftStatus === "received")
+      : (revealed || challenge2Unlocked) && dareApproved && (giftStatus === "delivered" || giftStatus === "received")
         ? "available"
         : "locked",
     summary: giftReceived
       ? "Confirmed! Thanks for celebrating Secret Santa 2026."
-      : revealed && dareApproved && giftStatus === "delivered"
+      : (revealed || challenge2Unlocked) && dareApproved && giftStatus === "delivered"
         ? "Click \"I Received My Gift\" once your gift arrives."
         : "Unlocks after your Santa marks your gift Delivered.",
   };

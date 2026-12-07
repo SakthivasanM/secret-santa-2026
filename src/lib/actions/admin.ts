@@ -1224,7 +1224,7 @@ async function forceRevealEventWithServiceRole(
         recipient_id: userId,
         type: "santa_revealed",
         title: "Secret Santas have been revealed!",
-        message: `The official reveal for ${eventRow.name} is live! Discover who your Secret Santa is and unlock Challenge 2.`,
+        message: `The official reveal for ${eventRow.name} is live! Discover who your Secret Santa is.`,
         action_url: "/my-secret-santa",
         created_by: adminUserId,
       }))
@@ -1302,7 +1302,60 @@ export async function triggerManualRevealAction(
     ok: true,
     message: res.already_revealed
       ? "Event was already revealed."
-      : "All Secret Santas revealed! Challenge 2 (Give a Dare) is now unlocked.",
+      : "All Secret Santas revealed! You can now unlock Challenge 2 (Give a Dare) when ready.",
+  };
+}
+
+export async function unlockChallenge2Action(
+  eventId: string
+): Promise<SimpleActionResult> {
+  await requireAdminUser();
+  const parsedId = uuidSchema.safeParse(eventId);
+  if (!parsedId.success) {
+    return { ok: false, error: "Invalid event ID." };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_unlock_challenge2", {
+    p_event_id: parsedId.data,
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  const res = data as {
+    ok: boolean;
+    error?: string;
+    already_unlocked?: boolean;
+    message?: string;
+  };
+
+  if (!res?.ok) {
+    return {
+      ok: false,
+      error: res?.error || "Challenge 2 could not be unlocked.",
+    };
+  }
+
+  revalidatePath("/admin/settings");
+  revalidatePath("/admin/dashboard");
+  revalidatePath("/admin/allocation");
+  revalidatePath("/admin/find-your-santa");
+  revalidatePath("/admin/reveal");
+  revalidatePath("/admin/dares");
+  revalidatePath("/admin/notifications");
+  revalidatePath("/dashboard");
+  revalidatePath("/my-secret-santa");
+  revalidatePath("/dare-challenge");
+  revalidatePath("/notifications");
+  return {
+    ok: true,
+    message:
+      res.message ||
+      (res.already_unlocked
+        ? "Challenge 2 (Give a Dare) is already unlocked."
+        : "Challenge 2 (Give a Dare) is now unlocked for all participants!"),
   };
 }
 

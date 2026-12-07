@@ -83,7 +83,7 @@ export function AdminChallenge1Dashboard({
       <LoadingModal
         open={isPending}
         title="Revealing All Secret Santas..."
-        description="Unlocking Secret Santa identities simultaneously and starting Challenge 2."
+        description="Unlocking Secret Santa identities simultaneously for all participants."
       />
 
       <div className="h-1.5 w-full bg-gradient-to-r from-[#101827] via-[#B91C31] to-[#D6A84B]" />
@@ -197,8 +197,22 @@ export function AdminChallenge1Dashboard({
               <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
               <span>
                 All Secret Santas were revealed simultaneously on{" "}
-                <strong>{formatISTDateTime(revealedAt)}</strong>. Challenge 2
-                (Give a Dare) is now active!
+                <strong>{formatISTDateTime(revealedAt)}</strong>. You can
+                unlock Challenge 2 (Give a Dare) from{" "}
+                <a
+                  href="/admin/reveal"
+                  className="font-semibold underline underline-offset-2"
+                >
+                  Global Reveal
+                </a>{" "}
+                or{" "}
+                <a
+                  href="/admin/dares"
+                  className="font-semibold underline underline-offset-2"
+                >
+                  Dare Management
+                </a>
+                .
               </span>
             </div>
           ) : !allocationLocked ? (
@@ -316,8 +330,8 @@ export function AdminChallenge1Dashboard({
             </DialogTitle>
             <DialogDescription>
               {allCompleted
-                ? `Confirming will simultaneously reveal every Secret Santa identity for all ${totalApproved} approved participants in ${eventName}, update the game stage to SANTA_REVEALED, and unlock Challenge 2 (Give a Dare). This action cannot be undone.`
-                : `${completedCount}/${totalApproved} approved participants have completed Challenge 1 (${pendingCount} remaining). Confirming now will reveal every Secret Santa identity immediately, close remaining Challenge 1 guesses, and unlock Challenge 2 (Give a Dare).`}
+                ? `Confirming will simultaneously reveal every Secret Santa identity for all ${totalApproved} approved participants in ${eventName} and update the game stage to SANTA_REVEALED. You can then unlock Challenge 2 (Give a Dare) from the Admin UI. This action cannot be undone.`
+                : `${completedCount}/${totalApproved} approved participants have completed Challenge 1 (${pendingCount} remaining). Confirming now will reveal every Secret Santa identity immediately and close remaining Challenge 1 guesses. You can then unlock Challenge 2 (Give a Dare) from the Admin UI.`}
             </DialogDescription>
           </DialogHeader>
 

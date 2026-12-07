@@ -11,9 +11,14 @@ import {
   Loader2,
   Users,
   SearchCheck,
+  Flame,
+  Unlock,
 } from "lucide-react";
 import { toast } from "sonner";
-import { triggerManualRevealAction } from "@/lib/actions/admin";
+import {
+  triggerManualRevealAction,
+  unlockChallenge2Action,
+} from "@/lib/actions/admin";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -42,6 +47,8 @@ export function AdminRevealConsole({
   isRevealed,
   revealedAt,
   revealedByLabel,
+  challenge2Unlocked = false,
+  challenge2UnlockedAt = null,
   totalApproved,
   completedCount,
   pendingCount,
@@ -55,6 +62,8 @@ export function AdminRevealConsole({
   isRevealed: boolean;
   revealedAt: string | null;
   revealedByLabel: string | null;
+  challenge2Unlocked?: boolean;
+  challenge2UnlockedAt?: string | null;
   totalApproved: number;
   completedCount: number;
   pendingCount: number;
@@ -64,7 +73,9 @@ export function AdminRevealConsole({
 }) {
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmChallenge2Open, setConfirmChallenge2Open] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [isUnlockingChallenge2, startUnlockChallenge2] = useTransition();
 
   const canReveal = allocationLocked && totalApproved >= 2 && !isRevealed;
 
@@ -74,7 +85,7 @@ export function AdminRevealConsole({
       if (res.ok) {
         toast.success(
           res.message ||
-            "All Secret Santas revealed! Challenge 2 is now unlocked."
+            "All Secret Santas revealed! You can now unlock Challenge 2 when ready."
         );
         setConfirmOpen(false);
         router.refresh();
@@ -84,12 +95,35 @@ export function AdminRevealConsole({
     });
   }
 
+  function handleConfirmUnlockChallenge2() {
+    startUnlockChallenge2(async () => {
+      const res = await unlockChallenge2Action(eventId);
+      if (res.ok) {
+        toast.success(
+          res.message || "Challenge 2 (Give a Dare) is now unlocked!"
+        );
+        setConfirmChallenge2Open(false);
+        router.refresh();
+      } else {
+        toast.error(res.error || "Could not unlock Challenge 2.");
+      }
+    });
+  }
+
   return (
     <div className="space-y-6">
       <LoadingModal
-        open={isPending}
-        title="Revealing All Secret Santas..."
-        description="Updating game stage to SANTA_REVEALED, recording timestamps, and notifying every participant."
+        open={isPending || isUnlockingChallenge2}
+        title={
+          isUnlockingChallenge2
+            ? "Unlocking Challenge 2 (Give a Dare)..."
+            : "Revealing All Secret Santas..."
+        }
+        description={
+          isUnlockingChallenge2
+            ? "Opening Dare Challenge for all approved participants and sending notifications."
+            : "Updating game stage to SANTA_REVEALED, recording timestamps, and notifying every participant."
+        }
       />
 
       {/* Gate Checklist & Action Hero */}
@@ -219,6 +253,65 @@ export function AdminRevealConsole({
               </Button>
             </div>
           ) : null}
+
+          <div className="rounded-xl border border-[#D6A84B]/35 bg-[#FFFDF7] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#101827]">
+                  <Flame className="h-4 w-4 text-[#B91C31]" />
+                  Challenge 2: Dare Challenge (Give a Dare)
+                </span>
+                <Badge
+                  variant={
+                    challenge2Unlocked
+                      ? "success"
+                      : allocationLocked
+                        ? "warning"
+                        : "outline"
+                  }
+                >
+                  {challenge2Unlocked
+                    ? "Unlocked"
+                    : allocationLocked
+                      ? "Locked — Ready to Unlock"
+                      : "Locked Until Pairs Locked"}
+                </Badge>
+              </div>
+              <p className="text-xs text-[#4B5563]">
+                {challenge2Unlocked
+                  ? `Challenge 2 is active${challenge2UnlockedAt ? ` (unlocked ${formatISTDateTime(challenge2UnlockedAt)})` : ""}. Participants can assign dares and submit proof.`
+                  : allocationLocked
+                    ? "Pairs are locked! Unlock Challenge 2 anytime (even before Global Reveal) so participants can assign and complete dares."
+                    : "Confirm and lock pairs first before unlocking Challenge 2 for participants."}
+              </p>
+            </div>
+            <div className="shrink-0">
+              {challenge2Unlocked ? (
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/admin/dares">Manage Dares</Link>
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant={allocationLocked ? "gold" : "outline"}
+                  disabled={!allocationLocked || isUnlockingChallenge2}
+                  onClick={() => setConfirmChallenge2Open(true)}
+                >
+                  {isUnlockingChallenge2 ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Unlocking...
+                    </>
+                  ) : (
+                    <>
+                      <Unlock className="h-4 w-4" />
+                      Unlock Challenge 2
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -292,15 +385,15 @@ export function AdminRevealConsole({
             <DialogTitle>Reveal All Secret Santas Now?</DialogTitle>
             <DialogDescription>
               {allCompleted
-                ? `All ${totalApproved} approved participants have completed Challenge 1. Confirming will simultaneously reveal every participant's assigned Secret Santa, record your reveal timestamp, notify everyone, and unlock Challenge 2 (Give a Dare).`
-                : `${completedCount} of ${totalApproved} approved participants have completed Challenge 1 (${pendingCount} remaining). Confirming will immediately reveal every participant's assigned Secret Santa, close remaining Challenge 1 guesses, notify everyone, and unlock Challenge 2 (Give a Dare).`}
+                ? `All ${totalApproved} approved participants have completed Challenge 1. Confirming will simultaneously reveal every participant's assigned Secret Santa, record your reveal timestamp, and notify everyone. You can then unlock Challenge 2 (Give a Dare) from the Admin UI whenever you're ready.`
+                : `${completedCount} of ${totalApproved} approved participants have completed Challenge 1 (${pendingCount} remaining). Confirming will immediately reveal every participant's assigned Secret Santa, close remaining Challenge 1 guesses, and notify everyone. You can then unlock Challenge 2 (Give a Dare) from the Admin UI whenever you're ready.`}
             </DialogDescription>
           </DialogHeader>
           {!allCompleted ? (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
               Early Reveal: {pendingCount} participant(s) have not submitted
               Find Your Secret Santa yet. They will still see their revealed
-              Secret Santa and move directly to Challenge 2.
+              Secret Santa once revealed.
             </div>
           ) : null}
           <div className="flex justify-end gap-2 pt-3">
@@ -329,6 +422,53 @@ export function AdminRevealConsole({
                   {allCompleted
                     ? "Confirm Global Reveal"
                     : "Reveal All Anyway"}
+                </>
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={confirmChallenge2Open}
+        onOpenChange={setConfirmChallenge2Open}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Flame className="h-5 w-5 text-[#B91C31]" />
+              Unlock Challenge 2 (Give a Dare)?
+            </DialogTitle>
+            <DialogDescription>
+              Confirming will open Challenge 2 (Dare Challenge) for all{" "}
+              {totalApproved} approved participants in {eventName} and send them
+              an instant notification to assign and complete dares.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmChallenge2Open(false)}
+              disabled={isUnlockingChallenge2}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="gold"
+              disabled={isUnlockingChallenge2}
+              onClick={handleConfirmUnlockChallenge2}
+            >
+              {isUnlockingChallenge2 ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Unlocking...
+                </>
+              ) : (
+                <>
+                  <Unlock className="h-4 w-4" />
+                  Confirm &amp; Unlock Challenge 2
                 </>
               )}
             </Button>

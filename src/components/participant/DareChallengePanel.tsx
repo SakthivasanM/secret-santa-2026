@@ -131,19 +131,31 @@ export function DareChallengePanel({
   }
 
   const revealed = Boolean(receiverState?.santa_revealed);
+  const challenge2Unlocked = receiverState?.challenge2_unlocked ?? revealed;
 
-  if (!revealed) {
+  if (!challenge2Unlocked) {
     return (
       <Card>
         <CardContent className="p-8 text-center space-y-3">
           <Lock className="mx-auto h-10 w-10 text-amber-600" />
           <h2 className="text-lg font-bold text-[#101827]">
-            Challenge 2 (Dare Challenge) Is Locked
+            {revealed
+              ? "Challenge 2 (Dare Challenge) Is Waiting for Admin Unlock"
+              : "Challenge 2 (Dare Challenge) Is Locked"}
           </h2>
           <p className="text-sm text-[#4B5563] max-w-md mx-auto">
-            Challenge 2 unlocks only after every teammate finishes Find Your
-            Secret Santa and the official reveal goes live for{" "}
-            <strong>{eventName}</strong>.
+            {revealed ? (
+              <>
+                Secret Santas have been revealed for{" "}
+                <strong>{eventName}</strong>! Challenge 2 will open as soon as
+                the Admin unlocks it.
+              </>
+            ) : (
+              <>
+                Challenge 2 unlocks as soon as the Admin unlocks Dare Challenge
+                for <strong>{eventName}</strong>.
+              </>
+            )}
           </p>
         </CardContent>
       </Card>
@@ -202,8 +214,9 @@ export function DareChallengePanel({
             <div className="rounded-xl bg-[#F3F4F6] p-4 text-sm text-[#4B5563] flex items-center gap-2.5">
               <Clock className="h-4 w-4 text-amber-600 shrink-0" />
               <span>
-                Waiting for <strong>{receiverState.santa_name}</strong> to assign
-                your workplace-safe dare!
+                Waiting for{" "}
+                <strong>{receiverState?.santa_name || "Your Secret Santa"}</strong>{" "}
+                to assign your workplace-safe dare!
               </span>
             </div>
           ) : (
@@ -226,7 +239,7 @@ export function DareChallengePanel({
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
                   <strong>Change request sent:</strong> &ldquo;
                   {receiverState.dare_change_reason}&rdquo;. Waiting for{" "}
-                  {receiverState.santa_name} to send a new dare.
+                  {receiverState?.santa_name || "Your Secret Santa"} to send a new dare.
                 </div>
               ) : null}
 
@@ -342,7 +355,8 @@ export function DareChallengePanel({
                         variant="navy"
                         disabled={isRequestingChange}
                       >
-                        Send Change Request to {receiverState?.santa_name}
+                        Send Change Request to{" "}
+                        {receiverState?.santa_name || "Your Secret Santa"}
                       </Button>
                     </form>
                   ) : null}

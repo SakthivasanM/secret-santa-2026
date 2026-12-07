@@ -5,6 +5,10 @@ import { getAdminSelectedEvent, requireAdminUser } from "@/lib/auth";
 import { fetchAdminGameFlow } from "@/lib/game-flow";
 import { AdminEventSwitcher } from "@/components/admin/AdminEventSwitcher";
 import { AdminDaresConsole } from "@/components/admin/AdminDaresConsole";
+import {
+  isAllocationLocked,
+  isChallenge2Unlocked,
+} from "@/lib/types/database";
 import { SectionTabs } from "@/components/layout/SectionTabs";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
@@ -70,6 +74,9 @@ async function AdminDaresContent() {
 
       <AdminDaresConsole
         eventId={activeEvent.id}
+        allocationLocked={isAllocationLocked(activeEvent)}
+        challenge2Unlocked={isChallenge2Unlocked(activeEvent)}
+        challenge2UnlockedAt={activeEvent.challenge2_unlocked_at ?? null}
         rows={gameFlowRes.rows}
         migrationRequired={gameFlowRes.migrationRequired}
       />

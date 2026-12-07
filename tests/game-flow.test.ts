@@ -6,8 +6,10 @@ import {
   validateAssignments,
 } from "@/lib/santa-algorithm";
 import {
+  computeParticipantJourneyTimeline,
   computeReceiverGameStage,
   isAllocationLocked,
+  isChallenge2Unlocked,
   isEventRevealed,
   type ReceiverGameState,
   type SecretSantaEvent,
@@ -88,6 +90,7 @@ import {
   lockAllocationAction,
   resetAllocationLockAction,
   triggerManualRevealAction,
+  unlockChallenge2Action,
 } from "@/lib/actions/admin";
 
 const EVENT_ID = "11111111-1111-4111-8111-111111111111";
@@ -637,5 +640,56 @@ describe("Secret Santa Updated Game Flow (15 Scenarios)", () => {
     const res = await triggerManualRevealAction(EVENT_ID, true);
     expect(res.ok).toBe(true);
     expect(eventsUpdateEq).toHaveBeenCalledWith("id", EVENT_ID);
+  });
+
+  it("keeps Challenge 2 locked after reveal until Admin unlocks it", async () => {
+    const revealedOnly = makeBaseEvent({
+      event_status: "revealed",
+      game_stage: "SANTA_REVEALED",
+      revealed_at: "2026-12-25T10:00:00Z",
+      challenge2_unlocked: false,
+      challenge2_unlocked_at: null,
+    });
+    expect(isEventRevealed(revealedOnly)).toBe(true);
+    expect(isChallenge2Unlocked(revealedOnly)).toBe(false);
+
+    const unlocked = makeBaseEvent({
+      ...revealedOnly,
+      challenge2_unlocked: true,
+      challenge2_unlocked_at: "2026-12-25T10:05:00Z",
+    });
+    expect(isChallenge2Unlocked(unlocked)).toBe(true);
+
+    const lockedTimeline = computeParticipantJourneyTimeline(
+      makeBaseReceiverState({
+        santa_revealed: true,
+        challenge2_unlocked: false,
+      })
+    );
+    expect(lockedTimeline[1].state).toBe("completed");
+    expect(lockedTimeline[2].state).toBe("locked");
+    expect(lockedTimeline[2].summary).toContain("Admin to unlock Challenge 2");
+
+    const unlockedTimeline = computeParticipantJourneyTimeline(
+      makeBaseReceiverState({
+        santa_revealed: true,
+        challenge2_unlocked: true,
+      })
+    );
+    expect(unlockedTimeline[2].state).toBe("in_progress");
+
+    mockRpc.mockResolvedValueOnce({
+      data: {
+        ok: true,
+        already_unlocked: false,
+        message: "Challenge 2 (Give a Dare) is now unlocked for all participants!",
+      },
+      error: null,
+    });
+    const res = await unlockChallenge2Action(EVENT_ID);
+    expect(res.ok).toBe(true);
+    expect(mockRpc).toHaveBeenCalledWith("admin_unlock_challenge2", {
+      p_event_id: EVENT_ID,
+    });
   });
 });

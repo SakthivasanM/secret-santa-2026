@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Flame,
   CheckCircle2,
@@ -9,9 +11,12 @@ import {
   ExternalLink,
   Loader2,
   Clock,
+  Lock,
+  Unlock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { adminReviewDareAction } from "@/lib/actions/game-flow";
+import { unlockChallenge2Action } from "@/lib/actions/admin";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,17 +45,25 @@ const STATUS_BADGE: Record<
 
 export function AdminDaresConsole({
   eventId,
+  allocationLocked = true,
+  challenge2Unlocked = true,
+  challenge2UnlockedAt = null,
   rows,
   migrationRequired,
 }: {
   eventId: string;
+  allocationLocked?: boolean;
+  challenge2Unlocked?: boolean;
+  challenge2UnlockedAt?: string | null;
   rows: AdminGameFlowRow[];
   migrationRequired: boolean;
 }) {
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | DareStatus>("all");
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [isPending, startTransition] = useTransition();
+  const [isUnlocking, startUnlock] = useTransition();
 
   const filtered = useMemo(() => {
     return rows.filter((row) => {
@@ -99,13 +112,81 @@ export function AdminDaresConsole({
     });
   }
 
+  function handleUnlockChallenge2() {
+    startUnlock(async () => {
+      const res = await unlockChallenge2Action(eventId);
+      if (res.ok) {
+        toast.success(res.message || "Challenge 2 is now unlocked!");
+        router.refresh();
+      } else {
+        toast.error(res.error || "Could not unlock Challenge 2.");
+      }
+    });
+  }
+
   return (
     <div className="space-y-6">
       <LoadingModal
-        open={isPending}
-        title="Recording Dare Decision..."
-        description="Updating dare status, unlocking gift delivery if approved, and notifying the pair."
+        open={isPending || isUnlocking}
+        title={
+          isUnlocking
+            ? "Unlocking Challenge 2..."
+            : "Recording Dare Decision..."
+        }
+        description={
+          isUnlocking
+            ? "Opening Dare Challenge for all approved participants and sending notifications."
+            : "Updating dare status, unlocking gift delivery if approved, and notifying the pair."
+        }
       />
+
+      {!challenge2Unlocked ? (
+        <div className="rounded-xl border border-[#D6A84B]/45 bg-[#FFFDF7] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-[#101827] flex items-center gap-2">
+              <Lock className="h-4 w-4 text-[#B91C31]" />
+              {allocationLocked
+                ? "Challenge 2 (Give a Dare) Is Locked"
+                : "Secret Santa Pairs Not Locked Yet"}
+            </p>
+            <p className="text-xs text-[#4B5563]">
+              {allocationLocked
+                ? "Pairs are locked! Click Unlock Challenge 2 anytime (before or after Global Reveal) so participants can assign and complete dares."
+                : "Confirm and lock Secret Santa pairs first on the Allocation page before unlocking Challenge 2."}
+            </p>
+          </div>
+          {allocationLocked ? (
+            <Button
+              type="button"
+              variant="gold"
+              disabled={isUnlocking}
+              onClick={handleUnlockChallenge2}
+            >
+              {isUnlocking ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Unlock className="h-4 w-4" />
+              )}
+              Unlock Challenge 2
+            </Button>
+          ) : (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/admin/allocation">Go to Allocation</Link>
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 flex items-center gap-2 text-xs text-emerald-900">
+          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+          <span>
+            <strong>Challenge 2 Unlocked</strong>
+            {challenge2UnlockedAt
+              ? ` on ${formatISTDateTime(challenge2UnlockedAt)}`
+              : ""}
+            . Participants can assign dares and submit proof.
+          </span>
+        </div>
+      )}
 
       {migrationRequired ? (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">

@@ -2,10 +2,11 @@
 
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Save, Sparkles, CheckCircle2, Lock } from "lucide-react";
+import { Loader2, Save, Sparkles, CheckCircle2, Lock, Unlock } from "lucide-react";
 import { toast } from "sonner";
 import {
   triggerManualRevealAction,
+  unlockChallenge2Action,
   updateRevealSettingsAction,
   type SimpleActionResult,
 } from "@/lib/actions/admin";
@@ -25,6 +26,7 @@ import { LoadingModal } from "@/components/ui/loading-modal";
 import { formatISTDateTime } from "@/lib/utils";
 import {
   hasEventAssignments,
+  isChallenge2Unlocked,
   isEventRevealed,
   type SecretSantaEvent,
 } from "@/lib/types/database";
@@ -59,6 +61,7 @@ export function RevealSettingsForm({
   );
   const [confirmRevealOpen, setConfirmRevealOpen] = useState(false);
   const [isRevealing, startTransition] = useTransition();
+  const [isUnlockingChallenge2, startUnlockChallenge2] = useTransition();
 
   useEffect(() => {
     if (state.error) toast.error(state.error);
@@ -78,7 +81,22 @@ export function RevealSettingsForm({
     });
   }
 
+  function handleUnlockChallenge2() {
+    startUnlockChallenge2(async () => {
+      const res = await unlockChallenge2Action(event.id);
+      if (res.ok) {
+        toast.success(
+          res.message || "Challenge 2 (Give a Dare) is now unlocked!"
+        );
+        router.refresh();
+      } else {
+        toast.error(res.error || "Could not unlock Challenge 2.");
+      }
+    });
+  }
+
   const revealed = isEventRevealed(event);
+  const challenge2Unlocked = isChallenge2Unlocked(event);
   const allocated = hasEventAssignments(event);
 
   return (
@@ -287,8 +305,8 @@ export function RevealSettingsForm({
                     </DialogTitle>
                     <DialogDescription>
                       {challenge1Completed
-                        ? "This will simultaneously reveal every Secret Santa to their assigned Receiver, set the game stage to SANTA_REVEALED, and unlock Challenge 2 (Give a Dare)."
-                        : `${challenge1PendingCount} participant(s) have not completed Challenge 1 yet. Confirming will reveal all Secret Santas immediately, set the game stage to SANTA_REVEALED, and unlock Challenge 2 (Give a Dare).`}
+                        ? "This will simultaneously reveal every Secret Santa to their assigned Receiver and set the game stage to SANTA_REVEALED. You can then unlock Challenge 2 (Give a Dare) from the Admin UI."
+                        : `${challenge1PendingCount} participant(s) have not completed Challenge 1 yet. Confirming will reveal all Secret Santas immediately and set the game stage to SANTA_REVEALED. You can then unlock Challenge 2 (Give a Dare) from the Admin UI.`}
                     </DialogDescription>
                   </DialogHeader>
                   <div className="flex justify-end gap-2 pt-2">
@@ -318,6 +336,38 @@ export function RevealSettingsForm({
               </Dialog>
             </div>
           )}
+
+          {allocated && allocationLocked ? (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-[#D6A84B]/35 bg-[#FFFDF7] p-4 text-sm">
+              <div>
+                <p className="font-bold text-[#101827]">
+                  {challenge2Unlocked
+                    ? "Challenge 2 (Give a Dare) Unlocked"
+                    : "Challenge 2 (Give a Dare) Is Locked"}
+                </p>
+                <p className="text-xs text-[#4B5563]">
+                  {challenge2Unlocked
+                    ? `Unlocked${event.challenge2_unlocked_at ? ` at ${formatISTDateTime(event.challenge2_unlocked_at)}` : ""}. Participants can assign and complete dares.`
+                    : "Click Unlock Challenge 2 anytime (before or after Global Reveal) for participants to start Dare Challenge."}
+                </p>
+              </div>
+              {!challenge2Unlocked ? (
+                <Button
+                  type="button"
+                  variant="gold"
+                  disabled={isUnlockingChallenge2}
+                  onClick={handleUnlockChallenge2}
+                >
+                  {isUnlockingChallenge2 ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Unlock className="h-4 w-4" />
+                  )}
+                  Unlock Challenge 2
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </CardContent>
       </Card>
     </div>

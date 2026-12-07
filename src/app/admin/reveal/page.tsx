@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import {
   isAllocationLocked,
+  isChallenge2Unlocked,
   isEventRevealed,
 } from "@/lib/types/database";
 
@@ -86,6 +87,8 @@ async function AdminRevealContent() {
         isRevealed={isEventRevealed(activeEvent)}
         revealedAt={activeEvent.revealed_at}
         revealedByLabel={revealedByLabel}
+        challenge2Unlocked={isChallenge2Unlocked(activeEvent)}
+        challenge2UnlockedAt={activeEvent.challenge2_unlocked_at ?? null}
         totalApproved={ch1.totalApproved}
         completedCount={ch1.completedCount}
         pendingCount={ch1.pendingCount}
