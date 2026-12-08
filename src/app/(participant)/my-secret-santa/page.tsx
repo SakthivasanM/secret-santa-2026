@@ -114,8 +114,9 @@ async function MySecretSantaContent() {
 
       <ParticipantSectionTabs
         tabs={[
-          { href: "/my-secret-santa", label: "Reveal & My Receiver" },
           { href: "/find-your-santa", label: "Challenge 1: Find Your Santa" },
+          { href: "/dare-challenge", label: "Challenge 2: Dare Challenge" },
+          { href: "/my-secret-santa", label: "Reveal & My Receiver" },
         ]}
       />
 

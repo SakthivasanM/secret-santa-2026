@@ -87,13 +87,12 @@ function getParticipantNavItems(options: {
   return [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     {
-      href: "/my-secret-santa",
-      label: "Secret Santa",
+      href: "/find-your-santa",
+      label: "Challenges",
       icon: Sparkles,
       badge: options.isRevealed ? "Live" : undefined,
-      matchPaths: ["/my-secret-santa", "/find-your-santa"],
+      matchPaths: ["/find-your-santa", "/dare-challenge", "/my-secret-santa"],
     },
-    { href: "/dare-challenge", label: "Dare Challenge", icon: Flame },
     {
       href: "/my-gift",
       label: "Gifts",

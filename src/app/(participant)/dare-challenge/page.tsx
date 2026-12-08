@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth";
 import { fetchParticipantGameFlowData } from "@/lib/game-flow";
 import { DareChallengePanel } from "@/components/participant/DareChallengePanel";
+import { ParticipantSectionTabs } from "@/components/participant/ParticipantSectionTabs";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { DashboardSkeleton } from "@/components/layout/LoadingCards";
 import { QueryErrorAlert } from "@/components/layout/QueryErrorAlert";
@@ -59,6 +60,14 @@ async function DareChallengeContent() {
           Receiver in <strong>{activeEvent.name}</strong>.
         </p>
       </div>
+
+      <ParticipantSectionTabs
+        tabs={[
+          { href: "/find-your-santa", label: "Challenge 1: Find Your Santa" },
+          { href: "/dare-challenge", label: "Challenge 2: Dare Challenge" },
+          { href: "/my-secret-santa", label: "Reveal & My Receiver" },
+        ]}
+      />
 
       {gameFlow.error ? (
         <QueryErrorAlert
