@@ -30,7 +30,7 @@ import {
 import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cn, formatISTDateTime } from "@/lib/utils";
+import { cn, formatISTDateTime, sanitizeNotificationMessage } from "@/lib/utils";
 import type { NotificationItem } from "@/lib/types/database";
 
 const DISMISSED_STORAGE_KEY = "ss26_dismissed_notif_cards_v1";
@@ -372,7 +372,7 @@ export function HeaderNotificationBell({
                         </p>
                       </div>
                       <p className="text-xs text-[#4B5563] leading-relaxed">
-                        {item.message}
+                        {sanitizeNotificationMessage(item.type, item.message)}
                       </p>
                       <p className="text-[10px] text-gray-400">
                         {formatISTDateTime(item.created_at)}
@@ -508,7 +508,7 @@ export function BottomRightNotificationCard({
               {current.title}
             </h3>
             <p className="text-xs text-[#4B5563] leading-relaxed">
-              {current.message}
+              {sanitizeNotificationMessage(current.type, current.message)}
             </p>
             <p className="text-[11px] text-gray-400">
               {formatISTDateTime(current.created_at)}

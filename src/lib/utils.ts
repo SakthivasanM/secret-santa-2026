@@ -74,6 +74,19 @@ export function formatEventStatus(status: string | null | undefined): string {
   return status.replace(/_/g, " ").toUpperCase();
 }
 
+export function sanitizeNotificationMessage(
+  type: string,
+  message: string
+): string {
+  if (type === "dare_assigned") {
+    return message.replace(
+      /^.+?\s+assigned you\s+/i,
+      "Your Secret Santa assigned you "
+    );
+  }
+  return message;
+}
+
 export function deriveFirstNameFromEmail(email: string): string {
   const localPart = email.trim().toLowerCase().split("@")[0] ?? "";
   const firstSegment =

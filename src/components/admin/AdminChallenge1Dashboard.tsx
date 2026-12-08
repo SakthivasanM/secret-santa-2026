@@ -7,11 +7,15 @@ import {
   Clock,
   Loader2,
   Lock,
+  RotateCcw,
   Sparkles,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import { triggerManualRevealAction } from "@/lib/actions/admin";
+import {
+  revertGlobalRevealAction,
+  triggerManualRevealAction,
+} from "@/lib/actions/admin";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -63,7 +67,9 @@ export function AdminChallenge1Dashboard({
 }) {
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmRevertOpen, setConfirmRevertOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [isReverting, startRevertTransition] = useTransition();
 
   function handleConfirmReveal() {
     startTransition(async () => {
@@ -78,12 +84,36 @@ export function AdminChallenge1Dashboard({
     });
   }
 
+  function handleConfirmRevertReveal() {
+    startRevertTransition(async () => {
+      const res = await revertGlobalRevealAction(eventId);
+      if (res.ok) {
+        toast.success(
+          res.message ||
+            "Global Reveal reverted! Secret Santa identities are hidden again."
+        );
+        setConfirmRevertOpen(false);
+        router.refresh();
+      } else {
+        toast.error(res.error || "Could not revert Global Reveal.");
+      }
+    });
+  }
+
   return (
     <Card className="border-[#D6A84B]/45 overflow-hidden">
       <LoadingModal
-        open={isPending}
-        title="Revealing All Secret Santas..."
-        description="Unlocking Secret Santa identities simultaneously for all participants."
+        open={isPending || isReverting}
+        title={
+          isReverting
+            ? "Reverting Global Reveal..."
+            : "Revealing All Secret Santas..."
+        }
+        description={
+          isReverting
+            ? "Restoring ALLOCATION_LOCKED stage and hiding Secret Santa identities again."
+            : "Unlocking Secret Santa identities simultaneously for all participants."
+        }
       />
 
       <div className="h-1.5 w-full bg-gradient-to-r from-[#101827] via-[#B91C31] to-[#D6A84B]" />
@@ -129,7 +159,23 @@ export function AdminChallenge1Dashboard({
                 )}
                 Reveal All Secret Santas
               </Button>
-            ) : null}
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="border-red-200 text-[#B91C31] hover:bg-red-50 hover:text-[#991B1B]"
+                disabled={isReverting}
+                onClick={() => setConfirmRevertOpen(true)}
+              >
+                {isReverting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <RotateCcw className="h-4 w-4" />
+                )}
+                Revert Global Reveal
+              </Button>
+            )}
           </div>
         </div>
       </CardHeader>
@@ -330,7 +376,7 @@ export function AdminChallenge1Dashboard({
             </DialogTitle>
             <DialogDescription>
               {allCompleted
-                ? `Confirming will simultaneously reveal every Secret Santa identity for all ${totalApproved} approved participants in ${eventName} and update the game stage to SANTA_REVEALED. You can then unlock Challenge 2 (Give a Dare) from the Admin UI. This action cannot be undone.`
+                ? `Confirming will simultaneously reveal every Secret Santa identity for all ${totalApproved} approved participants in ${eventName} and update the game stage to SANTA_REVEALED. You can then unlock Challenge 2 (Give a Dare) from the Admin UI.`
                 : `${completedCount}/${totalApproved} approved participants have completed Challenge 1 (${pendingCount} remaining). Confirming now will reveal every Secret Santa identity immediately and close remaining Challenge 1 guesses. You can then unlock Challenge 2 (Give a Dare) from the Admin UI.`}
             </DialogDescription>
           </DialogHeader>
@@ -356,6 +402,47 @@ export function AdminChallenge1Dashboard({
                 <Sparkles className="h-4 w-4" />
               )}
               Confirm &amp; Reveal All
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      {/* Confirmation Dialog before Reverting Global Reveal */}
+      <Dialog open={confirmRevertOpen} onOpenChange={setConfirmRevertOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <RotateCcw className="h-5 w-5 text-[#B91C31]" />
+              Revert Global Reveal?
+            </DialogTitle>
+            <DialogDescription>
+              This will hide Secret Santa identities again for all participants
+              in {eventName}, clear the reveal timestamp, and return the event
+              to ALLOCATION_LOCKED. Existing guesses, dares, and gift progress
+              are preserved.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isReverting}
+              onClick={() => setConfirmRevertOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="default"
+              disabled={isReverting}
+              onClick={handleConfirmRevertReveal}
+            >
+              {isReverting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <RotateCcw className="h-4 w-4" />
+              )}
+              Confirm Revert Reveal
             </Button>
           </div>
         </DialogContent>

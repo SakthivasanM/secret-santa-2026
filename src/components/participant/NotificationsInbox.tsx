@@ -17,7 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { formatISTDateTime } from "@/lib/utils";
+import { formatISTDateTime, sanitizeNotificationMessage } from "@/lib/utils";
 import type { NotificationItem } from "@/lib/types/database";
 
 export function NotificationsInbox({
@@ -109,7 +109,9 @@ export function NotificationsInbox({
                       </span>
                       {!item.is_read ? <Badge variant="gold">New</Badge> : null}
                     </div>
-                    <p className="text-sm text-[#4B5563]">{item.message}</p>
+                    <p className="text-sm text-[#4B5563]">
+                      {sanitizeNotificationMessage(item.type, item.message)}
+                    </p>
                     <p className="text-[11px] text-gray-500">
                       {formatISTDateTime(item.created_at)}
                     </p>

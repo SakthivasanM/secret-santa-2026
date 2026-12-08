@@ -2,9 +2,10 @@
 
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Save, Sparkles, CheckCircle2, Lock, Unlock } from "lucide-react";
+import { Loader2, Save, Sparkles, CheckCircle2, Lock, Unlock, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import {
+  revertGlobalRevealAction,
   triggerManualRevealAction,
   unlockChallenge2Action,
   updateRevealSettingsAction,
@@ -60,7 +61,9 @@ export function RevealSettingsForm({
     initialState
   );
   const [confirmRevealOpen, setConfirmRevealOpen] = useState(false);
+  const [confirmRevertOpen, setConfirmRevertOpen] = useState(false);
   const [isRevealing, startTransition] = useTransition();
+  const [isReverting, startRevertTransition] = useTransition();
   const [isUnlockingChallenge2, startUnlockChallenge2] = useTransition();
 
   useEffect(() => {
@@ -77,6 +80,22 @@ export function RevealSettingsForm({
         router.refresh();
       } else {
         toast.error(res.error || "Unable to reveal event.");
+      }
+    });
+  }
+
+  function handleRevertReveal() {
+    startRevertTransition(async () => {
+      const res = await revertGlobalRevealAction(event.id);
+      if (res.ok) {
+        toast.success(
+          res.message ||
+            "Global Reveal reverted! Secret Santa identities are hidden again."
+        );
+        setConfirmRevertOpen(false);
+        router.refresh();
+      } else {
+        toast.error(res.error || "Unable to revert Global Reveal.");
       }
     });
   }
@@ -229,15 +248,77 @@ export function RevealSettingsForm({
         </CardHeader>
         <CardContent className="space-y-4">
           {revealed ? (
-            <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-              <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-              <div>
-                <p className="font-bold">Santa Reveal Completed!</p>
-                <p className="text-xs">
-                  Revealed at {formatISTDateTime(event.revealed_at)}. Every
-                  approved participant can now view who their Secret Santa was.
-                </p>
+            <div className="space-y-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+                <div className="flex items-center gap-3">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                  <div>
+                    <p className="font-bold">Santa Reveal Completed!</p>
+                    <p className="text-xs">
+                      Revealed at {formatISTDateTime(event.revealed_at)}. Every
+                      approved participant can now view who their Secret Santa was.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 border-red-200 bg-white text-[#B91C31] hover:bg-red-50 hover:text-[#991B1B]"
+                  disabled={isReverting}
+                  onClick={() => setConfirmRevertOpen(true)}
+                >
+                  {isReverting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <RotateCcw className="h-4 w-4" />
+                  )}
+                  Revert Global Reveal
+                </Button>
               </div>
+
+              <Dialog
+                open={confirmRevertOpen}
+                onOpenChange={setConfirmRevertOpen}
+              >
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                      <RotateCcw className="h-5 w-5 text-[#B91C31]" />
+                      Revert Global Reveal?
+                    </DialogTitle>
+                    <DialogDescription>
+                      This will hide Secret Santa identities again for all
+                      participants in {event.name}, clear the reveal timestamp,
+                      and return the event to ALLOCATION_LOCKED. Existing
+                      guesses, dares, and gift progress are preserved.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isReverting}
+                      onClick={() => setConfirmRevertOpen(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="default"
+                      disabled={isReverting}
+                      onClick={handleRevertReveal}
+                    >
+                      {isReverting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <RotateCcw className="h-4 w-4" />
+                      )}
+                      Confirm Revert Reveal
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
             </div>
           ) : (
             <div className="space-y-4">

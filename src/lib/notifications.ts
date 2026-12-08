@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { sanitizeNotificationMessage } from "@/lib/utils";
 import type {
   AdminNotificationOverviewRow,
   GameAuditLogRow,
@@ -54,8 +55,15 @@ export async function fetchMyNotifications(
     };
   }
 
+  const notifications = (
+    (Array.isArray(rows) ? rows : []) as NotificationItem[]
+  ).map((item) => ({
+    ...item,
+    message: sanitizeNotificationMessage(item.type, item.message),
+  }));
+
   return {
-    notifications: (Array.isArray(rows) ? rows : []) as NotificationItem[],
+    notifications,
     unreadCount: typeof unreadCount === "number" ? unreadCount : 0,
     migrationRequired: false,
     error: anyErr?.message ?? null,

@@ -1248,6 +1248,108 @@ async function forceRevealEventWithServiceRole(
   return { ok: true, already_revealed: false };
 }
 
+function revalidateRevealPaths() {
+  revalidatePath("/admin/settings");
+  revalidatePath("/admin/dashboard");
+  revalidatePath("/admin/allocation");
+  revalidatePath("/admin/find-your-santa");
+  revalidatePath("/admin/reveal");
+  revalidatePath("/admin/dares");
+  revalidatePath("/admin/gifts");
+  revalidatePath("/admin/notifications");
+  revalidatePath("/dashboard");
+  revalidatePath("/find-your-santa");
+  revalidatePath("/my-secret-santa");
+  revalidatePath("/dare-challenge");
+  revalidatePath("/my-gift");
+  revalidatePath("/gift-received");
+  revalidatePath("/notifications");
+  revalidatePath("/messages");
+}
+
+async function revertRevealEventWithServiceRole(
+  eventId: string,
+  adminUserId: string
+): Promise<{ ok: boolean; error?: string; already_reverted?: boolean }> {
+  const adminClient = createServiceRoleClient();
+  const { data: eventRow, error: eventErr } = await adminClient
+    .from("events")
+    .select("id, name, event_status, game_stage, revealed_at, revealed_by")
+    .eq("id", eventId)
+    .single<{
+      id: string;
+      name: string;
+      event_status: EventStatus;
+      game_stage: string | null;
+      revealed_at: string | null;
+      revealed_by: string | null;
+    }>();
+
+  if (eventErr || !eventRow) {
+    return { ok: false, error: eventErr?.message || "Event not found." };
+  }
+
+  if (eventRow.event_status === "cancelled") {
+    return {
+      ok: false,
+      error: "Cannot revert reveal for a cancelled event.",
+    };
+  }
+
+  const currentlyRevealed =
+    eventRow.game_stage === "SANTA_REVEALED" ||
+    eventRow.game_stage === "COMPLETED" ||
+    eventRow.event_status === "revealed" ||
+    eventRow.event_status === "completed" ||
+    Boolean(eventRow.revealed_at);
+
+  if (!currentlyRevealed) {
+    return { ok: true, already_reverted: true };
+  }
+
+  await adminClient
+    .from("santa_game_progress")
+    .update({ santa_revealed_at: null })
+    .eq("event_id", eventId);
+
+  const { error: updateErr } = await adminClient
+    .from("events")
+    .update({
+      event_status: "active",
+      game_stage: "ALLOCATION_LOCKED",
+      revealed_at: null,
+      revealed_by: null,
+    })
+    .eq("id", eventId);
+
+  if (updateErr) {
+    return { ok: false, error: updateErr.message };
+  }
+
+  try {
+    await adminClient
+      .from("notifications")
+      .delete()
+      .eq("event_id", eventId)
+      .eq("type", "santa_revealed");
+    await adminClient.from("game_audit_logs").insert({
+      event_id: eventId,
+      actor_id: adminUserId,
+      action: "global_santa_reveal_reverted",
+      target_id: eventId,
+      metadata: {
+        previous_revealed_at: eventRow.revealed_at,
+        previous_revealed_by: eventRow.revealed_by,
+        reverted_by: adminUserId,
+      },
+    });
+  } catch {
+    // Revert already persisted cleanly; ignore non-critical notification/audit error
+  }
+
+  return { ok: true, already_reverted: false };
+}
+
 export async function triggerManualRevealAction(
   eventId: string,
   force: boolean
@@ -1282,27 +1384,67 @@ export async function triggerManualRevealAction(
     return { ok: false, error: res?.error || "Reveal could not be triggered." };
   }
 
-  revalidatePath("/admin/settings");
-  revalidatePath("/admin/dashboard");
-  revalidatePath("/admin/allocation");
-  revalidatePath("/admin/find-your-santa");
-  revalidatePath("/admin/reveal");
-  revalidatePath("/admin/dares");
-  revalidatePath("/admin/gifts");
-  revalidatePath("/admin/notifications");
-  revalidatePath("/dashboard");
-  revalidatePath("/find-your-santa");
-  revalidatePath("/my-secret-santa");
-  revalidatePath("/dare-challenge");
-  revalidatePath("/my-gift");
-  revalidatePath("/gift-received");
-  revalidatePath("/notifications");
-  revalidatePath("/messages");
+  revalidateRevealPaths();
   return {
     ok: true,
     message: res.already_revealed
       ? "Event was already revealed."
       : "All Secret Santas revealed! You can now unlock Challenge 2 (Give a Dare) when ready.",
+  };
+}
+
+export async function revertGlobalRevealAction(
+  eventId: string
+): Promise<SimpleActionResult> {
+  const admin = await requireAdminUser();
+  const parsedId = uuidSchema.safeParse(eventId);
+  if (!parsedId.success) {
+    return { ok: false, error: "Invalid event ID." };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("revert_event_santa_reveal", {
+    p_event_id: parsedId.data,
+  });
+
+  let res: {
+    ok?: boolean;
+    error?: string;
+    already_reverted?: boolean;
+    message?: string;
+  } | null = null;
+
+  if (error) {
+    const msg = error.message.toLowerCase();
+    const isMissingRpc =
+      error.code === "PGRST202" ||
+      error.code === "42883" ||
+      msg.includes("could not find the function") ||
+      msg.includes("does not exist");
+
+    if (isMissingRpc && getSupabaseSecretKey()) {
+      res = await revertRevealEventWithServiceRole(parsedId.data, admin.userId);
+    } else {
+      return { ok: false, error: error.message };
+    }
+  } else {
+    res = data as typeof res;
+  }
+
+  if (!res?.ok) {
+    return {
+      ok: false,
+      error: res?.error || "Global Reveal could not be reverted.",
+    };
+  }
+
+  revalidateRevealPaths();
+  return {
+    ok: true,
+    message: res.already_reverted
+      ? "Event reveal was already reverted."
+      : res.message ||
+        "Global Reveal reverted! Secret Santa identities are hidden again.",
   };
 }
 

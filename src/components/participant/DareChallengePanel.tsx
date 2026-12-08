@@ -185,8 +185,7 @@ export function DareChallengePanel({
             <div>
               <CardTitle className="flex items-center gap-2">
                 <Flame className="h-5 w-5 text-[#B91C31]" />
-                Your Dare From{" "}
-                {receiverState?.santa_name || "Your Secret Santa"}
+                Your Dare From Your Secret Santa
               </CardTitle>
               <CardDescription>
                 Complete your dare and get it verified to unlock your Santa
@@ -214,9 +213,8 @@ export function DareChallengePanel({
             <div className="rounded-xl bg-[#F3F4F6] p-4 text-sm text-[#4B5563] flex items-center gap-2.5">
               <Clock className="h-4 w-4 text-amber-600 shrink-0" />
               <span>
-                Waiting for{" "}
-                <strong>{receiverState?.santa_name || "Your Secret Santa"}</strong>{" "}
-                to assign your workplace-safe dare!
+                Waiting for <strong>Your Secret Santa</strong> to assign your
+                workplace-safe dare!
               </span>
             </div>
           ) : (
@@ -238,8 +236,8 @@ export function DareChallengePanel({
               {receiverState?.dare_status === "change_requested" ? (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
                   <strong>Change request sent:</strong> &ldquo;
-                  {receiverState.dare_change_reason}&rdquo;. Waiting for{" "}
-                  {receiverState?.santa_name || "Your Secret Santa"} to send a new dare.
+                  {receiverState.dare_change_reason}&rdquo;. Waiting for Your
+                  Secret Santa to send a new dare.
                 </div>
               ) : null}
 
@@ -355,8 +353,7 @@ export function DareChallengePanel({
                         variant="navy"
                         disabled={isRequestingChange}
                       >
-                        Send Change Request to{" "}
-                        {receiverState?.santa_name || "Your Secret Santa"}
+                        Send Change Request to Your Secret Santa
                       </Button>
                     </form>
                   ) : null}

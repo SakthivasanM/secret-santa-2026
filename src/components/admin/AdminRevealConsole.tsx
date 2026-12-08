@@ -13,9 +13,11 @@ import {
   SearchCheck,
   Flame,
   Unlock,
+  RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  revertGlobalRevealAction,
   triggerManualRevealAction,
   unlockChallenge2Action,
 } from "@/lib/actions/admin";
@@ -73,8 +75,10 @@ export function AdminRevealConsole({
 }) {
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmRevertOpen, setConfirmRevertOpen] = useState(false);
   const [confirmChallenge2Open, setConfirmChallenge2Open] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [isReverting, startRevertTransition] = useTransition();
   const [isUnlockingChallenge2, startUnlockChallenge2] = useTransition();
 
   const canReveal = allocationLocked && totalApproved >= 2 && !isRevealed;
@@ -110,19 +114,39 @@ export function AdminRevealConsole({
     });
   }
 
+  function handleConfirmRevertReveal() {
+    startRevertTransition(async () => {
+      const res = await revertGlobalRevealAction(eventId);
+      if (res.ok) {
+        toast.success(
+          res.message ||
+            "Global Reveal reverted! Secret Santa identities are hidden again."
+        );
+        setConfirmRevertOpen(false);
+        router.refresh();
+      } else {
+        toast.error(res.error || "Could not revert Global Reveal.");
+      }
+    });
+  }
+
   return (
     <div className="space-y-6">
       <LoadingModal
-        open={isPending || isUnlockingChallenge2}
+        open={isPending || isReverting || isUnlockingChallenge2}
         title={
-          isUnlockingChallenge2
-            ? "Unlocking Challenge 2 (Give a Dare)..."
-            : "Revealing All Secret Santas..."
+          isReverting
+            ? "Reverting Global Reveal..."
+            : isUnlockingChallenge2
+              ? "Unlocking Challenge 2 (Give a Dare)..."
+              : "Revealing All Secret Santas..."
         }
         description={
-          isUnlockingChallenge2
-            ? "Opening Dare Challenge for all approved participants and sending notifications."
-            : "Updating game stage to SANTA_REVEALED, recording timestamps, and notifying every participant."
+          isReverting
+            ? "Restoring ALLOCATION_LOCKED stage and hiding Secret Santa identities again."
+            : isUnlockingChallenge2
+              ? "Opening Dare Challenge for all approved participants and sending notifications."
+              : "Updating game stage to SANTA_REVEALED, recording timestamps, and notifying every participant."
         }
       />
 
@@ -149,15 +173,37 @@ export function AdminRevealConsole({
 
           <div className="w-full lg:w-auto shrink-0">
             {isRevealed ? (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-                <p className="font-bold flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                  Secret Santas Revealed
-                </p>
-                <p className="text-xs mt-0.5">
-                  {revealedAt ? formatISTDateTime(revealedAt) : "Recorded"}
-                  {revealedByLabel ? ` • By ${revealedByLabel}` : ""}
-                </p>
+              <div className="flex flex-col gap-2 sm:items-end">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+                  <p className="font-bold flex items-center gap-1.5">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+                    Secret Santas Revealed
+                  </p>
+                  <p className="text-xs mt-0.5">
+                    {revealedAt ? formatISTDateTime(revealedAt) : "Recorded"}
+                    {revealedByLabel ? ` • By ${revealedByLabel}` : ""}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full sm:w-auto border-red-200 text-[#B91C31] hover:bg-red-50 hover:text-[#991B1B]"
+                  disabled={isReverting}
+                  onClick={() => setConfirmRevertOpen(true)}
+                >
+                  {isReverting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Reverting...
+                    </>
+                  ) : (
+                    <>
+                      <RotateCcw className="h-4 w-4" />
+                      Revert Global Reveal
+                    </>
+                  )}
+                </Button>
               </div>
             ) : (
               <Button
@@ -422,6 +468,51 @@ export function AdminRevealConsole({
                   {allCompleted
                     ? "Confirm Global Reveal"
                     : "Reveal All Anyway"}
+                </>
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={confirmRevertOpen} onOpenChange={setConfirmRevertOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <RotateCcw className="h-5 w-5 text-[#B91C31]" />
+              Revert Global Reveal?
+            </DialogTitle>
+            <DialogDescription>
+              This will hide Secret Santa identities again for all participants
+              in {eventName}, clear the reveal timestamp, and return the event
+              to the locked Challenge 1 stage. Existing guesses, dares, and gift
+              progress are preserved.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmRevertOpen(false)}
+              disabled={isReverting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="default"
+              disabled={isReverting}
+              onClick={handleConfirmRevertReveal}
+            >
+              {isReverting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Reverting...
+                </>
+              ) : (
+                <>
+                  <RotateCcw className="h-4 w-4" />
+                  Confirm Revert Reveal
                 </>
               )}
             </Button>
