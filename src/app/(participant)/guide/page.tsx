@@ -78,23 +78,23 @@ const GAME_STAGES = [
   },
   {
     stage: "Stage 2",
-    badge: "100% Gated",
-    title: "Official Global Reveal",
-    description:
-      "When 100% of approved participants finish Challenge 1, the Admin triggers the global reveal so everyone discovers their Secret Santa.",
-    href: "/my-secret-santa",
-    cta: "View Secret Santa",
-    icon: CheckCircle2,
-  },
-  {
-    stage: "Stage 3",
     badge: "Challenge 2",
     title: "Dare & Admin Verification",
     description:
-      "Complete the workplace-safe dare assigned by your Secret Santa and submit proof for Admin approval. You also assign a dare to your Receiver.",
+      "Once the Admin unlocks Challenge 2, complete the workplace-safe dare assigned by your Secret Santa and submit proof for verification. You also assign a dare to your Receiver.",
     href: "/dare-challenge",
     cta: "Open Dare Challenge",
     icon: Flame,
+  },
+  {
+    stage: "Stage 3",
+    badge: "Global Reveal",
+    title: "Official Global Reveal",
+    description:
+      "The Admin triggers the global reveal so everyone discovers who their Secret Santa is.",
+    href: "/my-secret-santa",
+    cta: "View Secret Santa",
+    icon: CheckCircle2,
   },
   {
     stage: "Stage 4",

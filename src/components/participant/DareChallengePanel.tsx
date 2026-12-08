@@ -35,25 +35,6 @@ import { LoadingModal } from "@/components/ui/loading-modal";
 import { formatISTDateTime } from "@/lib/utils";
 import type { ReceiverGameState, SantaDutyState } from "@/lib/types/database";
 
-const WORKPLACE_DARE_PRESETS = [
-  {
-    title: "Festive Standup Intro",
-    text: "Start today's team standup with a cheerful 2-line rhyming holiday poem about shipping clean code.",
-  },
-  {
-    title: "Appreciation Shoutout",
-    text: "Post a genuine thank-you shoutout in the team channel appreciating two teammates who helped you this quarter.",
-  },
-  {
-    title: "Desk / Avatar Festive Vibe",
-    text: "Update your chat status or workspace background to something festive for the afternoon and share a quick snapshot.",
-  },
-  {
-    title: "Two-Minute Tea/Coffee Quiz",
-    text: "Share your funniest bug-fix story of 2026 in 3 sentences with the team.",
-  },
-];
-
 export function DareChallengePanel({
   eventId,
   eventName,
@@ -404,29 +385,7 @@ export function DareChallengePanel({
               ) : null}
 
               {canSantaCreateOrUpdate ? (
-                <div className="space-y-4">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs uppercase text-gray-500">
-                      Quick Workplace-Safe Suggestions
-                    </Label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {WORKPLACE_DARE_PRESETS.map((preset) => (
-                        <button
-                          key={preset.title}
-                          type="button"
-                          onClick={() => {
-                            setDareTitle(preset.title);
-                            setDareText(preset.text);
-                          }}
-                          className="rounded-full border border-gray-200 bg-[#F9FAFB] px-3 py-1 text-xs font-medium text-[#101827] hover:border-[#B91C31]/40 hover:bg-rose-50 transition-colors cursor-pointer"
-                        >
-                          {preset.title}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <form onSubmit={handleCreateSubmit} className="space-y-3">
+                <form onSubmit={handleCreateSubmit} className="space-y-3">
                     <input type="hidden" name="eventId" value={eventId} />
                     <div className="space-y-1.5">
                       <Label htmlFor="create-dare-title">Dare Title</Label>
@@ -467,7 +426,6 @@ export function DareChallengePanel({
                       )}
                     </Button>
                   </form>
-                </div>
               ) : (
                 <div className="space-y-3">
                   <div className="rounded-xl bg-[#F9FAFB] border border-gray-200 p-4 space-y-1">

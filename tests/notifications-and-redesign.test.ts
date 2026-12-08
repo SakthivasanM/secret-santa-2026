@@ -156,8 +156,8 @@ describe("Secret Santa 2026 Redesign Workflow & Notifications", () => {
       })
     );
     expect(guessedWaitingReveal[0].state).toBe("completed");
-    expect(guessedWaitingReveal[1].state).toBe("pending_approval");
-    expect(guessedWaitingReveal[2].state).toBe("locked");
+    expect(guessedWaitingReveal[1].state).toBe("locked");
+    expect(guessedWaitingReveal[2].state).toBe("pending_approval");
 
     const dareApprovedGiftDelivered = computeParticipantJourneyTimeline(
       makeState({

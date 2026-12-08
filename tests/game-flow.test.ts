@@ -666,9 +666,9 @@ describe("Secret Santa Updated Game Flow (15 Scenarios)", () => {
         challenge2_unlocked: false,
       })
     );
-    expect(lockedTimeline[1].state).toBe("completed");
-    expect(lockedTimeline[2].state).toBe("locked");
-    expect(lockedTimeline[2].summary).toContain("Admin to unlock Challenge 2");
+    expect(lockedTimeline[1].state).toBe("locked");
+    expect(lockedTimeline[1].summary).toContain("Admin to unlock Challenge 2");
+    expect(lockedTimeline[2].state).toBe("completed");
 
     const unlockedTimeline = computeParticipantJourneyTimeline(
       makeBaseReceiverState({
@@ -676,7 +676,7 @@ describe("Secret Santa Updated Game Flow (15 Scenarios)", () => {
         challenge2_unlocked: true,
       })
     );
-    expect(unlockedTimeline[2].state).toBe("in_progress");
+    expect(unlockedTimeline[1].state).toBe("in_progress");
 
     mockRpc.mockResolvedValueOnce({
       data: {

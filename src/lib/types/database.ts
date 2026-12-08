@@ -502,23 +502,6 @@ export function computeParticipantJourneyTimeline(
         : "Submit your Secret Santa guess.",
   };
 
-  const stage2: ParticipantJourneyStage = {
-    key: "santa_reveal",
-    step: 2,
-    title: "Secret Santa Reveal",
-    href: "/my-secret-santa",
-    state: revealed
-      ? "completed"
-      : guessed
-        ? "pending_approval"
-        : "locked",
-    summary: revealed
-      ? `Your Secret Santa is ${state?.santa_name ?? "revealed"}!`
-      : guessed
-        ? "Waiting for all teammates to guess & the official reveal."
-        : "Unlocks after all team members complete Challenge 1.",
-  };
-
   let dareState: JourneyStageState = "locked";
   let dareSummary = "Waiting for Admin to unlock Challenge 2.";
   if (challenge2Unlocked) {
@@ -545,13 +528,30 @@ export function computeParticipantJourneyTimeline(
     }
   }
 
-  const stage3: ParticipantJourneyStage = {
+  const stage2: ParticipantJourneyStage = {
     key: "complete_dare",
-    step: 3,
+    step: 2,
     title: "Complete Dare",
     href: "/dare-challenge",
     state: dareState,
     summary: dareSummary,
+  };
+
+  const stage3: ParticipantJourneyStage = {
+    key: "santa_reveal",
+    step: 3,
+    title: "Secret Santa Reveal",
+    href: "/my-secret-santa",
+    state: revealed
+      ? "completed"
+      : guessed
+        ? "pending_approval"
+        : "locked",
+    summary: revealed
+      ? `Your Secret Santa is ${state?.santa_name ?? "revealed"}!`
+      : guessed
+        ? "Waiting for all teammates to guess & the official reveal."
+        : "Unlocks when the official Secret Santa reveal goes live.",
   };
 
   let giftDeliveryState: JourneyStageState = "locked";

@@ -33,17 +33,17 @@ const FIVE_STAGE_JOURNEY = [
   },
   {
     stage: "Stage 2",
-    title: "Global Santa Reveal",
-    badge: "100% Gated",
-    description:
-      "When 100% of approved teammates finish Challenge 1, the Admin triggers the live global reveal.",
-  },
-  {
-    stage: "Stage 3",
     title: "Dare & Verification",
     badge: "Challenge 2",
     description:
-      "Your revealed Secret Santa assigns a fun, workplace-safe dare. Upload proof for Admin approval.",
+      "Once Challenge 2 unlocks, your Secret Santa assigns a fun, workplace-safe dare. Upload proof for Admin approval.",
+  },
+  {
+    stage: "Stage 3",
+    title: "Global Santa Reveal",
+    badge: "Global Reveal",
+    description:
+      "The Admin triggers the live global reveal so everyone discovers who their Secret Santa is.",
   },
   {
     stage: "Stage 4",
