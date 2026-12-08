@@ -208,6 +208,26 @@ async function MySecretSantaContent() {
             </p>
           </CardContent>
         </Card>
+      ) : !Boolean(gameFlow.receiverState?.guessed_at) ? (
+        <Card className="border-amber-200 bg-amber-50/40">
+          <CardContent className="p-6 text-center space-y-3">
+            <Lock className="mx-auto h-8 w-8 text-[#B91C31]" />
+            <p className="font-bold text-[#101827]">
+              Complete Challenge 1 to Unlock Your Receiver
+            </p>
+            <p className="text-xs text-[#4B5563] max-w-md mx-auto">
+              Submit your Find Your Santa guess in Challenge 1 first. Once
+              completed, your assigned Receiver and their wishlist will appear
+              here.
+            </p>
+            <Button asChild size="sm">
+              <Link href="/find-your-santa">
+                <SearchCheck className="h-4 w-4" />
+                Go to Challenge 1
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
       ) : (
         <Card className="border-[#D6A84B]/40 overflow-hidden">
           <div className="h-2 bg-gradient-to-r from-[#B91C31] via-[#D6A84B] to-[#101827]" />
@@ -280,7 +300,17 @@ async function MySecretSantaContent() {
               <Button asChild>
                 <Link href="/dare-challenge">
                   <Flame className="h-4 w-4" />
-                  Give Dare / Check Status
+                  {(() => {
+                    const status = gameFlow.santaDuty?.dare_status ?? "not_assigned";
+                    if (status === "approved") return "Dare Verified";
+                    if (status === "change_requested" || status === "rejected") {
+                      return "Update Dare";
+                    }
+                    if (status === "assigned" || status === "submitted") {
+                      return "Check Dare Status";
+                    }
+                    return "Give Dare";
+                  })()}
                 </Link>
               </Button>
               <Button asChild variant="navy">

@@ -100,11 +100,22 @@ async function MessagesContent() {
       <AnonymousMessagesView
         key={activeEvent.id}
         eventId={activeEvent.id}
-        hasAssignment={Boolean(assignment?.receiver_id)}
-        recipientName={assignment?.display_name ?? null}
+        hasAssignment={
+          Boolean(gameFlowData.receiverState?.guessed_at) &&
+          Boolean(assignment?.receiver_id)
+        }
+        recipientName={
+          Boolean(gameFlowData.receiverState?.guessed_at)
+            ? (assignment?.display_name ?? null)
+            : null
+        }
         receivedMessages={(received ?? []) as ReceivedSantaMessage[]}
         sentMessages={sent ?? []}
-        santaDuty={gameFlowData.santaDuty}
+        santaDuty={
+          Boolean(gameFlowData.receiverState?.guessed_at)
+            ? gameFlowData.santaDuty
+            : null
+        }
       />
     </div>
   );

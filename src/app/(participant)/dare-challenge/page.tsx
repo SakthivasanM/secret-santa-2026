@@ -81,7 +81,11 @@ async function DareChallengeContent() {
         eventId={activeEvent.id}
         eventName={activeEvent.name}
         receiverState={gameFlow.receiverState}
-        santaDuty={gameFlow.santaDuty}
+        santaDuty={
+          Boolean(gameFlow.receiverState?.guessed_at)
+            ? gameFlow.santaDuty
+            : null
+        }
         migrationRequired={gameFlow.migrationRequired}
       />
     </div>

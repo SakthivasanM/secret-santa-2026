@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Flame,
@@ -56,6 +57,8 @@ export function DareChallengePanel({
   const [isCreating, startCreate] = useTransition();
   const [isSubmittingProof, startProof] = useTransition();
   const [isRequestingChange, startChange] = useTransition();
+
+  const challenge1Completed = Boolean(receiverState?.guessed_at);
 
   function handleCreateSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -113,6 +116,27 @@ export function DareChallengePanel({
 
   const revealed = Boolean(receiverState?.santa_revealed);
   const challenge2Unlocked = receiverState?.challenge2_unlocked ?? revealed;
+
+  if (!challenge1Completed) {
+    return (
+      <Card className="border-amber-200 bg-amber-50/40">
+        <CardContent className="p-8 text-center space-y-3">
+          <Lock className="mx-auto h-10 w-10 text-[#B91C31]" />
+          <h2 className="text-lg font-bold text-[#101827]">
+            Complete Challenge 1 First
+          </h2>
+          <p className="text-sm text-[#4B5563] max-w-md mx-auto">
+            Submit your <strong>Find Your Santa</strong> guess in Challenge 1
+            first. Once completed, your assigned Receiver and Challenge 2 (Dare
+            Challenge) will unlock.
+          </p>
+          <Button asChild size="sm">
+            <Link href="/find-your-santa">Go to Challenge 1</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (!challenge2Unlocked) {
     return (
@@ -351,14 +375,17 @@ export function DareChallengePanel({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle>
-                Give a Dare to {santaDuty?.receiver_name || "Your Receiver"}
+                Give a Dare to{" "}
+                {challenge1Completed
+                  ? santaDuty?.receiver_name || "Your Receiver"
+                  : "Your Receiver"}
               </CardTitle>
               <CardDescription>
                 Pick a fun, workplace-safe dare for your receiver. Gift delivery
                 unlocks once their proof is verified.
               </CardDescription>
             </div>
-            {santaDuty ? (
+            {challenge1Completed && santaDuty ? (
               <Badge variant="outline">
                 {santaDuty.dare_status.replace(/_/g, " ")}
               </Badge>
@@ -367,7 +394,17 @@ export function DareChallengePanel({
         </CardHeader>
 
         <CardContent className="space-y-4">
-          {!santaDuty ? (
+          {!challenge1Completed ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 space-y-3">
+              <p className="text-sm text-[#4B5563]">
+                Complete <strong>Challenge 1 (Find Your Santa)</strong> first
+                to reveal your assigned Receiver and send them a dare.
+              </p>
+              <Button asChild size="sm">
+                <Link href="/find-your-santa">Go to Challenge 1</Link>
+              </Button>
+            </div>
+          ) : !santaDuty ? (
             <p className="text-sm text-[#4B5563]">
               Receiver pairing not available yet.
             </p>

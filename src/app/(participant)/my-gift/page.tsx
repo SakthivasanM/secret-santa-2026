@@ -6,6 +6,7 @@ import {
   getParticipantEventContext,
   requireAuthenticatedUser,
 } from "@/lib/auth";
+import { fetchParticipantGameFlowData } from "@/lib/game-flow";
 import { createClient } from "@/lib/supabase/server";
 import { GiftTrackerForm } from "@/components/participant/GiftTrackerForm";
 import { ParticipantSectionTabs } from "@/components/participant/ParticipantSectionTabs";
@@ -50,7 +51,7 @@ async function MyGiftContent() {
   }
 
   const supabase = await createClient();
-  const [{ data: assignRows }, { data: gift }] = await Promise.all([
+  const [{ data: assignRows }, { data: gift }, gameFlow] = await Promise.all([
     supabase.rpc("get_my_assignment", { p_event_id: activeEvent.id }),
     supabase
       .from("gifts")
@@ -58,11 +59,13 @@ async function MyGiftContent() {
       .eq("event_id", activeEvent.id)
       .eq("santa_id", auth.userId)
       .maybeSingle<GiftRecord>(),
+    fetchParticipantGameFlowData(activeEvent.id),
   ]);
 
   const recipient = (
     Array.isArray(assignRows) ? assignRows[0] : null
   ) as MyAssignmentProfile | null;
+  const challenge1Completed = Boolean(gameFlow.receiverState?.guessed_at);
 
   if (!recipient) {
     return (
@@ -79,6 +82,26 @@ async function MyGiftContent() {
           description="Once registration closes and Secret Santa pairings are matched, you can track gift delivery here."
           actionLabel="Back to Dashboard"
           actionHref="/dashboard"
+        />
+      </div>
+    );
+  }
+
+  if (!challenge1Completed) {
+    return (
+      <div className="space-y-6">
+        <ParticipantSectionTabs
+          tabs={[
+            { href: "/my-gift", label: "Gift I'm Giving" },
+            { href: "/gift-received", label: "Gift Received & Board" },
+          ]}
+        />
+        <EmptyState
+          icon={Lock}
+          title="Complete Challenge 1 First"
+          description="Submit your Find Your Santa guess in Challenge 1 to reveal your assigned Receiver and manage gift delivery."
+          actionLabel="Go to Challenge 1"
+          actionHref="/find-your-santa"
         />
       </div>
     );

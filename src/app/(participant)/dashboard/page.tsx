@@ -173,6 +173,7 @@ async function ParticipantDashboardContent({
   ) as MyAssignmentProfile | null;
 
   const revealed = isEventRevealed(activeEvent);
+  const challenge1Completed = Boolean(gameFlow.receiverState?.guessed_at);
   const timeline = computeParticipantJourneyTimeline(gameFlow.receiverState);
   const completedStages = timeline.filter(
     (s) => s.state === "completed"
@@ -321,12 +322,14 @@ async function ParticipantDashboardContent({
             </CardTitle>
             <CardDescription>
               {recipient
-                ? `You are Secret Santa for ${recipient.display_name}`
+                ? challenge1Completed
+                  ? `You are Secret Santa for ${recipient.display_name}`
+                  : "Complete Challenge 1 (Find Your Santa) to reveal your assigned Receiver."
                 : "Your assigned receiver will appear once pairs are locked."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {recipient ? (
+            {recipient && challenge1Completed ? (
               <>
                 <div className="rounded-xl bg-[#F3F4F6] p-3.5 text-xs space-y-1">
                   <p className="font-bold text-[#101827]">
@@ -343,7 +346,21 @@ async function ParticipantDashboardContent({
                   <Button asChild size="sm">
                     <Link href="/dare-challenge">
                       <Flame className="h-4 w-4" />
-                      Dare Status
+                      {(() => {
+                        const status =
+                          gameFlow.santaDuty?.dare_status ?? "not_assigned";
+                        if (status === "approved") return "Dare Verified";
+                        if (
+                          status === "change_requested" ||
+                          status === "rejected"
+                        ) {
+                          return "Update Dare";
+                        }
+                        if (status === "assigned" || status === "submitted") {
+                          return "Check Dare Status";
+                        }
+                        return "Give Dare";
+                      })()}
                     </Link>
                   </Button>
                   <Button asChild size="sm" variant="outline">
@@ -354,6 +371,19 @@ async function ParticipantDashboardContent({
                   </Button>
                 </div>
               </>
+            ) : recipient ? (
+              <div className="space-y-3">
+                <p className="text-xs text-[#4B5563]">
+                  Your Receiver is matched! Submit your Challenge 1 guess first
+                  to unlock who you are gifting to.
+                </p>
+                <Button asChild size="sm">
+                  <Link href="/find-your-santa">
+                    <SearchCheck className="h-4 w-4" />
+                    Complete Challenge 1
+                  </Link>
+                </Button>
+              </div>
             ) : (
               <p className="text-xs text-[#4B5563]">
                 Your randomly matched Receiver will appear here once registration
