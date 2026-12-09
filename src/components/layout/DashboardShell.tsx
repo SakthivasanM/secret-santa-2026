@@ -293,7 +293,8 @@ export function DashboardShell({
           >
             <SelectTrigger
               aria-label="Select active event"
-              className="h-8 rounded-lg border-white/15 bg-white/10 px-2.5 text-xs font-semibold text-white focus:ring-[#D6A84B]"
+              title={events.find((ev) => ev.id === selectedEventId)?.name}
+              className="h-8 w-full min-w-0 rounded-lg border-white/15 bg-white/10 px-2.5 text-xs font-semibold text-white focus:ring-[#D6A84B]"
             >
               <SelectValue />
             </SelectTrigger>

@@ -16,14 +16,14 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-10 w-full items-center justify-between rounded-xl border border-[#101827]/15 bg-white px-3.5 py-2 text-sm text-[#101827] placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#D6A84B] disabled:cursor-not-allowed disabled:opacity-50",
+      "flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#101827]/15 bg-white px-3.5 py-2 text-left text-sm text-[#101827] placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#D6A84B] disabled:cursor-not-allowed disabled:opacity-50 [&>span]:min-w-0 [&>span]:truncate",
       className
     )}
     {...props}
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-4 w-4 opacity-50" />
+      <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));
